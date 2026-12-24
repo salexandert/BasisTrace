@@ -1079,6 +1079,7 @@ def _standard_row_from_lookup(row, column_lookup, profile='generic'):
         'Asset Type': normalize_asset_symbol(get_row_value(row, column_lookup, 'asset_type')),
         'Transaction Type': transaction_type,
         'Asset Amount': abs(quantity) if quantity < 0 else quantity,
+        'Source Event Type': get_row_value(row, column_lookup, 'transaction_type', ''),
         'Date': get_row_value(row, column_lookup, 'date'),
         'Source Row': row.get('__gainz_source_row__'),
         'Source Transaction ID': get_row_value(row, column_lookup, 'transaction_id', ''),

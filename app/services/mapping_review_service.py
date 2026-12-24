@@ -2,6 +2,7 @@
 import csv
 import hashlib
 import json
+import math
 import re
 from pathlib import Path
 
@@ -10,6 +11,25 @@ from parsers import IMPORT_MAPPING_FIELDS, REQUIRED_IMPORT_FIELDS, _file_sha256
 
 class MappingReviewError(ValueError):
     pass
+
+
+_NUMBER = re.compile(r'(?:(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?')
+_USD_FIELDS = {'asset_price', 'fiat_amount', 'subtotal', 'total', 'net_amount'}
+
+
+def _check_amount(raw, number, column, *, usd):
+    text = raw.strip()
+    if not text:
+        return
+    if text.startswith('(') and text.endswith(')'):
+        text = text[1:-1].strip()
+    elif text.startswith(('+', '-')):
+        text = text[1:].strip()
+    if usd:
+        text = text.removeprefix('$').strip()
+    if not _NUMBER.fullmatch(text) or not math.isfinite(float(text.replace(',', ''))):
+        unit = 'USD ' if usd else ''
+        raise MappingReviewError(f'Row {number}, column {column}: check the {unit}amount and decimal point.')
 
 
 def fingerprint(value):
@@ -61,6 +81,9 @@ def check_layout(path, analysis, mapping):
                     raise MappingReviewError('Use unique, nonempty column headers before importing.')
                 date_index = row.index(mapping['date'])
                 quantity_index = row.index(mapping['asset_amount'])
+                amounts = [(row.index(column), column, role) for role, column in mapping.items()
+                           if role in _USD_FIELDS or role == 'fee']
+                fee_currency = row.index(mapping['fee_currency']) if 'fee_currency' in mapping else None
             if number < start:
                 continue
             if len(row) != len(analysis['columns']):
@@ -68,8 +91,12 @@ def check_layout(path, analysis, mapping):
             date = row[date_index].strip()
             if re.match(r'^(?:0?[1-9]|1[012])[/.-](?:0?[1-9]|1[012])[/.-]\d{2,4}\b', date):
                 raise MappingReviewError(f'Row {number} has an ambiguous date. Use YYYY-MM-DD with the time and time zone.')
-            if not re.fullmatch(r'[+-]?(?:(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?', row[quantity_index].strip()):
+            quantity = row[quantity_index].strip()
+            if not re.fullmatch(r'[+-]?' + _NUMBER.pattern, quantity) or not math.isfinite(float(quantity.replace(',', ''))):
                 raise MappingReviewError(f'Check the exact quantity and decimal point on row {number}.')
+            for index, column, role in amounts:
+                usd = role != 'fee' or fee_currency is None or row[fee_currency].strip().upper() in ('', 'USD')
+                _check_amount(row[index], number, column, usd=usd)
             count += 1
     if not count:
         raise MappingReviewError('No transaction rows found. Check the first data row.')

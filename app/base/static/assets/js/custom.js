@@ -1341,6 +1341,7 @@ function gainzRenderColumnMapper(mapping) {
     var columns = mapping.columns || [];
     var suggestions = mapping.suggested_mapping || {};
     mapper.data("source-digest", mapping.source_digest).removeData("confirmation");
+    $("#import_selected_file_status").text("Awaiting column review. No rows saved yet.");
     $("#mapped_review").empty();
     $("#import_submit_mapping_button").text("Review interpreted rows");
     mapper.find(".column-review-panel p").text(mapping.reused_layout ?
@@ -1654,6 +1655,11 @@ $(document).ready(function () {
     $("#import_preview_mapping_button").on("click", function () {
         var mapper = $("#import_column_mapper");
         var previewUrl = mapper.data("preview-url");
+        mapper.removeData("confirmation");
+        $("#mapped_review").empty();
+        $("#import_submit_mapping_button").text("Review interpreted rows");
+        mapper.find(":input").prop("disabled", true);
+        $("#import_selected_file_status").text("Reading column headers...");
 
         $.ajax({
             url: previewUrl,
@@ -1672,10 +1678,14 @@ $(document).ready(function () {
                 message += " " + xhr.responseJSON.error;
             }
             $("#import_mapping_warning").text(message).show();
+            $("#import_selected_file_status").text("Check the header row. No rows saved.");
+        }).always(function () {
+            mapper.find(":input").prop("disabled", false);
         });
     });
 
     $("#import_column_mapper").on("input change", "input,select", function () {
+        $("#import_selected_file_status").text("Awaiting column review. No rows saved yet.");
         $("#import_column_mapper").removeData("confirmation");
         $("#mapped_review").empty();
         $("#import_submit_mapping_button").text("Review interpreted rows");
@@ -1701,6 +1711,7 @@ $(document).ready(function () {
         });
         mapper.find(":input").prop("disabled", true);
         button.text(confirmation ? "Saving..." : "Checking rows...");
+        $("#import_selected_file_status").text(confirmation ? "Saving reviewed rows..." : "Checking rows against your column choices...");
         $("#import_upload_result, #import_mapping_warning").hide();
 
         $.ajax({
@@ -1712,6 +1723,7 @@ $(document).ready(function () {
             if (result.preview) {
                 var review = result.preview;
                 mapper.data("confirmation", review.preview_id);
+                $("#import_selected_file_status").text("Awaiting confirmation. No rows saved yet.");
                 var panel = $("#mapped_review").empty();
                 $("<h5>").text("Check the interpreted rows").appendTo(panel);
                 $("<p>").text(review.count + " checked, " + review.imported + " to import. Showing the first " + review.rows.length + ". Nothing saved yet.").appendTo(panel);
@@ -1746,6 +1758,8 @@ $(document).ready(function () {
             gainzShowImportResult(result, "mapped CSV");
         }).fail(function (xhr) {
             var message = "Mapped import failed.";
+            $("#import_selected_file_status").text(confirmation ?
+                "Save not confirmed. Check the source list before retrying." : "Review failed. No rows saved.");
             mapper.removeData("confirmation");
             $("#mapped_review").empty();
             if (xhr.responseJSON && xhr.responseJSON.error) {

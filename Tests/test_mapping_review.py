@@ -4,7 +4,18 @@ from hashlib import sha256
 import pytest
 
 from Tests.test_cpa_review_brief import client
-from app.services.mapping_review_service import MappingReviewError, review_rows
+from app.services.mapping_review_service import MappingReviewError, check_layout, review_rows
+
+
+@pytest.mark.parametrize('value', ['350 or 400', 'EUR 350', '3O0', '1e999', '"3,50"', '$'])
+def test_invalid_mapped_usd_stops_before_numeric_extraction(tmp_path, value):
+    path = tmp_path / 'amounts.csv'
+    header = 'When,Kind,Thing,Units,Value'
+    path.write_text(f'{header}\n2024-01-01,Buy,SOL,5,"$1,000.00"\n2024-01-02,Sell,SOL,2,{value}\n')
+    roles = dict(date='When', transaction_type='Kind', asset_type='Thing', asset_amount='Units', fiat_amount='Value')
+    analysis = dict(columns=header.split(','), detected_format='generic', header_row=1, data_start_row=2)
+    with pytest.raises(MappingReviewError, match='Row 3, column Value'):
+        check_layout(path, analysis, roles)
 
 
 @pytest.mark.parametrize('confirmation', [None, 'prior-preview'])
@@ -37,6 +48,7 @@ def test_mapping_review(client):
     assert result.status_code == 200, result.json
     preview = result.json['preview']
     assert preview['rows'][0]['asset'] == 'SOL'
+    assert preview['rows'][0]['original_type'] == 'Acquire'
     assert preview['source_digest'] == mapping['source_digest']
     assert {cell['column']: cell['literal'] for cell in preview['rows'][0]['source_cells']} == {
         'When': '2024-02-01 09:00:00 UTC', 'Kind': 'Acquire', 'Thing': 'SOL',
