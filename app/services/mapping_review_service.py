@@ -4,8 +4,10 @@ import hashlib
 import json
 import math
 import re
+from datetime import datetime, timedelta
 from pathlib import Path
 
+from date_parsing import GAINZ_TZINFOS, parse_gainz_datetime
 from parsers import IMPORT_MAPPING_FIELDS, REQUIRED_IMPORT_FIELDS, _file_sha256
 
 
@@ -15,6 +17,31 @@ class MappingReviewError(ValueError):
 
 _NUMBER = re.compile(r'(?:(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?')
 _USD_FIELDS = {'asset_price', 'fiat_amount', 'subtotal', 'total', 'net_amount'}
+
+
+def _review_date(value, number):
+    text = value.strip()
+    if re.match(r'^(?:0?[1-9]|1[012])[/.-](?:0?[1-9]|1[012])[/.-]\d{2,4}(?=\D|$)', text):
+        raise MappingReviewError(f'Row {number} has an ambiguous date. Use YYYY-MM-DD with the time and time zone.')
+    zone = re.search(r'(?<=\d)\s*([A-Za-z]+)(?=\s*(?:[+-]\d|$))', text)
+    if zone and zone[1] not in (*GAINZ_TZINFOS, 'Z', 'z', 'AM', 'PM', 'am', 'pm'):
+        raise MappingReviewError(f'Row {number} has an unknown time zone. Use UTC or a numeric offset.')
+    offset = re.search(r'([+-])(\d{1,2}):?(\d{2})$', text) if ':' in text else None
+    if offset and (zone or int(offset[2]) >= 24 or int(offset[3]) >= 60):
+        raise MappingReviewError(f'Row {number} needs one valid time zone. Use UTC or an offset such as -05:00.')
+    try:
+        # The parser otherwise silently fills missing calendar fields from the host clock.
+        first = parse_gainz_datetime(text, default=datetime(2000, 1, 1))
+        second = parse_gainz_datetime(text, default=datetime(2001, 2, 2))
+        if first != second or not re.search(rf'(?<!\d){first.year:04d}(?!\d)', text):
+            raise ValueError
+        if offset:
+            expected = timedelta(hours=int(offset[2]), minutes=int(offset[3]))
+            if first.utcoffset() != (-expected if offset[1] == '-' else expected):
+                raise ValueError
+        return first.isoformat(sep=' ')
+    except (ValueError, OverflowError) as exc:
+        raise MappingReviewError(f'Row {number} needs a complete date. Use YYYY-MM-DD and check the time zone.') from exc
 
 
 def _check_amount(raw, number, column, *, usd):
@@ -88,9 +115,7 @@ def check_layout(path, analysis, mapping):
                 continue
             if len(row) != len(analysis['columns']):
                 raise MappingReviewError(f'Check the number of columns on row {number}.')
-            date = row[date_index].strip()
-            if re.match(r'^(?:0?[1-9]|1[012])[/.-](?:0?[1-9]|1[012])[/.-]\d{2,4}\b', date):
-                raise MappingReviewError(f'Row {number} has an ambiguous date. Use YYYY-MM-DD with the time and time zone.')
+            _review_date(row[date_index], number)
             quantity = row[quantity_index].strip()
             if not re.fullmatch(r'[+-]?' + _NUMBER.pattern, quantity) or not math.isfinite(float(quantity.replace(',', ''))):
                 raise MappingReviewError(f'Check the exact quantity and decimal point on row {number}.')
@@ -136,7 +161,9 @@ def review_rows(path, transactions, analysis, mapping, result, expected_count, c
             if number not in by_number:
                 continue
             source = dict(zip(analysis['columns'], cells))
-            by_number.pop(number)['source_cells'] = [
+            item = by_number.pop(number)
+            item['interpreted_date'] = _review_date(source[mapping['date']], number)
+            item['source_cells'] = [
                 dict(role=role, column=column, literal=source[column]) for role, column in roles]
             if not by_number:
                 break

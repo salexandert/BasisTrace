@@ -4,7 +4,23 @@ from hashlib import sha256
 import pytest
 
 from Tests.test_cpa_review_brief import client
-from app.services.mapping_review_service import MappingReviewError, check_layout, review_rows
+from app.services.mapping_review_service import MappingReviewError, _review_date, check_layout, review_rows
+
+
+@pytest.mark.parametrize('raw', [
+    '09:00 UTC', '2024-05', '2024', 'Feb 29', '2024-02-30', '02/03/2024T12:00',
+    '2024-02-01 09:00 XYZ', '2024-02-01 09:00 +2700', '02/19/24 10:00 +0500',
+    '2024-02-01 09:00 +05:60', '2024-02-01 09:00 UTC-0500', '2024-02-01 09:00 GMT+05:00',
+])
+def test_uncertain_dates_cannot_inherit_the_clock_or_drop_the_zone(raw):
+    with pytest.raises(MappingReviewError, match='Row 17'):
+        _review_date(raw, 17)
+
+
+def test_mapped_dates_preserve_source_offsets():
+    assert _review_date('2024-02-29T23:45:00-05:00', 2) == '2024-02-29 23:45:00-05:00'
+    assert _review_date('2024-02-29', 2) == '2024-02-29 00:00:00'
+    assert _review_date('29-02-2024', 2) == '2024-02-29 00:00:00'
 
 
 @pytest.mark.parametrize('value', ['350 or 400', 'EUR 350', '3O0', '1e999', '"3,50"', '$'])
@@ -49,6 +65,7 @@ def test_mapping_review(client):
     preview = result.json['preview']
     assert preview['rows'][0]['asset'] == 'SOL'
     assert preview['rows'][0]['original_type'] == 'Acquire'
+    assert preview['rows'][0]['interpreted_date'] == '2024-02-01 09:00:00+00:00'
     assert preview['source_digest'] == mapping['source_digest']
     assert {cell['column']: cell['literal'] for cell in preview['rows'][0]['source_cells']} == {
         'When': '2024-02-01 09:00:00 UTC', 'Kind': 'Acquire', 'Thing': 'SOL',

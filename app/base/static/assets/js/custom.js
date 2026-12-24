@@ -1739,6 +1739,9 @@ $(document).ready(function () {
                     });
                     var details = $("<details>").appendTo(panel);
                     $("<summary>").text("Check original columns for row " + row.source_row).appendTo(details);
+                    var hasZone = /[+-]\d{2}:\d{2}$/.test(row.interpreted_date);
+                    $("<p>").text("Interpreted date and time: " + row.interpreted_date +
+                        (hasZone ? "" : " (no time zone supplied)")).appendTo(details);
                     var list = $("<dl>").css("overflow-wrap", "anywhere").appendTo(details);
                     row.source_cells.forEach(function (cell) {
                         $("<dt>").text(cell.column + " as " + cell.role).appendTo(list);
