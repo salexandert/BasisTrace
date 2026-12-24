@@ -13,6 +13,7 @@ __pycache__/
 # venv
 env
 venv
+.venv-py39-backup-20261016/
 
 # other
 .DS_Store

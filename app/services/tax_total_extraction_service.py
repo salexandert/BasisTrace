@@ -1,22 +1,41 @@
 import csv
+from contextlib import nullcontext
+import math
 import os
 import re
+from decimal import Decimal
 from pathlib import Path
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 from app.services.tax_evidence_service import (
     tax_evidence_type_label,
 )
-from utils import currency, parse_float_value
+from app.services.evidence_provenance_service import document_hash
+from utils import currency
 
 
 MAX_TEXT_ROWS = 250
+MAX_PDF_PAGES = 20
+MAX_PDF_BYTES = 32 * 1024 * 1024
 MAX_WORKBOOK_ROWS = 250
 MAX_WORKBOOK_SHEETS = 8
 
-MONEY_RE = re.compile(r"\(?-?\$?\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?\)?")
-YEAR_RE = re.compile(r"(?:19|20)\d{2}")
+MONEY_RE = re.compile(r"-?\$?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?")
+PDF_YEAR_RE = re.compile(r"(?:tax|filing|reporting) year\s*:?\s*(20\d{2})", re.IGNORECASE)
+PDF_PAGE_RE = re.compile(r"page\s+(\d{1,5})\s*(?:of|/)\s*(\d{1,5})", re.IGNORECASE)
+PDF_TOTAL_FIELDS = {
+    'total proceeds': 'reported_proceeds', 'reported proceeds': 'reported_proceeds',
+    'total cost basis': 'reported_cost_basis', 'reported cost basis': 'reported_cost_basis',
+    'total gain/loss': 'reported_gain_loss', 'reported gain/loss': 'reported_gain_loss',
+    'total gain or loss': 'reported_gain_loss', 'net gain/loss': 'reported_gain_loss',
+}
+PDF_TOTAL_RE = re.compile(
+    r"(" + "|".join(map(re.escape, PDF_TOTAL_FIELDS)) + r")\s*:\s*"
+    r"(\(?-?\$?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?\)?)",
+    re.IGNORECASE,
+)
 
 FIELD_KEYWORDS = {
     "reported_proceeds": (
@@ -40,15 +59,10 @@ FIELD_KEYWORDS = {
         "net gain",
         "net loss",
         "gain loss",
-        "short term gain",
-        "long term gain",
     ),
     "tax_paid": (
         "tax paid",
-        "payment",
         "amount paid",
-        "direct pay",
-        "eftps",
         "balance paid",
     ),
 }
@@ -102,47 +116,20 @@ def _normalize_text(value):
     return re.sub(r"\s+", " ", str(value or "").strip().lower())
 
 
-def _money_from_text(value):
-    text = str(value or "")
-    matches = MONEY_RE.findall(text)
-    if not matches:
-        return None
-
-    return _parse_money(matches[-1])
-
-
-def _parse_money(value):
-    if value is None:
-        return None
-
+def parse_document_amount(value):
     text = str(value).strip()
     negative = text.startswith("(") and text.endswith(")")
-    text = text.strip("()").replace("$", "").replace(",", "").replace(" ", "")
-    parsed = parse_float_value(text)
-    if parsed is None:
+    if negative:
+        text = text[1:-1]
+        if text.startswith("-"):
+            return None
+    if not MONEY_RE.fullmatch(text):
         return None
-    return -parsed if negative else parsed
-
-
-def _numbers_from_row(row):
-    numbers = []
-    for cell in row:
-        if isinstance(cell, (int, float)) and not isinstance(cell, bool):
-            numbers.append(float(cell))
-            continue
-        parsed = _money_from_text(cell)
-        if parsed is not None:
-            numbers.append(parsed)
-    return numbers
-
-
-def _row_year_matches(row, year):
-    if year in (None, ""):
-        return True
-
-    text = " ".join(str(cell or "") for cell in row)
-    years = {int(match) for match in YEAR_RE.findall(text)}
-    return not years or int(year) in years
+    amount = Decimal(text.replace("$", "").replace(",", ""))
+    parsed = float(-amount if negative else amount)
+    if not math.isfinite(parsed) or Decimal(str(parsed)) != (-amount if negative else amount):
+        return None
+    return parsed
 
 
 def _merge_candidate_value(candidate, field, value, source_note):
@@ -186,60 +173,57 @@ def _finalize_candidate_notes(candidate):
 
 def _allowed_fields_for_candidate(candidate):
     evidence_type = str(candidate.get("evidence_type") or "other")
-    if evidence_type in {"payment_receipt", "account_transcript"}:
+    if evidence_type == "payment_receipt":
         return {"tax_paid"}
+    if evidence_type == 'account_transcript':
+        return set()
     if evidence_type in REVIEWABLE_TOTAL_TYPES:
-        return {"reported_proceeds", "reported_cost_basis", "reported_gain_loss", "tax_paid"}
+        return {"reported_proceeds", "reported_cost_basis", "reported_gain_loss"}
     return set()
 
 
-def _scan_rows_for_totals(rows, candidate):
-    year = candidate.get("year")
-    allowed_fields = _allowed_fields_for_candidate(candidate)
-    if not allowed_fields:
+def _scan_rows_for_totals(rows, candidate, sheet_name=""):
+    allowed = _allowed_fields_for_candidate(candidate)
+    if not allowed:
         return
-    header_indices = {}
-    for row_number, row in enumerate(rows, start=1):
-        if not row:
-            continue
-
-        normalized_cells = [_normalize_text(cell) for cell in row]
-        detected_indices = {}
-        for index, cell_text in enumerate(normalized_cells):
-            for field, keywords in FIELD_KEYWORDS.items():
-                if field not in allowed_fields:
-                    continue
-                if any(keyword in cell_text for keyword in keywords):
-                    detected_indices[field] = index
-
-        if len(detected_indices) >= 2:
-            header_indices = detected_indices
-            continue
-
-        if header_indices and _row_year_matches(row, year):
-            for field, index in header_indices.items():
-                if index < len(row):
-                    _merge_candidate_value(
-                        candidate,
-                        field,
-                        _parse_money(row[index]),
-                        f"row {row_number}: {field.replace('_', ' ')} column",
-                    )
-
-        if not _row_year_matches(row, year):
-            continue
-
-        row_text = _normalize_text(" ".join(str(cell or "") for cell in row))
-        row_numbers = _numbers_from_row(row)
-        if not row_numbers:
-            continue
-
-        for field, keywords in FIELD_KEYWORDS.items():
-            if field not in allowed_fields:
+    labels = {prefix + keyword: field for field in allowed for keyword in FIELD_KEYWORDS[field]
+              for prefix in ("", "reported ", "total ")}
+    columns = {}
+    year_column = currency_column = None
+    for number, row in enumerate(rows, 1):
+        cells = [_normalize_text(cell).rstrip(":") for cell in row]
+        detected = [(labels[cell], index) for index, cell in enumerate(cells) if cell in labels]
+        if detected:
+            years = [i for i, name in enumerate(cells) if name in {"year", "tax year", "filing year"}]
+            currencies = [i for i, name in enumerate(cells) if name in {"currency", "currency code"}]
+            if len(dict(detected)) != len(detected) or len(years) > 1 or len(currencies) > 1:
+                raise ValueError("Ambiguous total columns.")
+            if years or len(detected) > 1:
+                columns = dict(detected)
+                year_column = years[0] if years else None
+                currency_column = currencies[0] if currencies else None
                 continue
-            if any(keyword in row_text for keyword in keywords):
-                matched_keyword = next((kw for kw in keywords if kw in row_text), field)
-                _merge_candidate_value(candidate, field, row_numbers[-1], f"row {row_number}: {matched_keyword}")
+            # Only a literal label/value pair, never the last number in arbitrary text.
+            if columns or len(row) != 2 or detected[0][1] != 0:
+                raise ValueError("Ambiguous labeled amount.")
+            positions = {detected[0][0]: 1}
+        elif columns:
+            if year_column is not None and (year_column >= len(row) or cells[year_column] != str(candidate["year"])):
+                continue
+            if currency_column is not None and (currency_column >= len(row) or cells[currency_column] != "usd"):
+                continue
+            positions = columns
+        else:
+            continue
+        location = f"{sheet_name}!row {number}" if sheet_name else f"row {number}"
+        for field, index in positions.items():
+            if index >= len(row) or row[index] in (None, ""):
+                continue
+            amount = parse_document_amount(row[index])
+            if amount is None:
+                raise ValueError("Check the original currency, sign and decimal point.")
+            _merge_candidate_value(candidate, field, amount,
+                                   f"{location}, column {get_column_letter(index + 1)}: {row[index]}")
 
 
 def _read_csv_rows(path):
@@ -248,28 +232,30 @@ def _read_csv_rows(path):
         reader = csv.reader(file)
         for index, row in enumerate(reader):
             if index >= MAX_TEXT_ROWS:
-                break
+                raise ValueError("CSV exceeds the local evidence scan limit.")
             rows.append(row)
     return rows
 
 
-def _read_xlsx_rows(path):
-    rows = []
-    workbook = load_workbook(path, read_only=True, data_only=True)
+def _read_xlsx_sheets(path):
+    sheets = []
+    workbook = load_workbook(path, read_only=True, data_only=True, keep_links=False, keep_vba=False)
     try:
         for sheet_index, sheet in enumerate(workbook.worksheets):
             if sheet_index >= MAX_WORKBOOK_SHEETS:
-                break
+                raise ValueError("Workbook exceeds the local sheet limit.")
+            rows = []
             for row_index, row in enumerate(sheet.iter_rows(values_only=True)):
                 if row_index >= MAX_WORKBOOK_ROWS:
-                    break
+                    raise ValueError("Worksheet exceeds the local evidence scan limit.")
                 rows.append(list(row))
+            sheets.append((sheet.title, rows))
     finally:
         workbook.close()
-    return rows
+    return sheets
 
 
-def _read_pdf_lines(path):
+def _read_pdf_pages(path):
     reader_class = None
     try:
         from pypdf import PdfReader  # type: ignore
@@ -283,16 +269,123 @@ def _read_pdf_lines(path):
         except Exception:
             return [], "PDF text extraction is not available in this environment."
 
-    lines = []
+    pages = []
+    blank_pages = False
+    remaining_lines = MAX_TEXT_ROWS
     try:
-        reader = reader_class(path)
-        for page in list(reader.pages)[:20]:
-            text = page.extract_text() or ""
-            lines.extend(text.splitlines())
+        with (nullcontext(path) if hasattr(path, 'read') else Path(path).open('rb')) as stream:
+            if stream.seek(0, os.SEEK_END) > MAX_PDF_BYTES:
+                return [], 'The PDF is too large for local text extraction. Review it manually.'
+            stream.seek(0)
+            reader = reader_class(stream)
+            if reader.is_encrypted:
+                return [], "Encrypted PDF. Use an unlocked local copy or review the original manually."
+            page_count = len(reader.pages)
+            truncated = page_count > MAX_PDF_PAGES
+            for index in range(min(page_count, MAX_PDF_PAGES)):
+                text = reader.pages[index].extract_text() or ""
+                lines = [line.strip() for line in text.splitlines() if line.strip()]
+                blank_pages |= not lines
+                truncated |= len(lines) > remaining_lines
+                pages.append(lines[:remaining_lines])
+                remaining_lines -= len(pages[-1])
+                if truncated and not remaining_lines:
+                    break
     except Exception:
         return [], "Could not read PDF text; review this evidence manually."
 
-    return [[line] for line in lines[:MAX_TEXT_ROWS]], ""
+    if truncated:
+        return pages, "The PDF exceeds the local scan limit (20 pages or 250 text lines). Review the full document manually."
+    if not any(pages):
+        return [], "No searchable text was found in this PDF. It may be scanned or image-only; review the evidence manually."
+    if blank_pages:
+        return pages, "Some pages have no searchable text. Review the full document manually."
+    return pages, ""
+
+
+def _read_pdf_lines(path):
+    pages, note = _read_pdf_pages(path)
+    return [[line] for lines in pages for line in lines], note
+
+
+def get_pdf_totals_review(record):
+    """Return read-only PDF findings; only manually reviewed facts can be recorded."""
+    path = Path(record.get('evidence_path') or '')
+    if path.suffix.lower() != '.pdf':
+        return None
+    review = {'candidate': None, 'note': ''}
+
+    def withhold(note):
+        return {**review, 'note': note}
+
+    if not path.is_file():
+        return withhold('The source PDF is unavailable. Restore the original before recording document facts.')
+    pages, note = _read_pdf_pages(path)
+    if note:
+        return withhold(note)
+    # Only explicit page markers are evidence of a missing or reordered page.
+    for index, lines in enumerate(pages, 1):
+        for line in lines:
+            marker = PDF_PAGE_RE.fullmatch(line)
+            if marker and (int(marker[1]) != index or int(marker[2]) != len(pages)):
+                return withhold("Printed page numbers do not match the PDF. Check for missing or reordered pages.")
+    if record.get('evidence_type') not in REVIEWABLE_TOTAL_TYPES:
+        return withhold('This document type has no automatic PDF totals. Review the original to record specific facts.')
+    year = str(record.get('year') or '')
+    if not year:
+        return withhold('The tax year is not assigned. Check the original before recording a fact and its year.')
+
+    blocks = []
+    for page, lines in enumerate(pages, start=1):
+        headers = [(index, match[1]) for index, line in enumerate(lines)
+                   if (match := PDF_YEAR_RE.fullmatch(line))]
+        if year not in {value for _, value in headers}:
+            continue
+        if any(value != year for _, value in headers):
+            return withhold('A page lists multiple tax years. Review each amount in its original section.')
+        block = {}
+        for line in lines[headers[0][0] + 1:]:
+            match = PDF_TOTAL_RE.fullmatch(line)
+            if not match:
+                if line.partition(':')[0].strip().lower() in PDF_TOTAL_FIELDS:
+                    return withhold(f"No clearly labeled single amount for a total on page {page}. Check the original digits and decimal point.")
+                if block:
+                    blocks.append(block)
+                    block = {}
+                continue
+            field = PDF_TOTAL_FIELDS[match[1].lower()]
+            amount = match[2]
+            if amount.startswith('(') != amount.endswith(')') or amount.startswith('(-'):
+                return withhold(f"Ambiguous sign on page {page}. Verify the original amount.")
+            value = parse_document_amount(amount)
+            if value is None or not math.isfinite(value):
+                return withhold(f"Unreadable total on page {page}. Verify the original amount.")
+            if field in block and block[field][0] != value:
+                return withhold('Conflicting amounts appear for the same field. Check the original sections before recording totals.')
+            block[field] = (value, f'Page {page}: {line}')
+        if block:
+            blocks.append(block)
+
+    if not blocks:
+        return withhold('No clearly labeled amounts were found beneath an explicit tax year on the same page. Review the source manually.')
+    fields = {field: value for field, (value, _) in blocks[0].items()}
+    if any(fields != {field: value for field, (value, _) in block.items()} for block in blocks[1:]):
+        return withhold('The PDF contains separate or conflicting amounts. Crypto Gains App did not combine them into one set of totals.')
+    if {'reported_proceeds', 'reported_cost_basis', 'reported_gain_loss'} <= fields.keys():
+        if (Decimal(str(fields['reported_proceeds'])) - Decimal(str(fields['reported_cost_basis']))
+                != Decimal(str(fields['reported_gain_loss']))):
+            return withhold("The totals do not reconcile. Check the decimal points, adjustments and reporting scope manually.")
+
+    candidate = _empty_candidate(record)
+    candidate['review_only'] = True
+    for block in blocks:
+        for field, (value, source) in block.items():
+            _merge_candidate_value(candidate, field, value, source)
+    candidate['matched_fields'].sort()
+    candidate['notes'] = 'PDF suggestion only. Check page, tax year, filing status, and scope against the original.'
+    _apply_confidence(candidate)
+    candidate.update(confidence='Review required', confidence_class='status-needs-review')
+    return {'candidate': candidate, 'note': candidate['notes']}
 
 
 def _apply_confidence(candidate):
@@ -307,7 +400,7 @@ def _apply_confidence(candidate):
     if totals_complete:
         expected = round(candidate["reported_proceeds"] - candidate["reported_cost_basis"], 2)
         reported = round(candidate["reported_gain_loss"], 2)
-        gain_consistent = abs(expected - reported) <= max(0.02, abs(reported) * 0.005)
+        gain_consistent = expected == reported
 
     nonzero_totals = [
         round(float(candidate.get(field) or 0), 2)
@@ -338,6 +431,19 @@ def _apply_confidence(candidate):
 
 
 def _candidate_from_record(record):
+    if Path(record.get('evidence_path') or '').suffix.lower() not in {'.pdf', '.csv', '.xlsx'}:
+        return None
+    digest = document_hash(record)
+    if not digest:
+        return None
+    candidate = _extract_candidate(record)
+    if not candidate or document_hash(record) != digest:
+        return None
+    candidate['source_sha256'] = digest
+    return candidate
+
+
+def _extract_candidate(record):
     candidate = _empty_candidate(record)
     if candidate.get("year") in (None, ""):
         return None
@@ -355,15 +461,21 @@ def _candidate_from_record(record):
         return None
 
     suffix = Path(path).suffix.lower()
+    if suffix == '.pdf':
+        return get_pdf_totals_review(record)['candidate']
     try:
         if suffix == ".csv":
-            rows = _read_csv_rows(path)
+            _scan_rows_for_totals(_read_csv_rows(path), candidate)
         elif suffix == ".xlsx":
-            rows = _read_xlsx_rows(path)
-        elif suffix == ".pdf":
-            rows, pdf_note = _read_pdf_lines(path)
-            if pdf_note:
-                candidate["notes"] = pdf_note
+            # Header mappings are local to a sheet. Never compose one set of totals across sheets.
+            for title, rows in _read_xlsx_sheets(path):
+                current = _empty_candidate(record)
+                _scan_rows_for_totals(rows, current, title)
+                if not current["matched_fields"]:
+                    continue
+                if candidate["matched_fields"]:
+                    return None
+                candidate = current
         else:
             candidate["notes"] = "This evidence type is listed but not parsed for totals yet."
             return None
@@ -371,7 +483,6 @@ def _candidate_from_record(record):
         candidate["notes"] = f"Could not scan this file for totals: {exc}"
         return None
 
-    _scan_rows_for_totals(rows, candidate)
     if not candidate["matched_fields"]:
         return None
 
@@ -386,9 +497,11 @@ def _candidate_from_record(record):
 def _candidate_dedupe_key(candidate):
     return (
         candidate.get("year"),
+        candidate.get("source_sha256"),
         str(candidate.get("source_label") or "").strip().lower(),
         str(candidate.get("evidence_type") or "").strip().lower(),
         tuple(candidate.get("matched_fields") or []),
+        (candidate.get('evidence_id') or candidate.get('source_path')) if candidate.get('review_only') else None,
     )
 
 

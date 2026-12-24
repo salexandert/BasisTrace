@@ -4,13 +4,39 @@ import os
 from pathlib import Path
 
 
+def transaction_source_inventory(transactions):
+    """Retain unavailable imported paths without treating manual-entry labels as files."""
+    receipt_paths = {str(row.get('source') or '') for row in
+                     getattr(transactions, 'import_receipts', []) or []}
+    sources = set(receipt_paths)
+    for transaction in getattr(transactions, 'transactions', []) or []:
+        source = str(getattr(transaction, 'source', '') or '')
+        prefix = 'Gainz professional documented disposition from '
+        if source.startswith(prefix):
+            source = source[len(prefix):]
+        source = source.removesuffix(' Reclassified in Gainz App')
+        sources.add(source)
+    rows = []
+    seen = set()
+    for source in sorted(sources):
+        if not source or source.startswith(('Gainz App ', 'Gainz professional basis adjustment ')):
+            continue
+        path = Path(source)
+        exists = path.is_file()
+        if not (exists or path.is_absolute() or source in receipt_paths
+                or (path.suffix and ('/' in source or '\\' in source))):
+            continue
+        identity = os.path.normcase(str(path.resolve()))
+        if identity in seen:
+            continue
+        seen.add(identity)
+        rows.append({'source_path': source, 'name': path.name,
+                     'status': 'AVAILABLE' if exists else 'MISSING'})
+    return rows
+
+
 def transaction_source_paths(transactions):
-    sources = set()
-    for transaction in getattr(transactions, "transactions", []) or []:
-        source = getattr(transaction, "source", "")
-        if source and os.path.exists(str(source)):
-            sources.add(str(source))
-    return sorted(sources)
+    return [row['source_path'] for row in transaction_source_inventory(transactions)]
 
 
 def tax_evidence_packet_counts(transactions):
@@ -61,7 +87,7 @@ def material_assumption_rows(transactions):
             "category": "Imported fee treatment",
             "title": f"Source fees included for {len(fee_transactions)} transaction(s)",
             "detail": (
-                f"Gainz included ${total_fees:.2f} of imported USD fees in proceeds or cost basis. "
+                f"Crypto Gains App included ${total_fees:.2f} of imported USD fees in proceeds or cost basis. "
                 "Review 01_reports/import_economics.csv for source gross, fee, and net values."
             ),
             "status": "Calculation input",
@@ -117,7 +143,10 @@ def material_assumption_rows(transactions):
 
 
 def get_packet_preview(transactions, readiness, output_dir):
-    source_paths = transaction_source_paths(transactions)
+    from app.services.cpa_review_service import cpa_review_brief
+    source_inventory = transaction_source_inventory(transactions)
+    available_sources = [row for row in source_inventory if row['status'] == 'AVAILABLE']
+    missing_sources = [row for row in source_inventory if row['status'] == 'MISSING']
     evidence_counts = tax_evidence_packet_counts(transactions)
     is_ready = bool(readiness.get("is_ready"))
     packet_prefix = "gainz_audit_packet" if is_ready else "gainz_audit_packet_DRAFT"
@@ -125,13 +154,20 @@ def get_packet_preview(transactions, readiness, output_dir):
     unresolved_groups = list(readiness.get("blocker_groups") or [])
 
     assumptions = material_assumption_rows(transactions)
+    questions = unresolved_gap_memo_rows(reconciliation_work_order_rows(readiness, transactions))
 
     return {
         "status": packet_review_status(is_ready),
         "status_class": readiness.get("status_class", ""),
         "is_draft": not is_ready,
-        "copied_files_count": len(source_paths) + evidence_counts["copied"],
-        "transaction_source_files_count": len(source_paths),
+        "open_questions": [
+            {key: row[key] for key in ("item_id", "asset", "date", "blocker_type", "next_action", "cpa_question")}
+            for row in questions
+        ],
+        "copied_files_count": len(available_sources) + evidence_counts["copied"],
+        "transaction_source_files_count": len(available_sources),
+        "missing_transaction_source_count": len(missing_sources),
+        "missing_transaction_sources": missing_sources,
         "copied_tax_evidence_count": evidence_counts["copied"],
         "reference_only_files_count": evidence_counts["reference_only"],
         "missing_tax_evidence_count": evidence_counts["missing"],
@@ -139,15 +175,18 @@ def get_packet_preview(transactions, readiness, output_dir):
         "unresolved_blockers": unresolved_items,
         "unresolved_blocker_group_count": len(unresolved_groups),
         "unresolved_blocker_groups": unresolved_groups,
+        "calculation_scope": readiness.get('calculation_scope', {}),
         "work_order_review_summary": readiness.get("work_order_review_summary", {}),
         "material_assumption_count": len(assumptions),
         "material_assumptions": assumptions,
         "output_folder": str(output_dir or ""),
         "packet_name": f"{packet_prefix}_YYYY-MM-DD_HH-MM-SS",
+        "cpa_review_brief": cpa_review_brief(transactions, readiness),
     }
 
 
 WORK_ORDER_PRIORITIES = {
+    "Original source file unavailable": (5, "P0 restore source records"),
     "Missing acquisition basis": (10, "P1 missing acquisition basis"),
     "Reviewed import warning blocker": (20, "P2 reviewed import warning blocker"),
     "Import warning decision": (20, "P2 import warning decision"),
@@ -234,12 +273,12 @@ CPA_ACQUISITION_DATE_METHODS = {
 }
 
 CONSERVATIVE_MAX_GAIN_DISCLOSURE = (
-    "Gainz could not reconstruct the acquisition history for this exact quantity. The user recorded "
+    "Crypto Gains App could not reconstruct the acquisition history for this exact quantity. The user recorded "
     "professional direction to use supported proceeds, $0 adjusted basis, and a "
     "short-term holding-period assumption for its capital-gain calculation. The acquisition date "
     "remains unknown and is left blank in report rows. This generally treats all supported net proceeds "
     "for the unresolved quantity as gain. It may overstate tax, does not establish what actually happened, "
-    "and is not a guarantee of the maximum possible federal, state, or local tax liability. Gainz does not "
+    "and is not a guarantee of the maximum possible federal, state, or local tax liability. Crypto Gains App does not "
     "verify the reviewer's identity or credentials."
 )
 
@@ -627,7 +666,7 @@ def _investigator_profile(row):
     }
     why_by_type = {
         "Missing acquisition basis": (
-            "Gainz cannot fully support gain/loss for this disposal until earlier acquisition records are found, documented, or intentionally left for professional review."
+            "Crypto Gains App cannot fully support gain/loss for this disposal until earlier acquisition records are found, documented, or intentionally left for professional review."
         ),
         "Reviewed import warning blocker": (
             "A decision was recorded, but the condition still affects generated reports or audit packet readiness."
@@ -636,7 +675,7 @@ def _investigator_profile(row):
             "Skipped rows or imported rows with missing values can change holdings, proceeds, basis, or evidence review."
         ),
         "Current holdings missing": (
-            "Declared holdings let Gainz compare imported activity against what the user actually holds today."
+            "Declared holdings let Crypto Gains App compare imported activity against what the user actually holds today."
         ),
         "Holdings explanation needed": (
             "A holdings gap usually means missing transfers, disposals, losses, source files, or classification decisions."
@@ -667,6 +706,7 @@ def _apply_gap_investigator(row):
 
 
 def reconciliation_work_order_rows(readiness, transactions=None):
+    from app.services.import_warning_service import review_category
     rows = []
 
     def add_row(
@@ -702,12 +742,23 @@ def reconciliation_work_order_rows(readiness, transactions=None):
             "status": status,
         })
 
+    for row in readiness.get('missing_records', {}).get('source_files', []) or []:
+        add_row('Original source file unavailable', source_file=row['source_path'],
+                suspected_issue='The imported source file is no longer available at its recorded path.',
+                next_action='Restore the original source file at the recorded path, or review and re-import the correct source. Do not invent replacement transactions.')
+
+    from utils import get_review_balance_context
+    balance = get_review_balance_context(transactions)
     for row in readiness.get("missing_records", {}).get("current_holdings", []) or []:
+        task = "Enter declared current holdings for this asset."
+        if balance.get("balance_unverified"):
+            task = (f"Find a dated {row.get('asset', '')} balance statement for the review period. "
+                    "Leave the balance unknown until verified; do not assume zero.")
         add_row(
             "Current holdings missing",
             asset=row.get("asset", ""),
             suspected_issue=row.get("message", ""),
-            next_action="Enter declared current holdings for this asset.",
+            next_action=task,
         )
 
     for row in readiness.get("missing_records", {}).get("holdings_explanations", []) or []:
@@ -736,12 +787,24 @@ def reconciliation_work_order_rows(readiness, transactions=None):
     for row in readiness.get("unresolved_import_warning_rows", []) or []:
         has_decision = bool(row.get("decision"))
         decision_label = row.get("decision_label") or row.get("review_status") or "Review needed"
+        issue = row.get("issue") or row.get("warning", "")
+        if row.get("row") not in (None, "", "N/A"):
+            issue = f"Row {row['row']}: {review_category(row)}. {issue}"
+        follow_up = row.get("decision_follow_up") or row.get("next_action", "")
+        if row.get("decision") == "unknown_needs_research" and row.get("row_type") in ("Send", "Receive"):
+            history = "receiving wallet" if row["row_type"] == "Send" else "sending account or acquisition"
+            follow_up = (f"Check {history} history for {row.get('row_date') or 'this event'} "
+                         f"({row.get('quantity') or 'quantity unknown'} {row.get('asset', '')}). "
+                         "If unavailable, ask your preparer what other record would help.")
         add_row(
             "Reviewed import warning blocker" if has_decision else "Import warning decision",
+            asset=row.get("asset", ""),
+            date=row.get("row_date", ""),
+            quantity=row.get("quantity", ""),
             source_file=row.get("source", ""),
-            suspected_issue=row.get("issue", "") or row.get("warning", ""),
+            suspected_issue=issue,
             next_action=(
-                f"Resolve reviewed blocker: {decision_label}. {row.get('next_action', '')}".strip()
+                f"{decision_label}. {follow_up}".strip()
                 if has_decision
                 else row.get("next_action", "") or "Choose a review decision or add a note."
             ),
@@ -794,7 +857,7 @@ def reconciliation_work_order_rows(readiness, transactions=None):
 
 def reconciliation_work_order_markdown(rows):
     lines = [
-        "# Gainz Reconciliation Work Order",
+        "# Crypto Gains App Reconciliation Work Order",
         "",
         "Use this file as a review queue. It is documentation support, not tax, legal, or financial advice.",
         "",
@@ -888,7 +951,7 @@ def unknown_gap_memos_markdown(rows):
         "# Unknown Gap Memos",
         "",
         "A gap is treated as resolved only when it is explained by evidence, corrected with source data, or explicitly documented for research or CPA review.",
-        "These memos preserve uncertainty instead of forcing the user to invent certainty. Gainz is documentation support only, not tax, legal, accounting, or financial advice.",
+        "These memos preserve uncertainty instead of forcing the user to invent certainty. Crypto Gains App is documentation support only, not tax, legal, accounting, or financial advice.",
         "",
     ]
 

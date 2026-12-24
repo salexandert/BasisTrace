@@ -19,27 +19,27 @@ WEBSITE_ROUTES = {
 SCREENSHOTS = [
     (
         "Guided Reconciliation",
-        "gainz-home.png",
-        "Dashboard opens a numbered staged flow with the current task first and detailed counts collapsed by default.",
+        "gainz-home.jpg",
+        "Start with your first transaction file. The progress line tracks six stages through export.",
     ),
     (
         "Import",
-        "gainz-import-manage-data.png",
-        "Confirm how Gainz interpreted quantity, source gross value, fees, and total cost or net proceeds before continuing.",
+        "gainz-import-manage-data.jpg",
+        "Choose a source file or explore the guided workflow with demo data.",
     ),
     (
         "Reconcile",
-        "gainz-holdings-accounting.png",
-        "Work one holdings or missing-basis gap at a time with numbered steps and a plain-language explanation.",
+        "gainz-holdings-accounting.jpg",
+        "Enter the balance on the review date or leave it unknown.",
     ),
     (
         "Professional treatment preview",
-        "gainz-professional-resolution-preview.png",
+        "gainz-professional-resolution-preview.jpg",
         "Review source gross value, allocated fee, net proceeds, and exact before/after Form 8949 impact before applying a reversible treatment.",
     ),
     (
         "Reports and Export readiness",
-        "gainz-export-audit-readiness.png",
+        "gainz-export-audit-readiness.jpg",
         "Reports and Export summarizes readiness, output location, file generation, and collapsed review details.",
     ),
 ]
@@ -239,13 +239,13 @@ def build_home():
 
     lines = [
         _generated_header("Home.md").rstrip(),
-        "# Gainz Wiki",
+        "# Crypto Gains App Wiki",
         "",
-        "Gainz is a private offline crypto tax review and audit-packet tool. The public documentation is maintained in the main repository under `docs/`, published to the website, and mirrored here as generated wiki pages.",
+        "Crypto Gains App is a private offline crypto tax review and audit-packet tool. The public documentation is maintained in the main repository under `docs/`, published to the website, and mirrored here as generated wiki pages.",
         "",
         f"- Public website and docs: <{site_url}>",
         f"- Main repository: <{REPO_URL}>",
-        f"- Detailed walkthrough: {_wiki_link('Using Gainz From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
+        f"- Detailed walkthrough: {_wiki_link('Using Crypto Gains App From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
         f"- Guide index: {_wiki_link('Guides', 'Guides')}",
         f"- Documentation update flow: {_wiki_link('Docs And Website Publishing', 'Docs-And-Website-Publishing')}",
     ]
@@ -257,11 +257,11 @@ def build_home():
             "",
             "## Start Here",
             "",
-            f"- [Download Gainz]({_site_url_for(DOCS_ROOT / 'download.md', site_url)})",
-            f"- {_wiki_link('Using Gainz From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
-            f"- [How Gainz Calculates Basis]({_repo_doc_url(DOCS_ROOT / 'how-gainz-calculates-basis.md')})",
+            f"- [Download Crypto Gains App]({_site_url_for(DOCS_ROOT / 'download.md', site_url)})",
+            f"- {_wiki_link('Using Crypto Gains App From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
+            f"- [How Crypto Gains App Calculates Basis]({_repo_doc_url(DOCS_ROOT / 'how-gainz-calculates-basis.md')})",
             f"- [Importer Coverage And Economic Fields]({_repo_doc_url(DOCS_ROOT / 'importer-coverage.md')})",
-            f"- [Support Gainz]({site_url.rstrip('/')}/#donate)",
+            f"- [Support Crypto Gains App]({site_url.rstrip('/')}/#donate)",
         ]
     )
 
@@ -270,7 +270,7 @@ def build_home():
             "",
             "## Visual Product Walkthrough",
             "",
-            "These screenshots use synthetic demo data only and are safe for public documentation.",
+            "These screenshots preview the next interface using synthetic data. Published packages may look different.",
             "",
         ]
     )
@@ -291,7 +291,7 @@ def build_home():
             "",
             "## Important",
             "",
-            "Gainz is documentation support for crypto tax review. It is not tax, legal, financial, accounting, or filing advice. Review outputs with a qualified tax professional before filing.",
+            "Crypto Gains App is documentation support for crypto tax review. It is not tax, legal, financial, accounting, or filing advice. Review outputs with a qualified tax professional before filing.",
             "",
         ]
     )
@@ -323,15 +323,15 @@ def build_guides():
 
     lines = [
         _generated_header("Guides.md").rstrip(),
-        "# Gainz Guides",
+        "# Crypto Gains App Guides",
         "",
         "Use these public guides when you want to move from exchange CSVs to reviewable crypto tax evidence. The website is the canonical rendered version; this wiki page keeps the same guide set discoverable from GitHub.",
         "",
         "## Core Flow",
         "",
-        f"- {_wiki_link('Using Gainz From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
-        f"- [Download Gainz]({_site_url_for(DOCS_ROOT / 'download.md', site_url)})",
-        f"- [How Gainz Calculates Basis]({_repo_doc_url(DOCS_ROOT / 'how-gainz-calculates-basis.md')})",
+        f"- {_wiki_link('Using Crypto Gains App From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
+        f"- [Download Crypto Gains App]({_site_url_for(DOCS_ROOT / 'download.md', site_url)})",
+        f"- [How Crypto Gains App Calculates Basis]({_repo_doc_url(DOCS_ROOT / 'how-gainz-calculates-basis.md')})",
         "",
         "## Public Guides",
         "",

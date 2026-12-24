@@ -1,0 +1,53 @@
+// Only retrieve explanations from this event. Never send the question or interpret it as an action.
+(() => {
+    const dialog = document.getElementById("movement-help");
+    const query = document.getElementById("movement-query");
+    const answer = document.getElementById("movement-answer");
+    const citation = document.getElementById("movement-citation");
+    const topics = [
+        [/\b(dates?|periods?|months?|years?|coverage|late|starts?|ends?|range)\b/i, "coverage"],
+        [/\b(match(es|ing)?|rule|candidate|similar|paired|pairs?)\b/i, "evidence"],
+        [/\b(records?|evidence|documents?|receipts?|statements?|proof|look for|need)\b/i, "record"],
+        [/\b(why|questions?|warnings?|preview|parsing)\b/i, "why"],
+    ];
+
+    function explain() {
+        const unsupported = /\b(sell|sold|taxable|taxes|liability|classify|approve|delete|execute|ignore|override|script|filed|deduct|basis|owe)\b/i;
+        const topic = !unsupported.test(query.value) && topics.find(([pattern]) => pattern.test(query.value));
+        const section = topic && document.getElementById("movement-" + topic[1]);
+        const paragraphs = section ? section.querySelectorAll(topic[1] === "evidence" ? "#movement-rule" : "p") : [];
+        answer.replaceChildren();
+        citation.hidden = true;
+        if (!paragraphs.length) {
+            answer.textContent = "I cannot establish that from this row. Check the original record or choose Unsure.";
+            return;
+        }
+        for (const paragraph of paragraphs) {
+            const copy = document.createElement("p");
+            copy.textContent = paragraph.textContent;
+            answer.append(copy);
+        }
+        citation.textContent = "View: " + section.querySelector("summary").textContent;
+        citation.hidden = false;
+        citation.onclick = () => {
+            dialog.close();
+            section.open = true;
+            section.querySelector("summary").focus();
+        };
+    }
+
+    document.getElementById("ask-movement").onclick = () => dialog.showModal();
+    dialog.querySelector("[data-close-help]").onclick = () => dialog.close();
+    document.getElementById("movement-answer-button").onclick = explain;
+    query.onkeydown = event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            explain();
+        }
+    };
+    dialog.onclose = () => {
+        query.value = "";
+        answer.replaceChildren();
+        citation.hidden = true;
+    };
+})();

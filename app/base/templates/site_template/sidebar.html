@@ -2,13 +2,13 @@
 {% set current_path = request.path %}
 {% set guided_mode = current_path.startswith('/home') or request.args.get('guided') in ['1', 'true', 'yes'] or current_path.startswith('/export/review_queue') %}
 <div class="logo">
-  <a href="{{ url_for('home_blueprint.index') }}" class="simple-text logo-mini" aria-label="Gainz dashboard">
+  <a href="{{ url_for('home_blueprint.index') }}" class="simple-text logo-mini" aria-label="Crypto Gains App dashboard">
     <div class="logo-image-small">
-      <img src="{{ url_for('static', filename='/assets/img/gainz_logo.jpg') }}" alt="Gainz logo">
+      <img src="{{ url_for('static', filename='/assets/img/gainz_logo.jpg') }}" alt="Crypto Gains App logo">
     </div>
   </a>
   <a href="{{ url_for('home_blueprint.index') }}" class="simple-text logo-normal">
-    Gainz!
+    Crypto Gains App
   </a>
 </div>
 <div class="sidebar-wrapper">
@@ -61,7 +61,7 @@
     <li class="{% if current_path.startswith('/stats') %}active{% endif %}">
       <a href="{{ url_for('stats_blueprint.index') }}" {% if current_path.startswith('/stats') %}aria-current="page"{% endif %}>
         <i class="nc-icon nc-chart-bar-32" aria-hidden="true"></i>
-        <p>Stats & Charts</p>
+        <p>Portfolio Review</p>
       </a>
     </li>
     <li class="{% if current_path.startswith('/model') %}active{% endif %}">

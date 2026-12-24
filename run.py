@@ -24,7 +24,7 @@ if __name__ == "__main__":
         _info = _single_instance_lock.read_info()
         _port = int(_info.get("port") or os.environ.get("GAINZ_PORT", "5000"))
         _url = _info.get("url") or f"http://127.0.0.1:{_port}"
-        print(f"Gainz is already running or starting at {_url}")
+        print(f"Crypto Gains App is already running or starting at {_url}")
         try:
             webbrowser.open(_url)
         except Exception:
@@ -109,7 +109,7 @@ if __name__ == "__main__":
         "\n\nGainz App runs on a non-production (Flask) web server you can safely ignore the warning(s) below."
     )
     print(
-        f"\nTo access Gainz go to {url} in a web browser. Preferably Chrome"
+        f"\nTo access Crypto Gains App go to {url} in a web browser. Preferably Chrome"
     )
     print(
         "\nIf this is your first run, create a local admin account in the browser."

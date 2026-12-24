@@ -1,6 +1,6 @@
 ---
 title: Coinbase Convert Crypto Tax Guide
-description: Learn how Gainz treats Coinbase Convert rows as paired disposal and acquisition evidence for crypto tax reconciliation.
+description: Learn how Crypto Gains App treats Coinbase Convert rows as paired disposal and acquisition evidence for crypto tax reconciliation.
 ---
 
 <article>
@@ -9,9 +9,9 @@ description: Learn how Gainz treats Coinbase Convert rows as paired disposal and
 
 Coinbase Convert activity can be easy to misunderstand. Converting one crypto asset into another usually needs to be reviewed as a disposal of the asset you gave up and an acquisition of the asset you received.
 
-Gainz imports supported Coinbase Convert rows as paired legs so the conversion does not disappear from the tax workflow.
+Crypto Gains App imports supported Coinbase Convert rows as paired legs so the conversion does not disappear from the tax workflow.
 
-## How Gainz Models Converts
+## How Crypto Gains App Models Converts
 
 A supported convert can create:
 
@@ -22,7 +22,7 @@ That structure gives the outgoing asset a taxable disposition to link against ea
 
 ## Why Warnings Matter
 
-Coinbase export formats can change. If Gainz cannot confidently interpret a convert row, it should surface an import warning. Do not ignore skipped or warned convert rows; they can change gains, losses, and current holdings.
+Coinbase export formats can change. If Crypto Gains App cannot confidently interpret a convert row, it should surface an import warning. Do not ignore skipped or warned convert rows; they can change gains, losses, and current holdings.
 
 ## Review Checklist
 
@@ -34,6 +34,6 @@ Coinbase export formats can change. If Gainz cannot confidently interpret a conv
 6. Run auto-linking for assets with sells when Dashboard or Reports & Export says basis links are blocking readiness.
 7. Include import warnings and holdings reconciliation in the audit packet.
 
-Gainz helps organize the evidence. It does not decide your tax treatment for you.
+Crypto Gains App helps organize the evidence. It does not decide your tax treatment for you.
 
 </article>

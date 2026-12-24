@@ -1,0 +1,90 @@
+{% set event = first_import_warning %}
+{% set outgoing = event.row_type == 'Send' %}
+{% set match = event.transfer_match or {} %}
+<div id="import_warning_first_panel" class="guided-review-panel">
+  <p><strong>{{ event.quantity or 'Quantity unknown' }} {{ event.asset }}</strong>
+    &middot; {{ event.event_day or 'Date unknown' }}
+    &middot; {{ event.source_alias }}</p>
+  {% if match.candidate_count|default(0) > 1 %}
+  <p>There are {{ match.candidate_count }} possible receives. Which account received the withdrawal? Check the records before linking either side.</p>
+  {% elif match.match_found %}
+  <p>Possible receive: {{ match.quantity }} {{ match.asset }} on {{ match.date }}.
+    Similar timing and amount do not prove ownership.</p>
+  {% endif %}
+  <fieldset id="movement_choices">
+    <legend class="sr-only">{{ 'Destination' if outgoing else 'Origin' }}</legend>
+    {% for key, label in [('self','My account'), ('other','Someone else'), ('unknown','Unsure')] %}
+    <label><input type="radio" name="movement_owner" value="{{ key }}"> {{ label }}</label>
+    {% endfor %}
+    <div data-answer="self" hidden>
+      {% if match.candidate_uid and match.candidate_count == 1 %}
+      <label><input type="checkbox" id="confirm_receive" value="{{ match.candidate_uid }}">
+        I verified this receive in {{ match.source }} belongs to this withdrawal.</label>
+      Leave unchecked to keep the receiving record open.
+      {% else %}
+      Which account was it? Add a note below. The {{ 'receiving record' if outgoing else 'original acquisition record' }} still needs verification.
+      {% endif %}
+    </div>
+    <div data-answer="other" hidden>
+      {% if outgoing %}What did you receive in return, if anything? If sold, note the documented USD proceeds. This answer alone does not record a sale.
+      {% else %}Who sent it and why? Check the original purchase or payment record. A missing value is not zero cost.{% endif %}
+    </div>
+    <div data-answer="unknown" hidden>Crypto Gains App will save a research task for this date and leave the question open in the draft.</div>
+  </fieldset>
+  <label for="movement_note">Optional note</label>
+  <input id="movement_note" class="form-control import-warning-note-input" type="text">
+  <button id="save_movement" type="button" disabled class="btn btn-primary import-warning-decision-button"
+          data-warning="{{ event.raw }}" data-outgoing="{{ 1 if outgoing else 0 }}">Save and continue</button>
+  <button type="button" class="btn btn-link import-warning-open-advanced-button">Repair column mapping</button>
+  <button class="btn btn-link" type="button" id="ask-movement" aria-haspopup="dialog">Ask about this movement</button>
+  <details id="movement-why"><summary>Why am I seeing this?</summary>
+    <p>
+    Crypto Gains App could read the movement, but the file alone cannot establish {{ 'its destination' if outgoing else 'its origin or original cost' }}.
+    Parsing problems and ownership questions are counted separately.
+    </p>
+  </details>
+  <details id="movement-record"><summary>What record would help?</summary>
+    <p>
+    Check the {{ 'receiving wallet' if outgoing else 'sending account' }} history for the same asset, amount and date.
+    If unavailable, ask your preparer what other evidence would help.
+    </p>
+  </details>
+  <details id="movement-evidence"><summary>Source evidence: {{ event.source_alias }}, row {{ event.row }}</summary>
+    {{ event.source }} &middot; {{ event.row_date }} &middot; {{ event.raw_row_type or event.row_type }}
+    &middot; USD field: {{ event.raw_usd_amount or 'Not provided' }} &middot; {{ event.notes }}
+    <p>{{ event.concerns|join('; ') }}</p>
+    {% if match.match_found %}
+    <p id="movement-rule">{% if match.candidate_count > 1 %}Multiple records fit. Which account received this movement? {% endif %}Closest candidate: {{ match.source }}, row {{ match.source_row or 'unknown' }}, {{ match.date }}.
+      Rule: same asset, similar quantity and no more than {{ match.window_days }} days apart in another file. This is not proof of ownership.</p>
+    {% elif outgoing and match.searched %}
+    <p id="movement-rule">No receive met the asset, quantity and time checks in another imported file. That does not prove a sale.</p>
+    {% endif %}
+  </details>
+  <details id="movement-coverage"><summary>Check other files for this date</summary>
+    <p>These dates describe imported activity, not guaranteed account coverage.</p>
+    <ul>{% for line in data_summary.coverage_lines %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% for file in data_summary.sources %}
+      {% if event.event_day and file.first_day and file.alias != event.source_alias and file.first_day > event.event_day %}
+      <p>{{ file.alias }} starts on {{ file.first_day }}, after this movement on {{ event.event_day }}. It cannot show earlier activity.</p>
+      {% endif %}
+    {% endfor %}
+  </details>
+  <dialog id="movement-help" aria-labelledby="movement-help-title">
+    <button type="button" class="btn btn-link float-right" data-close-help>Close</button>
+    <h2 id="movement-help-title">About this {{ event.asset }} movement</h2>
+    <p>{{ event.source_alias }} &middot; Row {{ event.row }} &middot; {{ event.event_day or 'Date unknown' }}</p>
+    <label for="movement-query">Ask about the warning, evidence, dates or matching rule</label>
+    <input type="text" id="movement-query" class="form-control" maxlength="300" autocomplete="off"
+           spellcheck="false" placeholder="What record would help?" autofocus>
+    <button class="btn btn-primary" type="button" id="movement-answer-button">Find explanation</button>
+    <p>Local guide only. Your question is not saved or sent. This cannot change a decision.</p>
+    <div role="status" id="movement-answer"></div>
+    <button type="button" class="btn btn-link" id="movement-citation" hidden></button>
+  </dialog>
+  <script src="{{ url_for('static', filename='assets/js/movement-help.js') }}" defer></script>
+  <details><summary>Questions by file and year</summary>
+    <ul>{% for group in data_summary.question_groups %}
+      <li>{{ group.alias }} &middot; {{ group.year }} &middot; {{ group.question }}: {{ group.count }}</li>
+    {% endfor %}</ul>
+  </details>
+</div>

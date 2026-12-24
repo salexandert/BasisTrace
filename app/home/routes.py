@@ -1,6 +1,8 @@
 from . import blueprint
 from flask import current_app, render_template, request, url_for
 from flask_login import login_required
+
+from app.services.holdings_performance_service import get_holdings_performance_summary
 from utils import (
     get_audit_readiness_summary,
     get_multi_asset_holdings_reconciliation_table_data,
@@ -194,7 +196,7 @@ def _stage_tasks(step_number):
     tasks = {
         1: [
             "Import exchange CSVs or demo data.",
-            "Use column review when Gainz cannot confidently map the file.",
+            "Use column review when Crypto Gains App cannot confidently map the file.",
             "Add source-backed manual rows for known buys or sells.",
         ],
         2: [
@@ -205,7 +207,7 @@ def _stage_tasks(step_number):
         3: [
             "Review holdings differences, owner-transfer questions, and missing basis.",
             "Document research notes for unresolved assets.",
-            "Gainz runs FIFO automatically when sales have missing cost basis.",
+            "Crypto Gains App runs FIFO automatically when sales have missing cost basis.",
         ],
         4: [
             "Review packet readiness and the guided review queue.",
@@ -219,17 +221,17 @@ def _stage_tasks(step_number):
 def _stage_examples(step_number):
     examples = {
         1: [
-            "A Cash App or Coinbase CSV gives Gainz source rows to review.",
+            "A Cash App or Coinbase CSV gives Crypto Gains App source rows to review.",
             "If a header is unusual, Advanced Import lets you choose the right columns.",
         ],
         2: [
             "If you now only hold BTC, save BTC and set the rest to zero.",
-            "If an old asset is gone, zero holdings helps Gainz look for the missing explanation.",
+            "If an old asset is gone, zero holdings helps Crypto Gains App look for the missing explanation.",
         ],
         3: [
             "A BTC withdrawal may be your own wallet transfer or a disposal that needs evidence.",
-            "A sale has missing cost basis when Gainz cannot find enough earlier buy or receive lots.",
-            "If you add records or choose a different method, Gainz can recalculate the basis links.",
+            "A sale has missing cost basis when Crypto Gains App cannot find enough earlier buy or receive lots.",
+            "If you add records or choose a different method, Crypto Gains App can recalculate the basis links.",
             "A holdings difference may point to missing source files, duplicate imports, or transfers that need notes.",
         ],
         4: [
@@ -352,6 +354,7 @@ def index():
         'home.html',
         home_progress=home_progress,
         audit_readiness=audit_readiness,
+        holdings_performance=get_holdings_performance_summary(transactions),
         stage_context=_stage_context(
             home_progress,
             audit_readiness,

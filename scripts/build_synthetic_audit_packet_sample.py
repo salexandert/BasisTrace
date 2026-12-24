@@ -64,13 +64,16 @@ def set_expected_holdings(transactions):
         transactions.set_holdings(asset, expected)
 
 
-def normalize_demo_source_paths(transactions):
-    for transaction in transactions.transactions:
-        source = Path(str(transaction.source))
-        try:
-            transaction.source = str(source.resolve().relative_to(REPO_ROOT))
-        except (OSError, ValueError):
-            transaction.source = source.name or str(transaction.source)
+def verify_sample_totals(packet_path):
+    path = packet_path / "01_reports" / "form_8949_totals.csv"
+    if not path.exists():
+        raise RuntimeError("Sample totals were withheld. Check source receipts before publishing.")
+    with path.open(newline="", encoding="utf-8") as source:
+        rows = {row["term"]: row for row in csv.DictReader(source)}
+    if (rows["total"]["proceeds"], rows["total"]["cost_basis"], rows["total"]["gain_loss"],
+            rows["short"]["gain_loss"], rows["long"]["gain_loss"]) != (
+            "495.00", "25.50", "469.50", "297.00", "172.50"):
+        raise RuntimeError("Exported Form 8949 totals disagree with sample metadata.")
 
 
 def set_synthetic_filed_totals(transactions):
@@ -305,7 +308,7 @@ def build_packet_zip():
         receipt = apply_synthetic_partial_basis_resolution(transactions)
         if round(float(receipt["actual_after_gain_loss"]), 2) != 469.50:
             raise RuntimeError("Synthetic sample must produce the fee-inclusive $469.50 gain.")
-        normalize_demo_source_paths(transactions)
+        # Keep transaction and receipt paths identical until after source validation.
         set_expected_holdings(transactions)
         set_synthetic_filed_totals(transactions)
 
@@ -314,6 +317,7 @@ def build_packet_zip():
         audit_service = AuditPacketService(packet_root, export_root)
         packet_path = Path(audit_service.create_packet(transactions))
         sanitize_public_sample_packet(packet_path, audit_service)
+        verify_sample_totals(packet_path)
 
         staged_zip = temp_path / output_zip.name
         with zipfile.ZipFile(staged_zip, "w", compression=zipfile.ZIP_DEFLATED) as archive:

@@ -1,11 +1,11 @@
 ---
-title: Support Gainz
-description: Optional ways to support Gainz, a free private offline crypto tax documentation tool.
+title: Support Crypto Gains App
+description: Optional ways to support Crypto Gains App, a free private offline crypto tax documentation tool.
 ---
 
-# Support Gainz
+# Support Crypto Gains App
 
-Gainz is free to run locally. Donations are optional and help support parser fixes, packaging, documentation, and continued development.
+Crypto Gains App is free to run locally. Donations are optional and help support parser fixes, packaging, documentation, and continued development.
 
 ## Donation Links
 

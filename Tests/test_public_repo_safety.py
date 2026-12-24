@@ -1,7 +1,14 @@
 import subprocess
 import sys
+import hashlib
+import json
+import csv
+import io
+import zipfile
+from xml.etree import ElementTree
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
 
 PRIVATE_PATH_PARTS = {
     "saves",
@@ -34,10 +41,11 @@ PUBLIC_CSV_PREFIXES = (
 def tracked_files():
     result = subprocess.run(
         ["git", "ls-files"],
-        check=True,
         capture_output=True,
         text=True,
+        cwd=REPO_ROOT,
     )
+    assert result.returncode == 0, result.stderr
     return [line.strip() for line in result.stdout.splitlines() if line.strip()]
 
 
@@ -83,7 +91,7 @@ def test_public_text_files_do_not_reference_private_local_data():
     for path in tracked_files():
         if path == "Tests/test_public_repo_safety.py":
             continue
-        file_path = Path(path)
+        file_path = REPO_ROOT / path
         if not file_path.exists():
             continue
         if file_path.suffix.lower() not in searchable_suffixes:
@@ -94,6 +102,37 @@ def test_public_text_files_do_not_reference_private_local_data():
                 offenders.append(f"{path}: {marker}")
 
     assert offenders == []
+
+
+def test_synthetic_sample_packet_brief_checksums_and_private_paths():
+    sample = REPO_ROOT / 'docs/assets/downloads/gainz-synthetic-audit-packet-sample.zip'
+    metadata = json.loads(sample.with_suffix('.json').read_text(encoding='utf-8'))
+    assert hashlib.sha256(sample.read_bytes()).hexdigest() == metadata['sha256']
+    with zipfile.ZipFile(sample) as archive:
+        assert '01_reports/FORM_8949_SUPPRESSED.md' not in archive.namelist()
+        totals = csv.DictReader(io.StringIO(archive.read('01_reports/form_8949_totals.csv').decode()))
+        rows = {row['term']: row for row in totals}
+        for field in ('proceeds', 'cost_basis', 'gain_loss'):
+            assert float(rows['total'][field]) == metadata['totals'][field]
+        for term in ('short', 'long'):
+            assert float(rows[term]['gain_loss']) == metadata['totals'][term + '_term_gain_loss']
+        [report] = [name for name in archive.namelist() if name.endswith('.xlsx')]
+        with zipfile.ZipFile(io.BytesIO(archive.read(report))) as workbook:
+            core = ElementTree.fromstring(workbook.read('docProps/core.xml'))
+            assert core.findtext('{*}creator') == 'Crypto Gains App'
+            assert core.findtext('{*}lastModifiedBy') == 'Crypto Gains App'
+            for part in workbook.namelist():
+                if part.endswith(('.xml', '.rels')):
+                    assert not any(marker in workbook.read(part).decode() for marker in SENSITIVE_TEXT_MARKERS)
+        assert 'CPA_REVIEW_BRIEF.md' in archive.namelist()
+        assert '03_manifests/cpa_review_brief.json' in archive.namelist()
+        for line in archive.read('03_manifests/SHA256SUMS.txt').decode().splitlines():
+            digest, path = line.split('  ', 1)
+            assert hashlib.sha256(archive.read(path)).hexdigest() == digest
+        for name in archive.namelist():
+            if name.endswith(('.md', '.txt', '.csv', '.json')):
+                text = archive.read(name).decode('utf-8')
+                assert not any(marker in text for marker in SENSITIVE_TEXT_MARKERS)
 
 
 def test_generated_wiki_pages_use_public_docs(tmp_path):
@@ -122,17 +161,17 @@ def test_generated_wiki_pages_use_public_docs(tmp_path):
     combined_text = "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(output_dir.glob("*.md"))
     )
-    assert "[Download Gainz](https://cryptogainz.store/download/)" in combined_text
+    assert "[Download Crypto Gains App](https://cryptogainz.store/download/)" in combined_text
     assert "https://cryptogainz.store/user-walkthrough/" in combined_text
     assert (
-        "https://raw.githubusercontent.com/salexandert/Gainz/main/docs/assets/screenshots/gainz-manual-batch-entry.png"
+        "https://raw.githubusercontent.com/salexandert/Gainz/main/docs/assets/screenshots/gainz-manual-batch-entry.jpg"
         in combined_text
     )
     assert "https://cryptogainz.store/assets/screenshots/" not in combined_text
-    assert "Using Gainz From Import To Audit Packet" in combined_text
+    assert "Using Crypto Gains App From Import To Audit Packet" in combined_text
     assert "Crypto Tax Reconciliation Guides" in combined_text
     assert "generated from docs/" in combined_text
-    assert "gainz-home.png" in combined_text
+    assert "gainz-home.jpg" in combined_text
     assert "Docs And Website Publishing" in combined_text
     assert "relative_url" not in combined_text
     assert "{{" not in combined_text

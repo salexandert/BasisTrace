@@ -1,15 +1,15 @@
 ---
-title: Download Gainz
-description: Download the latest private offline Windows or macOS build of Gainz, a crypto tax audit packet and cost-basis reconciliation tool.
+title: Download Crypto Gains App
+description: Download the latest private offline Windows or macOS build of Crypto Gains App, a crypto tax audit packet and cost-basis reconciliation tool.
 schema_type: SoftwareApplication
 ---
 
-# Download Gainz
+# Download Crypto Gains App
 
 <section class="download-panel">
   <div>
     <h2>Latest Windows Build</h2>
-    <p>Download the latest Gainz Windows package, unzip it, and double-click <code>Gainz.exe</code>. The launcher starts Gainz locally and shows a button to open the web interface.</p>
+    <p>Download the latest Crypto Gains App Windows package, unzip it, and double-click <code>Gainz.exe</code>. The launcher starts Crypto Gains App locally and shows a button to open the web interface.</p>
     <div class="button-row">
       <a class="button" href="{{ site.download_url }}">Download Gainz-Windows.zip</a>
       <a class="button-secondary" href="{{ site.checksum_url }}">Download SHA-256 checksum</a>
@@ -26,7 +26,7 @@ schema_type: SoftwareApplication
 <section class="download-panel">
   <div>
     <h2>Latest macOS Build</h2>
-    <p>Download the latest Gainz macOS package, unzip it, and open <code>Gainz.app</code>. The launcher starts Gainz locally and shows a button to open the web interface.</p>
+    <p>Download the latest Crypto Gains App macOS package, unzip it, and open <code>Gainz.app</code>. The launcher starts Crypto Gains App locally and shows a button to open the web interface.</p>
     <div class="button-row">
       <a class="button" href="{{ site.macos_download_url }}">Download Gainz-macOS.zip</a>
       <a class="button-secondary" href="{{ site.macos_checksum_url }}">Download SHA-256 checksum</a>
@@ -42,34 +42,34 @@ schema_type: SoftwareApplication
 
 ## Before You Run It
 
-Windows may show a SmartScreen warning and macOS may show an operating-system trust prompt. Only download Gainz from `cryptogainz.store` or the official GitHub repository, then verify the published checksum. See [Windows SmartScreen Warning For Gainz]({{ '/guides/windows-smartscreen/' | relative_url }}) before continuing through a Windows warning.
+Windows may show a SmartScreen warning and macOS may show an operating-system trust prompt. Only download Crypto Gains App from `cryptogainz.store` or the official GitHub repository, then verify the published checksum. See [Windows SmartScreen Warning For Crypto Gains App]({{ '/guides/windows-smartscreen/' | relative_url }}) before continuing through a Windows warning.
 
-Gainz runs on your machine without requiring a hosted account, exchange API sync, wallet sync, or transaction-history upload. Imported CSVs, saves, exports, and audit packets stay local unless you choose to share them.
+Crypto Gains App runs on your machine without requiring a hosted account, exchange API sync, wallet sync, or transaction-history upload. Imported CSVs, saves, exports, and audit packets stay local unless you choose to share them.
 
 ## First Run On Windows
 
 1. Unzip `Gainz-Windows.zip`.
 2. Double-click `Gainz.exe`.
-3. Keep the launcher window open while using Gainz.
-4. Click **Open Gainz** in the launcher.
+3. Keep the launcher window open while using Crypto Gains App.
+4. Click **Open Crypto Gains App** in the launcher.
 5. On first run, create a local admin account in the browser.
 
-The launcher should make it clear that Gainz is running locally. Expect a small window with the local address, an **Open Gainz** button, a copy-link action, and a quit action. When the browser opens, the first screen should look like the local Gainz app, not a cloud login page.
+The launcher should make it clear that Crypto Gains App is running locally. Expect a small window with the local address, an **Open Crypto Gains App** button, a copy-link action, and a quit action. When the browser opens, the first screen should look like the local Crypto Gains App app, not a cloud login page.
 
-![Gainz home after first run]({{ '/assets/screenshots/gainz-home.png' | relative_url }})
+![Crypto Gains App home after first run]({{ '/assets/screenshots/gainz-home.jpg' | relative_url }})
 {: .screenshot-frame }
 
-If you forget the local password, use **Reset Password** in the launcher. Gainz returns to local account setup so you can choose a new username and password; it does not create a temporary password or remove transaction data. See [Reset Your Local Gainz Login]({{ '/guides/local-password-reset/' | relative_url }}).
+If you forget the local password, use **Reset Password** in the launcher. Crypto Gains App returns to local account setup so you can choose a new username and password; it does not create a temporary password or remove transaction data. See [Reset Your Local Crypto Gains App Login]({{ '/guides/local-password-reset/' | relative_url }}).
 
 ## First Run On macOS
 
 1. Unzip `Gainz-macOS.zip`.
 2. Open `Gainz.app`.
-3. Keep the launcher window open while using Gainz.
-4. Click **Open Gainz** in the launcher.
+3. Keep the launcher window open while using Crypto Gains App.
+4. Click **Open Crypto Gains App** in the launcher.
 5. On first run, create a local admin account in the browser.
 
-If you forget the local password, use **Reset Password** in the launcher. Gainz returns to local account setup so you can choose a new username and password without removing transaction data.
+If you forget the local password, use **Reset Password** in the launcher. Crypto Gains App returns to local account setup so you can choose a new username and password without removing transaction data.
 
 ## Verify The Download
 
@@ -91,4 +91,4 @@ Compare the hash with `Gainz-macOS.zip.sha256`.
 
 ## Important
 
-Gainz is documentation support for crypto tax review. It is not tax, legal, or financial advice. Review outputs with a qualified tax professional before filing.
+Crypto Gains App is documentation support for crypto tax review. It is not tax, legal, or financial advice. Review outputs with a qualified tax professional before filing.

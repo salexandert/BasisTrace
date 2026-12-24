@@ -1,6 +1,6 @@
 ---
 title: Crypto Tax Reconciliation Guides
-description: Practical Gainz guides for Cash App, Coinbase, Coinbase Convert, private offline crypto tax reconciliation, and Form 8949 audit packet workflows.
+description: Practical Crypto Gains App guides for Cash App, Coinbase, Coinbase Convert, private offline crypto tax reconciliation, and Form 8949 audit packet workflows.
 ---
 
 # Crypto Tax Reconciliation Guides
@@ -10,7 +10,7 @@ Use these guides when you are trying to turn exchange CSVs into reviewable crypt
 ## Start Here
 
 - [Crypto cost basis learning path](crypto-cost-basis-learning/)
-- [How Gainz calculates basis](../how-gainz-calculates-basis/)
+- [How Crypto Gains App calculates basis](../how-gainz-calculates-basis/)
 
 ## Import Guides
 
@@ -30,10 +30,10 @@ Use these guides when you are trying to turn exchange CSVs into reviewable crypt
 
 - [Coinbase missing cost basis troubleshooting](coinbase-missing-cost-basis/)
 - [Current crypto holdings reconciliation](current-holdings-reconciliation/)
-- [Reset your local Gainz login](local-password-reset/)
-- [Windows SmartScreen warning for Gainz](windows-smartscreen/)
+- [Reset your local Crypto Gains App login](local-password-reset/)
+- [Windows SmartScreen warning for Crypto Gains App](windows-smartscreen/)
 
 ## Product Walkthrough
 
-- [Download Gainz for Windows](../download/)
-- [Using Gainz from import to audit packet](../user-walkthrough/)
+- [Download Crypto Gains App for Windows](../download/)
+- [Using Crypto Gains App from import to audit packet](../user-walkthrough/)

@@ -20,7 +20,7 @@ def _local_storage_rows():
         {
             "label": "Local data folder",
             "path": _path_for_display(data_dir()),
-            "detail": "Runtime data location for packaged or source-run Gainz.",
+            "detail": "Runtime data location for packaged or source-run Crypto Gains App.",
         },
         {
             "label": "Database",
