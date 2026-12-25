@@ -161,18 +161,19 @@ def test_generated_wiki_pages_use_public_docs(tmp_path):
     combined_text = "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(output_dir.glob("*.md"))
     )
-    assert "[Download BasisTrace](https://cryptogainz.store/download/)" in combined_text
-    assert "https://cryptogainz.store/user-walkthrough/" in combined_text
+    assert "[Download BasisTrace](https://basistrace.app/download/)" in combined_text
+    assert "https://basistrace.app/user-walkthrough/" in combined_text
     assert (
         "https://raw.githubusercontent.com/salexandert/Gainz/main/docs/assets/screenshots/gainz-manual-batch-entry.jpg"
         in combined_text
     )
-    assert "https://cryptogainz.store/assets/screenshots/" not in combined_text
+    assert "https://basistrace.app/assets/screenshots/" not in combined_text
     assert "Using BasisTrace From Import To Audit Packet" in combined_text
     assert "Crypto Tax Reconciliation Guides" in combined_text
     assert "generated from docs/" in combined_text
     assert "gainz-home.jpg" in combined_text
-    assert "Docs And Website Publishing" in combined_text
+    assert "Match your release" in combined_text
+    assert "Commit and push" not in combined_text
     assert "relative_url" not in combined_text
     assert "{{" not in combined_text
     assert "Step-1:-Import-CSV" not in combined_text
