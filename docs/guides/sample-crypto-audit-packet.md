@@ -1,19 +1,19 @@
 ---
 title: Synthetic Crypto Audit Packet Sample
-description: Download a synthetic Gainz audit packet sample and see how Form 8949 totals, holdings reconciliation, source manifests, hashes, and methodology notes fit together.
+description: Download a synthetic BasisTrace audit packet sample and see how Form 8949 totals, holdings reconciliation, source manifests, hashes, and methodology notes fit together.
 ---
 
 # Synthetic Crypto Audit Packet Sample
 
 This sample packet uses synthetic demo data only. It is meant to show the shape of a review packet without exposing anyone's real exchange exports, wallet history, tax return, or private holdings.
 
-<p><a class="button" href="https://cryptogainz.store/sample-packet/">View the public sample packet page</a></p>
+<p><a class="button" href="https://basistrace.app/sample-packet/">View the public sample packet page</a></p>
 
 <p><a class="button" href="{{ '/assets/downloads/gainz-synthetic-audit-packet-sample.zip' | relative_url }}">Download the synthetic sample packet</a></p>
 
-The public sample page includes a visual folder tree so users and CPAs can see how the packet is organized before downloading the ZIP. The sample is generated from Gainz itself, and machine-readable metadata records its exact version, generation date, checksum, scenario, and totals.
+The public sample page includes a visual folder tree so users and CPAs can see how the packet is organized before downloading the ZIP. The sample is generated from BasisTrace itself, and machine-readable metadata records its exact version, generation date, checksum, scenario, and totals.
 
-![Gainz Reports and Export readiness panel]({{ '/assets/screenshots/gainz-export-audit-readiness.png' | relative_url }})
+![BasisTrace Reports and Export readiness panel]({{ '/assets/screenshots/gainz-export-audit-readiness.jpg' | relative_url }})
 {: .screenshot-frame }
 
 ## What Is Inside
@@ -54,7 +54,7 @@ The source reports `$5.50` of total USD fees: `$0.50` increases acquisition cost
 - Only the exact unsupported 0.3 BCH remainder receives the recorded conservative treatment.
 - The acquired date for that unsupported remainder stays blank and the workpaper identifies its short-term assumption.
 - The before/after receipt moves Form 8949 totals from `$198.00` proceeds / `$25.50` basis / `$172.50` gain to `$495.00` proceeds / `$25.50` basis / `$469.50` gain.
-- The professional-direction record is explicitly user-entered, unverified by Gainz, visible as a material assumption, and reversible.
+- The professional-direction record is explicitly user-entered, unverified by BasisTrace, visible as a material assumption, and reversible.
 - Totals are separated from source files, warnings, and methodology notes.
 - The manifest creates a review trail for which source files were used.
 - Reference-only evidence is listed without copying private files into the packet unless the user explicitly chooses packet copy.
@@ -63,11 +63,11 @@ The source reports `$5.50` of total USD fees: `$0.50` increases acquisition cost
 
 ## What Still Needs Professional Review
 
-Gainz provides documentation support. It does not decide filing positions, taxable treatment, or whether a transaction should be reclassified. A qualified tax professional should review the source files, warnings, manual edits, basis method, holdings reconciliation, and final filing records before you rely on any output.
+BasisTrace provides documentation support. It does not decide filing positions, taxable treatment, or whether a transaction should be reclassified. A qualified tax professional should review the source files, warnings, manual edits, basis method, holdings reconciliation, and final filing records before you rely on any output.
 
 ## Next Pages
 
 - [Crypto Form 8949 audit packet guide]({{ '/guides/crypto-form-8949-audit-packet/' | relative_url }})
-- [How Gainz calculates basis]({{ '/how-gainz-calculates-basis/' | relative_url }})
-- [Using Gainz from import to audit packet]({{ '/user-walkthrough/' | relative_url }})
-- [Download Gainz]({{ '/download/' | relative_url }})
+- [How BasisTrace calculates basis]({{ '/how-gainz-calculates-basis/' | relative_url }})
+- [Using BasisTrace from import to audit packet]({{ '/user-walkthrough/' | relative_url }})
+- [Download BasisTrace]({{ '/download/' | relative_url }})

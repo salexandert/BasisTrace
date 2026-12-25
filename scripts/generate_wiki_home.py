@@ -5,7 +5,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DOCS_ROOT = REPO_ROOT / "docs"
-DEFAULT_SITE_URL = "https://cryptogainz.store"
+DEFAULT_SITE_URL = "https://basistrace.app"
 REPO_URL = "https://github.com/salexandert/Gainz"
 RAW_REPO_URL = "https://raw.githubusercontent.com/salexandert/Gainz/main"
 WEBSITE_ROUTES = {
@@ -19,27 +19,27 @@ WEBSITE_ROUTES = {
 SCREENSHOTS = [
     (
         "Guided Reconciliation",
-        "gainz-home.png",
-        "Dashboard opens a numbered staged flow with the current task first and detailed counts collapsed by default.",
+        "gainz-home.jpg",
+        "Start with your first transaction file. The progress line tracks six stages through export.",
     ),
     (
         "Import",
-        "gainz-import-manage-data.png",
-        "Confirm how Gainz interpreted quantity, source gross value, fees, and total cost or net proceeds before continuing.",
+        "gainz-import-manage-data.jpg",
+        "Choose a source file or explore the guided workflow with demo data.",
     ),
     (
         "Reconcile",
-        "gainz-holdings-accounting.png",
-        "Work one holdings or missing-basis gap at a time with numbered steps and a plain-language explanation.",
+        "gainz-holdings-accounting.jpg",
+        "Enter the balance on the review date or leave it unknown.",
     ),
     (
         "Professional treatment preview",
-        "gainz-professional-resolution-preview.png",
+        "gainz-professional-resolution-preview.jpg",
         "Review source gross value, allocated fee, net proceeds, and exact before/after Form 8949 impact before applying a reversible treatment.",
     ),
     (
         "Reports and Export readiness",
-        "gainz-export-audit-readiness.png",
+        "gainz-export-audit-readiness.jpg",
         "Reports and Export summarizes readiness, output location, file generation, and collapsed review details.",
     ),
 ]
@@ -239,15 +239,15 @@ def build_home():
 
     lines = [
         _generated_header("Home.md").rstrip(),
-        "# Gainz Wiki",
+        "# BasisTrace Wiki",
         "",
-        "Gainz is a private offline crypto tax review and audit-packet tool. The public documentation is maintained in the main repository under `docs/`, published to the website, and mirrored here as generated wiki pages.",
+        "BasisTrace is a private offline crypto tax review and audit-packet tool. The public documentation is maintained in the main repository under `docs/`, published to the website, and mirrored here as generated wiki pages.",
         "",
         f"- Public website and docs: <{site_url}>",
         f"- Main repository: <{REPO_URL}>",
-        f"- Detailed walkthrough: {_wiki_link('Using Gainz From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
+        f"- Detailed walkthrough: {_wiki_link('Using BasisTrace From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
         f"- Guide index: {_wiki_link('Guides', 'Guides')}",
-        f"- Documentation update flow: {_wiki_link('Docs And Website Publishing', 'Docs-And-Website-Publishing')}",
+        f"- Download help: {_wiki_link('Match your release', 'Docs-And-Website-Publishing')}",
     ]
     if version:
         lines.append(f"- Current documented version: `{version}`")
@@ -257,11 +257,11 @@ def build_home():
             "",
             "## Start Here",
             "",
-            f"- [Download Gainz]({_site_url_for(DOCS_ROOT / 'download.md', site_url)})",
-            f"- {_wiki_link('Using Gainz From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
-            f"- [How Gainz Calculates Basis]({_repo_doc_url(DOCS_ROOT / 'how-gainz-calculates-basis.md')})",
+            f"- [Download BasisTrace]({_site_url_for(DOCS_ROOT / 'download.md', site_url)})",
+            f"- {_wiki_link('Using BasisTrace From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
+            f"- [How BasisTrace Calculates Basis]({_repo_doc_url(DOCS_ROOT / 'how-gainz-calculates-basis.md')})",
             f"- [Importer Coverage And Economic Fields]({_repo_doc_url(DOCS_ROOT / 'importer-coverage.md')})",
-            f"- [Support Gainz]({site_url.rstrip('/')}/#donate)",
+            f"- [Support BasisTrace]({site_url.rstrip('/')}/#donate)",
         ]
     )
 
@@ -270,7 +270,7 @@ def build_home():
             "",
             "## Visual Product Walkthrough",
             "",
-            "These screenshots use synthetic demo data only and are safe for public documentation.",
+            "These screenshots preview the next interface using synthetic data. Published packages may look different.",
             "",
         ]
     )
@@ -291,7 +291,7 @@ def build_home():
             "",
             "## Important",
             "",
-            "Gainz is documentation support for crypto tax review. It is not tax, legal, financial, accounting, or filing advice. Review outputs with a qualified tax professional before filing.",
+            "BasisTrace is documentation support for crypto tax review. It is not tax, legal, financial, accounting, or filing advice. Review outputs with a qualified tax professional before filing.",
             "",
         ]
     )
@@ -323,15 +323,15 @@ def build_guides():
 
     lines = [
         _generated_header("Guides.md").rstrip(),
-        "# Gainz Guides",
+        "# BasisTrace Guides",
         "",
         "Use these public guides when you want to move from exchange CSVs to reviewable crypto tax evidence. The website is the canonical rendered version; this wiki page keeps the same guide set discoverable from GitHub.",
         "",
         "## Core Flow",
         "",
-        f"- {_wiki_link('Using Gainz From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
-        f"- [Download Gainz]({_site_url_for(DOCS_ROOT / 'download.md', site_url)})",
-        f"- [How Gainz Calculates Basis]({_repo_doc_url(DOCS_ROOT / 'how-gainz-calculates-basis.md')})",
+        f"- {_wiki_link('Using BasisTrace From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
+        f"- [Download BasisTrace]({_site_url_for(DOCS_ROOT / 'download.md', site_url)})",
+        f"- [How BasisTrace Calculates Basis]({_repo_doc_url(DOCS_ROOT / 'how-gainz-calculates-basis.md')})",
         "",
         "## Public Guides",
         "",
@@ -364,56 +364,13 @@ def build_docs_flow():
     site_url = _config_value("url", DEFAULT_SITE_URL)
     lines = [
         _generated_header("Docs-And-Website-Publishing.md").rstrip(),
-        "# Docs And Website Publishing",
+        "# Match your release",
         "",
-        "This page describes the public documentation flow after a product update. It exists so the website, GitHub README, docs folder, and wiki do not drift apart.",
+        "BasisTrace was previously called Gainz. Earlier installers still display Gainz. Screenshots show synthetic data and may preview features beyond the stable release.",
         "",
-        "## Source Of Truth",
+        f"Check the [download page]({site_url.rstrip('/')}/download/) for stable and pilot options. Choose the ZIP for your operating system and compare its SHA-256 hash with the checksum for that exact file.",
         "",
-        "Update `docs/` first for product documentation. This wiki is generated from the same Markdown and synthetic screenshots. The public website remains in the separate `Gainz-Website` repository and syncs versioned public assets from the app repository.",
-        "",
-        "Main places to update:",
-        "",
-        "- `docs/user-walkthrough.md` for click-by-click workflow changes.",
-        "- `docs/download.md` for launcher, packaging, and first-run changes.",
-        "- `docs/how-gainz-calculates-basis.md` for basis methodology changes.",
-        "- `docs/importer-coverage.md` for native/mapped importer economics and limitations.",
-        "- `docs/guides/*.md` for focused import, holdings, audit packet, CPA, and troubleshooting guides.",
-        "- `docs/assets/screenshots/` for synthetic screenshots that are safe to publish.",
-        "- `README.md` when a change affects the GitHub landing page.",
-        "",
-        "## Update Flow",
-        "",
-        "1. Make the product change.",
-        "2. Capture or update synthetic screenshots when the visible workflow changed.",
-        "3. Update the relevant files in `docs/`.",
-        "4. Update `README.md` only when the GitHub landing page needs the same information.",
-        "5. Generate the wiki pages locally.",
-        "6. Run tests and whitespace checks.",
-        "7. Commit and push to `main`.",
-        "8. Verify the GitHub Actions checks and Netlify deploy.",
-        "9. Spot-check the website and wiki links after the automation finishes.",
-        "",
-        "## Local Checks",
-        "",
-        "```powershell",
-        "python .\\scripts\\generate_wiki_home.py --output-dir .\\build\\wiki",
-        "python -m pytest Tests",
-        "git diff --check",
-        "```",
-        "",
-        "## Automation",
-        "",
-        f"- Netlify publishes the separate `Gainz-Website` repository at <{site_url}>.",
-        "- `.github/workflows/sync-website.yml` dispatches the separate website sync after version, docs, screenshot, or sample-output changes.",
-        "- The website sync copies synthetic screenshots and sample downloads, validates sample version/checksum metadata, and updates release text.",
-        "- `.github/workflows/pages.yml` is a docs build check, not a GitHub Pages deploy.",
-        "- `.github/workflows/sync-wiki.yml` regenerates the wiki pages from `docs/`, removes stale wiki-only pages, and pushes the generated wiki.",
-        "- The wiki should not be manually edited for product docs. Manual edits will be overwritten by the next sync.",
-        "",
-        "## Privacy Rule",
-        "",
-        "Only publish synthetic screenshots, demo CSVs, and synthetic sample packets. Never commit or publish personal saves, source tax files, exported audit packets from real data, logs, uploaded CSVs, local plans, credentials, or screenshots that reveal private records.",
+        "If a screen looks different, check the version in your extracted VERSION file. When asking for help, include the version and operating system, not private transaction files.",
         "",
         "## Public Destinations",
         "",

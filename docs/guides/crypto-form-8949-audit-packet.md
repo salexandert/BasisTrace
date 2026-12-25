@@ -7,11 +7,11 @@ description: Build a local crypto tax audit packet with linked Form 8949 rows, t
 
 # Crypto Form 8949 Audit Packet Guide
 
-Crypto tax work is easier to review when generated totals can be traced back to source files and lot links. Gainz generates a local audit packet so you can review the evidence behind Form 8949-style rows before filing.
+Crypto tax work is easier to review when generated totals can be traced back to source files and lot links. BasisTrace generates a local audit packet so you can review the evidence behind Form 8949-style rows before filing.
 
 ## What The Packet Includes
 
-A Gainz audit packet can include:
+A BasisTrace audit packet can include:
 
 - `README_FIRST.md`, `PACKET_STATUS.md`, `FOR_CPAS.md`, `CPA_HANDOFF.md`, and `PRIVACY_AND_EVIDENCE_HANDLING.md` at the packet root.
 - Excel workbook export with a visible packet status sheet.
@@ -40,7 +40,7 @@ Reference only means the local path or label is listed, but the file is not copi
 
 ## Why Links Come First
 
-Form 8949-style output is generated from links between sale records and earlier buy lots. If a sell is not linked, Gainz marks the packet as not ready for review instead of quietly producing a weak answer. If any source fails input-integrity checks, Gainz withholds Form 8949 and populated Gains/Sales sheets entirely and includes a `Calculations Suppressed` explanation instead.
+Form 8949-style output is generated from links between sale records and earlier buy lots. If a sell is not linked, BasisTrace marks the packet as not ready for review instead of quietly producing a weak answer. If any source fails input-integrity checks, BasisTrace withholds Form 8949 and populated Gains/Sales sheets entirely and includes a `Calculations Suppressed` explanation instead.
 
 ## Readiness Signals
 

@@ -1,42 +1,50 @@
-# Gainz
+# BasisTrace
 
-Gainz is a local, offline crypto accounting workbench for people who want to reconcile exchange CSVs without uploading financial history to a cloud tax service.
+**Private, offline crypto tax reconciliation.**
 
-It helps import transactions, link dispositions to acquisition lots, review unresolved sends/receives, record and apply professional-directed treatments to exact sales, and export Excel reports and workpapers for professional review.
+Trace missing cost basis. Reconcile uncertain transactions. Prepare an evidence-backed packet for your CPA.
 
-Gainz is best understood as **private offline crypto tax reconciliation**. It does not try to be a hosted tax service. It helps you turn messy exchange exports into traceable basis links, Form 8949-style rows, current holdings reconciliation, and a documentation packet you can review with a qualified tax professional without uploading your transaction history.
+A sale appears in your exchange CSV, but the original purchase is missing. BasisTrace shows which part of the sale you can trace, what remains unknown, and which records your CPA needs. Your transaction history stays on your computer.
+
+[Download](https://basistrace.app/download/) | [View a sample CPA packet](https://basistrace.app/sample-packet/) | [Read the guides](https://basistrace.app/guides/)
+
+**Previously called Gainz.** The [stable release](https://github.com/salexandert/Gainz/releases/tag/v0.2.51) and [CPA pilot](https://github.com/salexandert/Gainz/releases/tag/pilot-v0.2.52) retain their original filenames. Check Coinbase withdrawals against sales and Cash App buys against skipped duplicates before relying on stable release totals.
+
+![BasisTrace preview showing a synthetic gap review](docs/assets/screenshots/gainz-gap.jpg)
 
 ## Five-Minute Missing-Basis Demo
 
-1. Download and launch the current packaged build from the [Gainz download page](https://cryptogainz.store/download/).
+1. Download and launch the current packaged build from the [BasisTrace download page](https://basistrace.app/download/).
 2. Open **Import** and click **Try Missing-Basis Demo**.
 3. Continue to **Declare Holdings**, enter `0` BCH, and save the remaining synthetic holdings as zero.
-4. Open **Reconcile**. Gainz shows a `0.5 BCH` sale with `0.2 BCH` supported by FIFO and `0.3 BCH` still missing acquisition basis.
+4. Open **Reconcile**. BasisTrace shows a `0.5 BCH` sale with `0.2 BCH` supported by FIFO and `0.3 BCH` still missing acquisition basis.
 5. Open the Guided Review Queue, choose a synthetic professional-directed treatment, review its exact calculation impact, and apply it.
 6. Open **Reports & Export**, preview the draft status and assumptions, then generate the synthetic audit packet.
 
 The missing-basis demo uses only the synthetic file [`demo_data/coinbase_partial_basis_fee_sample.csv`](demo_data/coinbase_partial_basis_fee_sample.csv). It contains no personal or production tax data.
 
-## What Gainz Is
+## What BasisTrace Is
 
 - Private offline workflow: runs locally on your machine without requiring a hosted account or transaction-history upload.
 - Privacy-oriented: imported files, saved revisions, reports, and audit packets stay on your machine unless you choose to share exports.
 - Reconciliation-focused: designed to help explain messy crypto history, not just produce a final number.
-- Professional-direction workflow: records proceeds and basis separately, requires evidence, named professional direction, a before/after preview, and explicit confirmation before an applied missing-basis treatment updates the exact sale, Form 8949 rows, readiness, and packet workpaper. Gainz does not verify professional identity or credentials.
-- No inferred disposals: Gainz does not convert sends based on age, holdings differences, or an assumed quantity. A specific send must be selected and supported before it can become a disposition.
+- Declared-holdings estimate: Reports & Export shows the estimated current value of declared holdings, remaining Buy-lot cost and preserved USD acquisition fees, gain/loss for the supported quantity, and a separate conservative estimate that treats only unsupported basis as `$0`. A generic Receive is not proof of cost, and the estimate never changes Form 8949 or tax packet totals.
+- Professional-direction workflow: records proceeds and basis separately, requires evidence, named professional direction, a before/after preview, and explicit confirmation before an applied missing-basis treatment updates the exact sale, Form 8949 rows, readiness, and packet workpaper. BasisTrace does not verify professional identity or credentials.
+- No inferred disposals: BasisTrace does not convert sends based on age, holdings differences, or an assumed quantity. A specific send must be selected and supported before it can become a disposition.
 - Spreadsheet-friendly: exports Excel reports, Form 8949-style sheets, transaction history, and audit packets.
+- CPA handoff brief: packet preview and `CPA_REVIEW_BRIEF.md` summarize year-specific calculation limits, filing evidence, and open record requests. Unavailable imported source files are listed explicitly and keep output draft-only; reference-only evidence still requires a separate secure handoff.
 
-## What Gainz Is Not
+## What BasisTrace Is Not
 
-- Gainz is not tax, legal, or financial advice.
-- Gainz does not guarantee IRS-ready results without review.
-- Gainz is not a hosted service and should not be exposed directly to the public internet.
+- BasisTrace is not tax, legal, or financial advice.
+- BasisTrace does not guarantee IRS-ready results without review.
+- BasisTrace is not a hosted service and should not be exposed directly to the public internet.
 
 Always review outputs with a qualified tax professional before filing.
 
 ## Where To Start
 
-- Website: <https://cryptogainz.store>
+- Website: <https://basistrace.app>
 - GitHub Wiki walkthrough: <https://github.com/salexandert/Gainz/wiki>
 - Repo docs and guides: [docs/](docs/)
 - Click-by-click app walkthrough: [docs/user-walkthrough.md](docs/user-walkthrough.md)
@@ -47,7 +55,7 @@ The `docs/` folder is the public documentation source of truth for the app repos
 
 ## Supported Inputs
 
-Gainz currently includes parsers or workflows for:
+BasisTrace currently includes parsers or workflows for:
 
 - Cash App CSV exports
 - Coinbase CSV exports
@@ -61,11 +69,11 @@ See the [importer coverage and economic-fields matrix](docs/importer-coverage.md
 
 The Cash App, Coinbase, and generic CSV import path recognizes common header aliases such as `Transaction Date`, `Activity Type`, `Crypto Quantity`, `Token Symbol`, `Spot Price USD`, and `Transaction Value`, so small export format changes are less likely to break imports.
 
-If automatic detection cannot identify the needed columns, Gainz can pause for column review so the user can choose the header row and map the required fields.
+If automatic detection cannot identify the needed columns, BasisTrace can pause for column review so the user can choose the header row and map the required fields.
 
-Gainz preserves raw quantity text and checks source quantity, unit price, and USD totals for material disagreement. Cash App withdrawals are checked against the source net amount after fees, while Coinbase retail uses `Total (inclusive of fees and/or spread)` as the authoritative tax cost or proceeds value. A failed input-integrity check blocks every downstream gain-bearing sheet instead of allowing a suspicious row into a trusted-looking result. Imported, transformed, duplicate, unsupported, and skipped rows are retained in a durable import receipt.
+BasisTrace preserves raw quantity text and checks source quantity, unit price, and USD totals for material disagreement. Cash App withdrawals are checked against the source net amount after fees, while Coinbase retail uses `Total (inclusive of fees and/or spread)` as the authoritative tax cost or proceeds value. A failed input-integrity check blocks every downstream gain-bearing sheet instead of allowing a suspicious row into a trusted-looking result. Imported, transformed, duplicate, unsupported, and skipped rows are retained in a durable import receipt.
 
-Coinbase official raw and Ledger Live imports use the exact normalized rows shown in their confirmation preview. If confirmation cannot import those rows completely, Gainz rolls back the entire source: no partial transactions, warning flood, save revision, or trusted-looking calculation output is left behind.
+Coinbase official raw and Ledger Live imports use the exact normalized rows shown in their confirmation preview. If confirmation cannot import those rows completely, BasisTrace rolls back the entire source: no partial transactions, warning flood, save revision, or trusted-looking calculation output is left behind.
 
 See `demo_data/` for small sample files that are safe to use for testing.
 
@@ -73,9 +81,11 @@ If an exchange changes its CSV columns or adds a new transaction type, open a pa
 
 ## Quick Start With Packaged Builds
 
+Source development and packaging require Python 3.10 or newer. Install the current `requirements.txt` in that environment before building; the supported urllib3 security release no longer supports Python 3.9.
+
 Public desktop packages are linked from the website download page with version, checksum, and SmartScreen notes:
 
-- Download page: <https://cryptogainz.store/download/>
+- Download page: <https://basistrace.app/download/>
 - Windows download: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-Windows.zip>
 - Windows checksum: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-Windows.zip.sha256>
 - macOS download: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-macOS.zip>
@@ -83,17 +93,17 @@ Public desktop packages are linked from the website download page with version, 
 
 Unzip the package and open `Gainz.exe` on Windows or `Gainz.app` on macOS. The launcher starts the local server, shows the web interface link, and keeps your transaction data on your machine.
 
-On first run, Gainz asks you to create a local admin account in the browser. The password is hashed into the local database and is not written to a plaintext credentials file.
+On first run, BasisTrace asks you to create a local admin account in the browser. The password is hashed into the local database and is not written to a plaintext credentials file.
 
-If you forget the local password, click **Reset Password** in the launcher. Gainz removes only the local browser-login account and returns to the first-run setup screen, where you choose a new username and password. No temporary password is created.
+If you forget the local password, click **Reset Password** in the launcher. BasisTrace removes only the local browser-login account and returns to the first-run setup screen, where you choose a new username and password. No temporary password is created.
 
-The Gainz password gates the local browser UI. It does not encrypt imported CSVs, XLSX saves, exports, or audit packets, which remain normal local files. See [Reset your local Gainz login](docs/guides/local-password-reset.md).
+The BasisTrace password gates the local browser UI. It does not encrypt imported CSVs, XLSX saves, exports, or audit packets, which remain normal local files. See [Reset your local BasisTrace login](docs/guides/local-password-reset.md).
 
-Windows may show a Microsoft Defender SmartScreen warning. Before continuing, verify that you downloaded Gainz from the official website or GitHub Releases and compare the SHA-256 checksum. See [Windows SmartScreen Warning For Gainz](docs/guides/windows-smartscreen.md).
+Windows may show a Microsoft Defender SmartScreen warning. Before continuing, verify that you downloaded BasisTrace from the official website or GitHub Releases and compare the SHA-256 checksum. See [Windows SmartScreen Warning For BasisTrace](docs/guides/windows-smartscreen.md).
 
 ## Developer Start From Source
 
-Use source checkout commands only when developing or testing Gainz locally:
+Use source checkout commands only when developing or testing BasisTrace locally:
 
 ```powershell
 python -m venv .venv
@@ -113,18 +123,18 @@ From a source checkout, you can return to local account setup with `python .\scr
 ## Common Workflow
 
 1. Learn the cost-basis question and collect source files.
-2. Start on **Dashboard** and use **Guided Reconciliation** as the control center.
-3. Open **Import** from Guided Reconciliation, then use **Try Demo Data** or upload one CSV at a time.
-4. Add source-backed manual rows from the collapsed **Add manual rows** section when a CSV is missing known buys or sells.
-5. Continue to **Reconcile** after the source files for the review pass are loaded.
-6. Declare current holdings in **Reconcile** before deeper basis work unless Guided Reconciliation points somewhere else.
-7. Review import warnings, source overlaps, and transfer questions that affect the reconciliation.
-8. Let Gainz apply default FIFO basis links automatically. If acquisition records still cannot be found, use the Guided Review Queue Professional Resolution Worksheet. First select a treatment, then review its exact Form 8949 impact, and only then apply it. A CPA, EA, or tax professional may direct the conservative `$0`-basis short-term fallback for only the unresolved quantity; Gainz leaves the unknown acquisition date blank, records that the assumption may overstate tax, and keeps the action reversible.
-9. Open **Tax Evidence**, build the year-by-year tax evidence inventory, and confirm or mark suggested filed totals for research.
-10. Open **Reports & Export**, then use **Start guided review** to work unresolved items one at a time.
-11. Review packet preview, generate the workbook or audit packet, then use the packet success screen to copy the packet path, open the output folder, and review the first files.
+2. Start on **Dashboard** and follow the six-stage Guided Reconciliation progress line. Detailed tools remain available in Expert mode.
+3. **Source Files:** try synthetic demo data, choose a CSV, or select **Choose folder** to review several exports together. Check the included files and date ranges before saving. Review warnings and possible overlaps before trusting calculations.
+4. **Current Holdings:** enter supported quantities and their date/cutoff. If a balance cannot be verified, leave it unknown and use the research path rather than inventing zero.
+5. **Resolve Gaps:** work through one missing-basis, transfer, or holdings question at a time. BasisTrace applies FIFO automatically; it does not infer a sale from a withdrawal's monetary value.
+6. If acquisition records cannot be found, use the Professional Resolution Worksheet: select a supported treatment, review its exact calculation impact, then explicitly apply it. A professional may direct a conservative `$0`-basis treatment for the unresolved quantity; BasisTrace records the assumptions and keeps the action reversible. It does not verify professional credentials.
+7. **Tax Evidence:** review each year and distinguish filing proof, full-return detail, confirmed totals, and payment evidence. Uncertain suggestions remain research items, not confirmed filed numbers.
+8. **Results:** review calculation scope and Current Holdings Estimate. Enter current prices manually to remain offline, explicitly consent to a public-price request, or skip current valuation.
+9. **Export:** review readiness, choose the local destination and output type, and inspect packet contents before generation. Unresolved output requires explicit draft acknowledgement.
+10. Review **CPA_REVIEW_BRIEF.md** for each year's limitations and records to request. Missing original sources remain disclosed; reference-only evidence is not delivered to another computer with the packet.
+11. Use the packet success screen to copy the packet path or CPA summary and open the output folder. Review source files and assumptions before filing.
 
-For a complete click-by-click guide, see [Using Gainz from import to audit packet](docs/user-walkthrough.md).
+For a complete click-by-click guide, see [Using BasisTrace from import to audit packet](docs/user-walkthrough.md).
 
 ## Try The Demo Data
 
@@ -137,7 +147,7 @@ The `demo_data/` folder contains synthetic CSVs that are safe to use for testing
 
 A good demo run is:
 
-1. Start Gainz from the packaged app by unzipping `Gainz-Windows.zip` and opening `Gainz.exe` on Windows, or unzipping `Gainz-macOS.zip` and opening `Gainz.app` on macOS.
+1. Start BasisTrace from the packaged app by unzipping `Gainz-Windows.zip` and opening `Gainz.exe` on Windows, or unzipping `Gainz-macOS.zip` and opening `Gainz.app` on macOS.
 2. Open **Import** from Guided Reconciliation.
 3. Click **Try Demo Data**, or upload each demo CSV one file at a time.
 4. Click **Continue to Declare Holdings** after data loads.
@@ -150,63 +160,49 @@ A good demo run is:
 11. Review the audit packet preview, then generate the workbook or draft audit packet.
 12. Use the packet success screen to copy the packet path or CPA summary, open the packet folder, and review `README_FIRST.md`, `PACKET_STATUS.md`, and `FOR_CPAS.md`.
 
-To test Gainz's professional-resolution workflow directly, click **Try Missing-Basis Demo** instead. Declare BCH holdings as `0`, continue to Reconcile, and review the partially supported BCH sale in the Guided Review Queue.
+To test BasisTrace's professional-resolution workflow directly, click **Try Missing-Basis Demo** instead. Declare BCH holdings as `0`, continue to Reconcile, and review the partially supported BCH sale in the Guided Review Queue.
 
 The audit packet includes root `README_FIRST.md`, `PACKET_STATUS.md`, `FOR_CPAS.md`, `CPA_HANDOFF.md`, and `PRIVACY_AND_EVIDENCE_HANDLING.md` files, the Excel workbook with a visible packet status sheet, import economics, Form 8949 detail CSVs and totals, tax filing review, tax evidence inventory, suggested filed totals, reconciliation work order CSV/Markdown, professional resolution workpapers and reversible calculation receipts, unknown gap memo CSV/Markdown, holdings reconciliation, current holdings lots, active and preserved import-warning decisions, missing-basis review, source-overlap review, copied transaction source files when available, tax evidence references, explicitly selected tax evidence copies, hashes, and a methodology memo.
 
 ## Documentation
 
-- Official website: <https://cryptogainz.store>
-- Start here: <https://cryptogainz.store/start-here/>
-- Download and checksums: <https://cryptogainz.store/download/>
-- Privacy model: <https://cryptogainz.store/privacy/>
-- Sample audit packet: <https://cryptogainz.store/sample-packet/>
+- Official website: <https://basistrace.app>
+- Start here: <https://basistrace.app/start-here/>
+- Download and checksums: <https://basistrace.app/download/>
+- Privacy model: <https://basistrace.app/privacy/>
+- Sample audit packet: <https://basistrace.app/sample-packet/>
 - [Public site and guide hub](docs/index.md)
 - [Crypto cost basis learning path](docs/guides/crypto-cost-basis-learning.md)
-- [Using Gainz from import to audit packet](docs/user-walkthrough.md)
-- [How Gainz calculates basis](docs/how-gainz-calculates-basis.md)
+- [Using BasisTrace from import to audit packet](docs/user-walkthrough.md)
+- [How BasisTrace calculates basis](docs/how-gainz-calculates-basis.md)
 - [Importer coverage and economic fields](docs/importer-coverage.md)
 - [Offline privacy and evidence handling](docs/guides/offline-privacy-and-network-transparency.md)
 - [Synthetic crypto audit packet sample](docs/guides/sample-crypto-audit-packet.md)
 - [What to give your CPA checklist](docs/guides/crypto-cpa-checklist.md)
 - [Coinbase missing cost basis troubleshooting](docs/guides/coinbase-missing-cost-basis.md)
 - [Current holdings reconciliation explainer](docs/guides/current-holdings-reconciliation.md)
-- [Reset your local Gainz login](docs/guides/local-password-reset.md)
-- [Support Gainz](docs/donations.md)
+- [Reset your local BasisTrace login](docs/guides/local-password-reset.md)
+- [Support BasisTrace](docs/donations.md)
 
-## Screenshots And Wiki
+## Walkthrough and support
 
-The GitHub wiki is generated from `docs/` and includes an inline screenshot walkthrough, guide index, and docs publishing flow:
+[Explore the synthetic walkthrough](https://github.com/salexandert/Gainz/wiki). The screenshots preview the new branding and may differ from published packages.
 
-- [Gainz wiki walkthrough](https://github.com/salexandert/Gainz/wiki)
-
-Public screenshots are captured from synthetic demo data so they can show the first-run workflow without exposing private transaction history.
-
-Current public screenshots live under `docs/assets/screenshots/`, including Guided Reconciliation, fee-aware Import confirmation, Reconcile, the professional treatment preview, and Reports & Export. All release-facing screenshots use synthetic data.
-
-When a product change affects public documentation, update `docs/` first. Regenerate the GitHub Wiki from these docs, then sync selected public docs/screenshots into the separate Gainz website repository before Netlify deploys. The `Trigger Website Sync` workflow dispatches the separate website sync after relevant app/docs changes when the repository secret `WEBSITE_REPO_TOKEN` is configured.
-
-## Support Gainz
-
-Gainz is free to run locally. If it saves you time, helps you organize a tax review, or gives you a clearer audit packet, donations help keep the project moving without requiring a hosted service.
-
-- Donate: <https://cash.app/$SAl3xander>
-- BTC: `bc1q5ptf8aylwauthxr80x60k554c3xdv2lpe046t4`
-- Website: <https://cryptogainz.store>
+BasisTrace is free to use. [Donations are optional](https://basistrace.app/donations/).
 
 ## Support And Parser Requests
 
 Use GitHub issues for sanitized bug reports and parser requests:
 
-- Parser requests should include the source name, exact header row, synthetic sample rows, and the warning Gainz showed.
-- Bug reports should include the Gainz version, operating system, packaged-vs-source run mode, and redacted steps to reproduce.
+- Parser requests should include the source name, exact header row, synthetic sample rows, and the warning BasisTrace showed.
+- Bug reports should include the BasisTrace version, operating system, packaged-vs-source run mode, and redacted steps to reproduce.
 - Do not post real tax files, full exchange exports, wallet addresses, account IDs, legal names, or screenshots with private financial details.
 
 See [SUPPORT.md](SUPPORT.md) for the support checklist.
 
 ## Packaging
 
-Gainz is distributed as a local desktop-style build, not a hosted SaaS product. A hosted version would require a separate security and compliance model because it would handle sensitive tax data.
+BasisTrace is distributed as a local desktop-style build, not a hosted SaaS product. A hosted version would require a separate security and compliance model because it would handle sensitive tax data.
 
 ## Versioning
 
@@ -225,7 +221,7 @@ pip install pyinstaller
 .\scripts\build_windows_exe.ps1
 ```
 
-The script creates `dist\Gainz.exe`, a versioned zip such as `dist\Gainz-Windows-v0.2.0.zip`, a stable `dist\Gainz-Windows.zip`, and SHA-256 checksum files. `Gainz.exe` starts the local server in the background, shows a window confirming that Gainz is running, and provides a button to open the web interface.
+The script creates `dist\Gainz.exe`, a versioned zip such as `dist\Gainz-Windows-v0.2.0.zip`, a stable `dist\Gainz-Windows.zip`, and SHA-256 checksum files. `Gainz.exe` starts the local server in the background, shows a window confirming that BasisTrace is running, and provides a button to open the web interface.
 
 For a macOS build, run this on macOS:
 
@@ -252,7 +248,7 @@ To verify the public Windows ZIP after a release publishes:
 python scripts/test_downloaded_release_zip.py --version 0.2.0 --tag v0.2.0
 ```
 
-For a manual packaged-launch smoke test, first stop any local Gainz process on port 5000, then run:
+For a manual packaged-launch smoke test, first stop any local BasisTrace process on port 5000, then run:
 
 ```powershell
 python scripts/test_downloaded_release_zip.py --version 0.2.0 --tag v0.2.0 --launch
