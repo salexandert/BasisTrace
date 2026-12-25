@@ -19,7 +19,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
-DEFAULT_REPO = "salexandert/Gainz"
+DEFAULT_REPO = "salexandert/BasisTrace"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 5000
 SMOKE_USERNAME = "release_qa_admin"

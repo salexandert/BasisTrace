@@ -167,7 +167,7 @@ def test_generated_wiki_pages_use_public_docs(tmp_path):
     assert "[Download BasisTrace](https://basistrace.app/download/)" in combined_text
     assert "https://basistrace.app/user-walkthrough/" in combined_text
     assert (
-        "https://raw.githubusercontent.com/salexandert/Gainz/main/docs/assets/screenshots/gainz-manual-batch-entry.jpg"
+        "https://raw.githubusercontent.com/salexandert/BasisTrace/main/docs/assets/screenshots/gainz-manual-batch-entry.jpg"
         in combined_text
     )
     assert "https://basistrace.app/assets/screenshots/" not in combined_text
