@@ -294,7 +294,7 @@ def _stage_prompt(number, facts, audit_readiness):
         if not facts["transaction_count"]:
             return {
                 "question": "Add your first transaction file",
-                "why": "Start with one CSV from an exchange or wallet. You can add other files before answering questions.",
+                "why": "Choose a CSV or a folder of exchange and wallet exports. Add your other records before answering questions.",
                 "action": "Choose a source file",
             }
         if not audit_readiness.get('input_reliability', {}).get('passed', True):

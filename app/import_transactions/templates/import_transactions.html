@@ -54,7 +54,7 @@
             <p class="mb-2">
               Start with exchange CSVs, demo data, or known source-backed manual rows. BasisTrace will ask for column review only when it cannot confidently map a file.
             </p>
-            <p class="mb-0 text-muted">Upload one CSV at a time. After each import, BasisTrace shows imported, skipped, and warning counts.</p>
+            <p class="mb-0 text-muted">Choose a CSV or a folder. For folders, review the file list and confirm which CSVs to import.</p>
             {% endif %}
           </div>
         </div>
@@ -101,7 +101,7 @@
               {% elif imported_count %}
               Continue to Declare Holdings when all intended CSVs are loaded.
               {% else %}
-              Try demo data or upload one exchange CSV.
+              Try demo data, choose a CSV, or review a folder of exports.
               {% endif %}
             </strong>
           </div>
@@ -135,7 +135,7 @@
         <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gainz-source-heading">
           <div>
             <h2 id="import_source_heading" class="gainz-section-title mb-1">{% if guided_import %}{% if first_import_warning %}Review the source evidence{% elif imported_count %}Source files in this review{% else %}Start with source data{% endif %}{% else %}Start With Source Data{% endif %}</h2>
-            <p id="import_source_description" class="text-muted mb-0">{% if imported_count %}Add another CSV only if it contains activity that is not already represented.{% else %}Choose one exchange CSV to begin.{% endif %}</p>
+            <p id="import_source_description" class="text-muted mb-0">{% if imported_count %}Add only records that contain new activity.{% else %}Choose a file or folder from your computer.{% endif %}</p>
           </div>
           {% if not imported_count or not guided_import %}
           <div class="d-flex flex-wrap align-items-center">
