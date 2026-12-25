@@ -8,8 +8,6 @@ import math
 from decimal import Decimal, ROUND_FLOOR
 from date_parsing import GAINZ_TZINFOS, parse_gainz_datetime
 
-os.environ['REQUESTS_CA_BUNDLE'] = "certifi/cacert.pem"
-
 # Define the timezone information
 tzinfos = GAINZ_TZINFOS
 

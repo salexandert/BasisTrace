@@ -40,7 +40,7 @@ if (-not (Test-Path -LiteralPath $iconPath)) {
     --add-data "demo_data;demo_data" `
     --add-data "Templates;Templates" `
     --add-data "Tax Forms;Tax Forms" `
-    --add-data "certifi;certifi" `
+    --collect-data certifi `
     --add-data "Gainz_Export_Template-DO_NOT_MODIFY.xlsx;." `
     --add-data "Import_Transactions_Template.xlsx;." `
     --hidden-import app.add_links.routes `
