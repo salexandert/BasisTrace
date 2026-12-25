@@ -152,11 +152,14 @@ def test_generated_wiki_pages_use_public_docs(tmp_path):
     expected_pages = {
         "Home.md",
         "Using-Gainz-From-Import-To-Audit-Packet.md",
+        "Using-BasisTrace-From-Import-To-Audit-Packet.md",
         "Guides.md",
         "Docs-And-Website-Publishing.md",
     }
     generated_pages = {path.name for path in output_dir.glob("*.md")}
     assert generated_pages == expected_pages
+    for filename in ("Home.md", "Guides.md", "Using-Gainz-From-Import-To-Audit-Packet.md"):
+        assert "|Using-BasisTrace-From-Import-To-Audit-Packet]]" in (output_dir / filename).read_text(encoding="utf-8")
 
     combined_text = "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(output_dir.glob("*.md"))
