@@ -120,7 +120,7 @@ From a source checkout, you can return to local account setup with `python .\scr
 
 1. Learn the cost-basis question and collect source files.
 2. Start on **Dashboard** and follow the six-stage Guided Reconciliation progress line. Detailed tools remain available in Expert mode.
-3. **Source Files:** try synthetic demo data or upload one CSV at a time. Review source counts, import warnings, and possible overlaps before trusting calculations. Use source-backed manual rows only when needed.
+3. **Source Files:** try synthetic demo data, choose a CSV, or select **Choose folder** to review several exports together. Check the included files and date ranges before saving. Review warnings and possible overlaps before trusting calculations.
 4. **Current Holdings:** enter supported quantities and their date/cutoff. If a balance cannot be verified, leave it unknown and use the research path rather than inventing zero.
 5. **Resolve Gaps:** work through one missing-basis, transfer, or holdings question at a time. BasisTrace applies FIFO automatically; it does not infer a sale from a withdrawal's monetary value.
 6. If acquisition records cannot be found, use the Professional Resolution Worksheet: select a supported treatment, review its exact calculation impact, then explicitly apply it. A professional may direct a conservative `$0`-basis treatment for the unresolved quantity; BasisTrace records the assumptions and keeps the action reversible. It does not verify professional credentials.

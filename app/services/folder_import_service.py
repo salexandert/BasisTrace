@@ -2,6 +2,7 @@
 import copy
 import logging
 import shutil
+from collections import Counter
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -48,8 +49,16 @@ def _read(path, staged):
         return dict(summary, status='Check source values')
     if result.get('skipped_count') or not count:
         return dict(summary, status='Possible overlap or skipped rows' if result.get('skipped_count') else 'No usable rows')
+    receipts = result.get('import_receipts') or []
+    if (len(receipts) != count or any(r.get('outcome') != 'Imported' or not r.get('source_row')
+                                     or r.get('source_sha256') != analysis['_source_sha256']
+                                     for r in receipts)):
+        return dict(summary, status='Check source row receipts')
+    kinds = Counter(str(r['imported_type']).lower() for r in receipts)
     dates = [t.time_stamp.date().isoformat() for t in staged.transactions if str(t.source) == str(path)]
-    return dict(summary, status='Ready', coverage=f'{min(dates)} to {max(dates)}' if dates else '')
+    return dict(summary, status='Ready', coverage=f'{min(dates)} to {max(dates)}' if dates else '',
+                source_rows=len({r['source_row'] for r in receipts}),
+                outgoing=kinds['send'], incoming=kinds['receive'])
 
 
 def folder_review(files, tokens, case, destination, secret):
@@ -122,5 +131,8 @@ def folder_review(files, tokens, case, destination, secret):
             for target in created:
                 target.unlink(missing_ok=True)
             raise
+        for entry, (_, target, _, _) in zip(inventory, selected):
+            entry.pop('token', None)
+            entry['retained_name'] = target.name
         return dict(files=inventory, previous_revision=revision, revision=case.revision_num,
                     imported_count=sum(info['rows'] for info in inventory))

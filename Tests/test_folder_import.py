@@ -32,6 +32,8 @@ def test_folder_review(client):
     saved = batch(client, sources, tokens)
     assert saved.status_code == 200, saved.json
     assert saved.json['imported_count'] == 2
+    assert len({r['retained_name'] for r in saved.json['files']}) == 2
+    assert all('token' not in r for r in saved.json['files'])
     assert len(case.transactions) == before + 2
     assert batch(client, sources, tokens).status_code == 409
     assert len(case.transactions) == before + 2
@@ -84,6 +86,8 @@ def test_folder_matches_individual_exchange_imports(client, tmp_path):
         import_transactions(str(path), individual)
     preview = batch(client, sources).json['files']
     assert [r['status'] for r in preview] == ['Ready'] * 3, preview
+    assert [(r['source_rows'], r['outgoing'], r['incoming']) for r in preview] == [
+        (2, 0, 0), (1, 1, 0), (1, 0, 1)]
     saved = batch(client, sources, [r['token'] for r in preview])
     assert saved.json['imported_count'] == 4
     assert sorted(t.trans_type for t in grouped) == ['buy', 'buy', 'receive', 'send']

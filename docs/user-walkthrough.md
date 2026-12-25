@@ -53,13 +53,17 @@ From **Guided Reconciliation**, click **Open import**. BasisTrace opens **Step 1
 
 The Import page is intentionally staged:
 
-- Primary actions: **Try Demo Data** and **Choose CSV file**. Drag/drop still works, but the visible file picker is the normal path.
+- Choose **Try Demo Data**, **Choose CSV file**, or **Choose folder**.
 - Secondary actions: **Column review options**, which stay collapsed unless BasisTrace cannot confidently map the file or you choose to review headers first.
 - Tertiary review: **Add manual rows**, **Show current import status**, and **Review data sources and revisions** stay collapsed until needed.
 
 If you are learning BasisTrace, click **Try Demo Data**. This loads the bundled synthetic Cash App, Coinbase, and Coinbase Convert files so you can reach Reconcile and Reports & Export without using private records.
 
-Upload one file at a time. After a file is selected, BasisTrace shows the filename, import progress, and how many rows were imported, skipped, or warned after each upload.
+For several exports, choose a folder containing transaction CSVs. Use **Include subfolders** to control whether nested folders are included in the preview. Select **Add another folder** to collect records from other sources.
+
+Check each relative path, date range and transaction count. An outgoing or incoming movement is a question about where the asset went or came from, not evidence of a sale. Uncheck any files you want to leave out. Files marked **Needs mapping** require individual column review. Investigate possible overlaps before trying those files again.
+
+Select **Import selected files** to save the checked CSVs together, or **Cancel** to leave the case unchanged. The receipt shows which files were saved and the revision number. Use **Review or restore a revision** to return to an earlier save. If the preview changed, review the folder again rather than assuming it was saved.
 
 For Coinbase's current official raw export, BasisTrace pauses before changing the save. Review the source-row count, resulting acquired/disposed legs, quantity totals by asset and type, source-reported proceeds and basis, warnings, and source rows that will remain unimported. Ledger Live operations exports use the same required confirmation preview for IN/OUT wallet movements and crypto-denominated fees. Confirm only when the preview matches the source.
 

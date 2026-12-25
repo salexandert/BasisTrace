@@ -139,10 +139,14 @@ def post_json(opener, url, data):
 
 
 def post_file(opener, url, file_path, form_data=None, *, field_name="file", content_type="text/csv"):
+    return post_files(opener, url, [file_path], (form_data or {}).items(), field_name, content_type)
+
+
+def post_files(opener, url, paths, fields, field_name="files", content_type="text/csv"):
     boundary = f"gainz-release-qa-{int(time.time() * 1000)}"
     body = bytearray()
 
-    for name, value in (form_data or {}).items():
+    for name, value in fields:
         body.extend(f"--{boundary}\r\n".encode("ascii"))
         body.extend(
             f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode("utf-8")
@@ -150,15 +154,16 @@ def post_file(opener, url, file_path, form_data=None, *, field_name="file", cont
         body.extend(str(value).encode("utf-8"))
         body.extend(b"\r\n")
 
-    body.extend(f"--{boundary}\r\n".encode("ascii"))
-    body.extend(
-        (
-            f'Content-Disposition: form-data; name="{field_name}"; filename="{file_path.name}"\r\n'
-            f"Content-Type: {content_type}\r\n\r\n"
-        ).encode("utf-8")
-    )
-    body.extend(file_path.read_bytes())
-    body.extend(b"\r\n")
+    for file_path in paths:
+        body.extend(f"--{boundary}\r\n".encode("ascii"))
+        body.extend(
+            (
+                f'Content-Disposition: form-data; name="{field_name}"; filename="{file_path.name}"\r\n'
+                f"Content-Type: {content_type}\r\n\r\n"
+            ).encode("utf-8")
+        )
+        body.extend(file_path.read_bytes())
+        body.extend(b"\r\n")
     body.extend(f"--{boundary}--\r\n".encode("ascii"))
 
     request = urllib.request.Request(
@@ -566,6 +571,43 @@ def assert_packaged_native_movement_imports(opener, base_url, temp_path):
             retained.write_bytes(source.read_bytes())
 
 
+def check_folder_review(opener, base_url, temp_path):
+    url = f"{base_url}/import_transactions/folder_review"
+    exports = [
+        "Transaction ID,Date,Transaction Type,Asset Type,Asset Amount,Asset Price,Amount,Fee,Net Amount\n"
+        "folder-a,2023-02-01 12:00:00 UTC,Bitcoin Buy,BTC,.00811111,12000,-97.74,-2.26,-100\n"
+        "folder-b,2023-02-01 12:00:37 UTC,Bitcoin Buy,BTC,.00811120,12000,-97.75,-2.25,-100\n",
+        "Timestamp,Transaction Type,Transaction ID,Asset Acquired,Quantity Acquired (Bought; Received; etc),"
+        "Cost Basis (incl. fees and/or spread) (USD),Asset Disposed (Sold; Sent; etc),Quantity Disposed,"
+        "Proceeds (excl. fees and/or spread) (USD),Notes\n"
+        "2023-12-01 09:59:56 UTC,Send,folder-out,,,,XRP,2.25,12.34,Test\n",
+        "Operation Date,Currency Ticker,Operation Type,Operation Amount,Operation Fees,"
+        "Operation Hash,Account Name,Account xpub\n"
+        "2023-12-01T10:00:00Z,XRP,IN,2.25,0,folder-in,Wallet A,synthetic\n",
+    ]
+    paths = []
+    for index, text in enumerate(exports):
+        path = temp_path / f"folder-{index}" / "history.csv"
+        path.parent.mkdir()
+        path.write_bytes(text.encode())
+        paths.append(path)
+    review = read_json_response(post_files(opener, url, paths + paths[:1], []))["files"]
+    if ([(r["source_rows"], r["outgoing"], r["incoming"]) for r in review[:3]]
+            != [(2, 0, 0), (1, 1, 0), (1, 0, 1)] or "token" in review[3]):
+        raise AssertionError("Unexpected folder preview counts or repeat detection.")
+    tokens = [("token", r["token"]) for r in review[:3]]
+    saved = read_json_response(post_files(opener, url, paths, tokens))
+    names = [r["retained_name"] for r in saved["files"]]
+    if saved["imported_count"] != 4 or len(set(names)) != 3:
+        raise AssertionError("Folder import lost distinct transactions or same-named sources.")
+    for name, path in zip(names, paths):
+        if sha256(temp_path / "uploads" / name) != sha256(path):
+            raise AssertionError("Folder import changed the retained source bytes.")
+    retry = read_json_response(post_files(opener, url, paths, []))
+    if any("token" in r for r in retry["files"]) or retry["revision"] != saved["revision"]:
+        raise AssertionError("Folder retry offered to duplicate records or changed the revision.")
+
+
 def check_mapped_review(opener, base_url, temp_path):
     root = f"{base_url}/import_transactions/"
     source = temp_path / "synthetic-unfamiliar.csv"
@@ -822,6 +864,7 @@ def run_packaged_workflow_smoke(temp_path, expected_version):
     check_pasted_evidence(opener, base_url, temp_path)
     assert_packaged_native_movement_imports(opener, base_url, temp_path)
     check_mapped_review(opener, base_url, temp_path)
+    check_folder_review(opener, base_url, temp_path)
 
     health_payload = wait_for_healthz(expected_version, timeout=5)
     if health_payload.get("version") != expected_version:

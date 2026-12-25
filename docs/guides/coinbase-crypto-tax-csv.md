@@ -11,7 +11,7 @@ Coinbase exports can include buys, sells, sends, receives, fees, and conversions
 
 ## Before You Import
 
-Download Coinbase transaction CSVs for the accounts and years you want to reconcile. Keep original exports unchanged. Import one file at a time so warnings are easier to understand.
+Download Coinbase transaction CSVs for the accounts and years you want to reconcile. Keep original exports unchanged. Choose a single CSV or use **Choose folder** to compare source dates and check for overlapping exports before importing.
 
 File names should include `coinbase`, `coinbase_pro`, or `gdax` when appropriate. That helps BasisTrace select the right parser.
 

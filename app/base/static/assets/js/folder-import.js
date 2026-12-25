@@ -10,10 +10,18 @@
     }
     const selected = () => entries.filter(e => e.review?.token && e.checked);
     function counts() {
-        const n = selected().length;
+        const ready = selected();
+        const n = ready.length;
+        const total = key => ready.reduce((sum, e) => sum + e.review[key], 0);
         confirm.disabled = !n;
         confirm.textContent = "Import selected files (" + n + ")";
-        status.textContent = n + " of " + entries.length + " files selected. Nothing saved yet. Review exceptions separately.";
+        status.textContent = n + " of " + entries.length + " files selected. " +
+            total("rows") + " transactions recognized. Nothing saved yet." +
+            (total("outgoing") + total("incoming") ?
+                " Estimated movement checks: " + total("outgoing") + " outgoing and " +
+                total("incoming") + " incoming. A transfer is not automatically a sale." : "") +
+            (entries.some(e => e.review?.status === "Needs mapping") ?
+                " Use Advanced Import to review files that need mapping individually." : "");
     }
     function render(locked = false) {
         list.replaceChildren();
@@ -27,10 +35,21 @@
                 box.onchange = () => { e.checked = box.checked; counts(); };
                 label.append(box, " ");
             }
-            label.append([e.path, result?.source, result?.coverage,
-                result?.rows != null ? result.rows + " rows" : "",
+            const sourceNames = {coinbase_raw:"Coinbase", ledger_live:"Ledger Live", gdax:"GDAX",
+                cashapp:"Cash App", coinbase:"Coinbase"};
+            label.append([e.path, sourceNames[result?.source] || result?.source, result?.coverage,
+                result?.source_rows ? result.source_rows + " source rows, " + result.rows + " transactions" : "",
+                result?.outgoing ? result.outgoing + " outgoing" : "",
+                result?.incoming ? result.incoming + " incoming" : "",
                 result?.status || "Checking"].filter(Boolean).join(" / "));
             row.append(label);
+            if (result?.retained_name) {
+                const receipt = document.createElement("details");
+                const title = document.createElement("summary");
+                title.textContent = "Saved source filename";
+                receipt.append(title, result.retained_name);
+                row.append(receipt);
+            }
             list.append(row);
         });
     }
@@ -62,9 +81,8 @@
             if (!response.ok) throw new Error(result.error || "Check the source files.");
             batch.forEach((e,i) => { e.review = result.files[i]; });
             if (saving) {
-                entries.forEach(e => {
-                    if (e.review?.token) e.review.status = e.checked ? "Saved" : "Excluded";
-                });
+                batch.forEach(e => { e.review.status = "Saved"; });
+                entries.forEach(e => { if (e.review?.token) e.review.status = "Excluded"; });
                 status.textContent = "Saved " + result.imported_count + " transactions from " + batch.length +
                     " files in revision " + result.revision + ". Previous revision: " + (result.previous_revision ?? "none") + ".";
                 saved.hidden = false;
