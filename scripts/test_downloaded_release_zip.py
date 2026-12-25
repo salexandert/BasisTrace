@@ -882,11 +882,20 @@ def run_packaged_workflow_smoke(temp_path, expected_version):
     if "Reference only means" not in privacy_handling:
         raise AssertionError("Privacy handling memo is missing reference-only evidence language.")
 
+    check_folder_review(opener, base_url, temp_path)
     assert_packaged_suppression_contract(opener, base_url, temp_path, output_dir)
+    # A later clean upload must not override a prior source integrity failure.
+    folder_url = f"{base_url}/import_transactions/folder_review"
+    ledger = temp_path / "folder-2" / "history.csv"
+    extra = temp_path / "later-ledger.csv"
+    extra.write_bytes(ledger.read_bytes().replace(b"folder-in", b"later-in").replace(b"12-01", b"12-03"))
+    preview = read_json_response(post_files(opener, folder_url, [extra], []))
+    saved = read_json_response(post_files(opener, folder_url, [extra], [("token", preview["files"][0]["token"])]))
+    if saved["imported_count"] != 1 or saved.get("can_confirm_sources") is not False:
+        raise AssertionError("A later folder receipt must keep the unreliable case blocked.")
     check_pasted_evidence(opener, base_url, temp_path)
     assert_packaged_native_movement_imports(opener, base_url, temp_path)
     check_mapped_review(opener, base_url, temp_path)
-    check_folder_review(opener, base_url, temp_path)
 
     health_payload = wait_for_healthz(expected_version, timeout=5)
     if health_payload.get("version") != expected_version:
