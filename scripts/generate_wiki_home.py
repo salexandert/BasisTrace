@@ -45,8 +45,9 @@ SCREENSHOTS = [
 ]
 
 GENERATED_PAGES = {
-    "Home.md",
     "Using-Gainz-From-Import-To-Audit-Packet.md",
+    "Home.md",
+    "Using-BasisTrace-From-Import-To-Audit-Packet.md",
     "Guides.md",
     "Docs-And-Website-Publishing.md",
 }
@@ -245,7 +246,7 @@ def build_home():
         "",
         f"- Public website and docs: <{site_url}>",
         f"- Main repository: <{REPO_URL}>",
-        f"- Detailed walkthrough: {_wiki_link('Using BasisTrace From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
+        f"- Detailed walkthrough: {_wiki_link('Using BasisTrace From Import To Audit Packet', 'Using-BasisTrace-From-Import-To-Audit-Packet')}",
         f"- Guide index: {_wiki_link('Guides', 'Guides')}",
         f"- Download help: {_wiki_link('Match your release', 'Docs-And-Website-Publishing')}",
     ]
@@ -258,7 +259,7 @@ def build_home():
             "## Start Here",
             "",
             f"- [Download BasisTrace]({_site_url_for(DOCS_ROOT / 'download.md', site_url)})",
-            f"- {_wiki_link('Using BasisTrace From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
+            f"- {_wiki_link('Using BasisTrace From Import To Audit Packet', 'Using-BasisTrace-From-Import-To-Audit-Packet')}",
             f"- [How BasisTrace Calculates Basis]({_repo_doc_url(DOCS_ROOT / 'how-gainz-calculates-basis.md')})",
             f"- [Importer Coverage And Economic Fields]({_repo_doc_url(DOCS_ROOT / 'importer-coverage.md')})",
             f"- [Support BasisTrace]({site_url.rstrip('/')}/#donate)",
@@ -306,7 +307,7 @@ def build_walkthrough():
     text = _render_jekyll_markdown(text, site_url)
 
     lines = [
-        _generated_header("Using-Gainz-From-Import-To-Audit-Packet.md").rstrip(),
+        _generated_header("Using-BasisTrace-From-Import-To-Audit-Packet.md").rstrip(),
         text.rstrip(),
         "",
         "## Live Website Version",
@@ -329,7 +330,7 @@ def build_guides():
         "",
         "## Core Flow",
         "",
-        f"- {_wiki_link('Using BasisTrace From Import To Audit Packet', 'Using-Gainz-From-Import-To-Audit-Packet')}",
+        f"- {_wiki_link('Using BasisTrace From Import To Audit Packet', 'Using-BasisTrace-From-Import-To-Audit-Packet')}",
         f"- [Download BasisTrace]({_site_url_for(DOCS_ROOT / 'download.md', site_url)})",
         f"- [How BasisTrace Calculates Basis]({_repo_doc_url(DOCS_ROOT / 'how-gainz-calculates-basis.md')})",
         "",
@@ -385,7 +386,13 @@ def build_docs_flow():
 def build_pages():
     return {
         "Home.md": build_home(),
-        "Using-Gainz-From-Import-To-Audit-Packet.md": build_walkthrough(),
+        "Using-Gainz-From-Import-To-Audit-Packet.md": (
+            _generated_header("Using-Gainz-From-Import-To-Audit-Packet.md")
+            + "\n# BasisTrace walkthrough\n\n"
+            + _wiki_link("Open the BasisTrace walkthrough", "Using-BasisTrace-From-Import-To-Audit-Packet")
+            + "\n"
+        ),
+        "Using-BasisTrace-From-Import-To-Audit-Packet.md": build_walkthrough(),
         "Guides.md": build_guides(),
         "Docs-And-Website-Publishing.md": build_docs_flow(),
     }
