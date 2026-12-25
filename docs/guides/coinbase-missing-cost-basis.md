@@ -5,7 +5,7 @@ description: Troubleshoot missing Coinbase crypto cost basis by checking import 
 
 # Coinbase Missing Cost Basis Troubleshooting
 
-[Back to the overview](https://cryptogainz.store/coinbase-gdax-missing-basis/)
+[Back to the overview](https://basistrace.app/coinbase-gdax-missing-basis/)
 
 Missing Coinbase basis usually means the sale exists, but the earlier acquisition is incomplete, skipped, or classified in a way that needs review. BasisTrace helps surface that gap so you can collect the missing records instead of guessing.
 

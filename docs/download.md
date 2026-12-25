@@ -6,6 +6,8 @@ schema_type: SoftwareApplication
 
 # Download BasisTrace
 
+BasisTrace was previously called Gainz. The stable and pilot ZIPs still use that name. [Compare the releases and read the import advisories](https://basistrace.app/download/) before choosing a package.
+
 <section class="download-panel">
   <div>
     <h2>Latest Windows Build</h2>
@@ -42,7 +44,7 @@ schema_type: SoftwareApplication
 
 ## Before You Run It
 
-Windows may show a SmartScreen warning and macOS may show an operating-system trust prompt. Only download BasisTrace from `cryptogainz.store` or the official GitHub repository, then verify the published checksum. See [Windows SmartScreen Warning For BasisTrace]({{ '/guides/windows-smartscreen/' | relative_url }}) before continuing through a Windows warning.
+Windows may show a SmartScreen warning and macOS may show an operating-system trust prompt. Only download BasisTrace from `basistrace.app` or the official GitHub repository, then verify the published checksum. See [Windows SmartScreen Warning For BasisTrace]({{ '/guides/windows-smartscreen/' | relative_url }}) before continuing through a Windows warning.
 
 BasisTrace runs on your machine without requiring a hosted account, exchange API sync, wallet sync, or transaction-history upload. Imported CSVs, saves, exports, and audit packets stay local unless you choose to share them.
 
@@ -51,10 +53,10 @@ BasisTrace runs on your machine without requiring a hosted account, exchange API
 1. Unzip `Gainz-Windows.zip`.
 2. Double-click `Gainz.exe`.
 3. Keep the launcher window open while using BasisTrace.
-4. Click **Open BasisTrace** in the launcher.
+4. Click **Open Gainz** in the launcher.
 5. On first run, create a local admin account in the browser.
 
-The launcher should make it clear that BasisTrace is running locally. Expect a small window with the local address, an **Open BasisTrace** button, a copy-link action, and a quit action. When the browser opens, the first screen should look like the local BasisTrace app, not a cloud login page.
+The launcher should make it clear that BasisTrace is running locally. Expect a small window with the local address, an **Open Gainz** button, a copy-link action, and a quit action. When the browser opens, the first screen should look like the local BasisTrace app, not a cloud login page.
 
 ![BasisTrace home after first run]({{ '/assets/screenshots/gainz-home.jpg' | relative_url }})
 {: .screenshot-frame }
@@ -66,7 +68,7 @@ If you forget the local password, use **Reset Password** in the launcher. BasisT
 1. Unzip `Gainz-macOS.zip`.
 2. Open `Gainz.app`.
 3. Keep the launcher window open while using BasisTrace.
-4. Click **Open BasisTrace** in the launcher.
+4. Click **Open Gainz** in the launcher.
 5. On first run, create a local admin account in the browser.
 
 If you forget the local password, use **Reset Password** in the launcher. BasisTrace returns to local account setup so you can choose a new username and password without removing transaction data.

@@ -5,7 +5,7 @@ description: Learn how BasisTrace compares declared holdings with imported buys,
 
 # Current Crypto Holdings Reconciliation
 
-[Back to the overview](https://cryptogainz.store/wrong-crypto-holdings/)
+[Back to the overview](https://basistrace.app/wrong-crypto-holdings/)
 
 Current holdings reconciliation answers a plain question: does the activity you imported explain what you still hold today? If the answer is no, BasisTrace marks the asset for review so you can look for missing records before relying on tax reports.
 

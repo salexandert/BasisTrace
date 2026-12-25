@@ -1,6 +1,6 @@
 # How BasisTrace Calculates Basis
 
-[Back to the overview](https://cryptogainz.store/missing-cost-basis/)
+[Back to the overview](https://basistrace.app/missing-cost-basis/)
 
 If you are new to cost basis, start with the [crypto cost basis learning path]({{ '/guides/crypto-cost-basis-learning/' | relative_url }}). It explains the user flow before getting into Gainz-specific mechanics.
 

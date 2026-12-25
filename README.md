@@ -4,13 +4,17 @@
 
 Trace missing cost basis. Reconcile uncertain transactions. Prepare an evidence-backed packet for your CPA.
 
-It helps import transactions, link dispositions to acquisition lots, review unresolved sends/receives, record and apply professional-directed treatments to exact sales, and export Excel reports and workpapers for professional review.
+A sale appears in your exchange CSV, but the original purchase is missing. BasisTrace shows which part of the sale you can trace, what remains unknown, and which records your CPA needs. Your transaction history stays on your computer.
 
-BasisTrace is best understood as **private offline crypto tax reconciliation**. It does not try to be a hosted tax service. It helps you turn messy exchange exports into traceable basis links, Form 8949-style rows, current holdings reconciliation, and a documentation packet you can review with a qualified tax professional without uploading your transaction history.
+[Download](https://basistrace.app/download/) | [View a sample CPA packet](https://basistrace.app/sample-packet/) | [Read the guides](https://basistrace.app/guides/)
+
+**Previously called Gainz.** The [stable release](https://github.com/salexandert/Gainz/releases/tag/v0.2.51) and [CPA pilot](https://github.com/salexandert/Gainz/releases/tag/pilot-v0.2.52) retain their original filenames. Check Coinbase withdrawals against sales and Cash App buys against skipped duplicates before relying on stable release totals.
+
+![BasisTrace preview showing a synthetic gap review](docs/assets/screenshots/gainz-gap.jpg)
 
 ## Five-Minute Missing-Basis Demo
 
-1. Download and launch the current packaged build from the [BasisTrace download page](https://cryptogainz.store/download/).
+1. Download and launch the current packaged build from the [BasisTrace download page](https://basistrace.app/download/).
 2. Open **Import** and click **Try Missing-Basis Demo**.
 3. Continue to **Declare Holdings**, enter `0` BCH, and save the remaining synthetic holdings as zero.
 4. Open **Reconcile**. BasisTrace shows a `0.5 BCH` sale with `0.2 BCH` supported by FIFO and `0.3 BCH` still missing acquisition basis.
@@ -40,7 +44,7 @@ Always review outputs with a qualified tax professional before filing.
 
 ## Where To Start
 
-- Website: <https://cryptogainz.store>
+- Website: <https://basistrace.app>
 - GitHub Wiki walkthrough: <https://github.com/salexandert/Gainz/wiki>
 - Repo docs and guides: [docs/](docs/)
 - Click-by-click app walkthrough: [docs/user-walkthrough.md](docs/user-walkthrough.md)
@@ -81,7 +85,7 @@ Source development and packaging require Python 3.10 or newer. Install the curre
 
 Public desktop packages are linked from the website download page with version, checksum, and SmartScreen notes:
 
-- Download page: <https://cryptogainz.store/download/>
+- Download page: <https://basistrace.app/download/>
 - Windows download: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-Windows.zip>
 - Windows checksum: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-Windows.zip.sha256>
 - macOS download: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-macOS.zip>
@@ -162,11 +166,11 @@ The audit packet includes root `README_FIRST.md`, `PACKET_STATUS.md`, `FOR_CPAS.
 
 ## Documentation
 
-- Official website: <https://cryptogainz.store>
-- Start here: <https://cryptogainz.store/start-here/>
-- Download and checksums: <https://cryptogainz.store/download/>
-- Privacy model: <https://cryptogainz.store/privacy/>
-- Sample audit packet: <https://cryptogainz.store/sample-packet/>
+- Official website: <https://basistrace.app>
+- Start here: <https://basistrace.app/start-here/>
+- Download and checksums: <https://basistrace.app/download/>
+- Privacy model: <https://basistrace.app/privacy/>
+- Sample audit packet: <https://basistrace.app/sample-packet/>
 - [Public site and guide hub](docs/index.md)
 - [Crypto cost basis learning path](docs/guides/crypto-cost-basis-learning.md)
 - [Using BasisTrace from import to audit packet](docs/user-walkthrough.md)
@@ -180,25 +184,11 @@ The audit packet includes root `README_FIRST.md`, `PACKET_STATUS.md`, `FOR_CPAS.
 - [Reset your local BasisTrace login](docs/guides/local-password-reset.md)
 - [Support BasisTrace](docs/donations.md)
 
-## Screenshots And Wiki
+## Walkthrough and support
 
-The GitHub wiki is generated from `docs/` and includes an inline screenshot walkthrough, guide index, and docs publishing flow:
+[Explore the synthetic walkthrough](https://github.com/salexandert/Gainz/wiki). The screenshots preview the new branding and may differ from published packages.
 
-- [BasisTrace wiki walkthrough](https://github.com/salexandert/Gainz/wiki)
-
-Public screenshots are captured from synthetic demo data so they can show the first-run workflow without exposing private transaction history.
-
-Current public screenshots live under `docs/assets/screenshots/`, including Guided Reconciliation, fee-aware Import confirmation, Reconcile, the professional treatment preview, and Reports & Export. All release-facing screenshots use synthetic data.
-
-When a product change affects public documentation, update `docs/` first. Regenerate the GitHub Wiki from these docs, then sync selected public docs/screenshots into the separate BasisTrace website repository before Netlify deploys. The `Trigger Website Sync` workflow dispatches the separate website sync after relevant app/docs changes when the repository secret `WEBSITE_REPO_TOKEN` is configured.
-
-## Support BasisTrace
-
-BasisTrace is free to run locally. If it saves you time, helps you organize a tax review, or gives you a clearer audit packet, donations help keep the project moving without requiring a hosted service.
-
-- [Support BasisTrace with an optional donation](https://cryptogainz.store/donations/). BasisTrace is free to download and use.
-- BTC: `bc1q5ptf8aylwauthxr80x60k554c3xdv2lpe046t4`
-- Website: <https://cryptogainz.store>
+BasisTrace is free to use. [Donations are optional](https://basistrace.app/donations/).
 
 ## Support And Parser Requests
 

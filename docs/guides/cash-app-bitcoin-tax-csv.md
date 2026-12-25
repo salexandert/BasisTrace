@@ -7,7 +7,7 @@ description: Learn how BasisTrace imports Cash App Bitcoin CSV exports, links BT
 
 # Cash App Bitcoin Tax CSV Guide
 
-[Back to the overview](https://cryptogainz.store/cash-app-bitcoin-csv/)
+[Back to the overview](https://basistrace.app/cash-app-bitcoin-csv/)
 
 Cash App can be a simple place to buy and sell Bitcoin, but tax time can still get uncomfortable when you need to support what you paid for each BTC sale. BasisTrace helps by importing Cash App CSV exports into a local ledger, then linking BTC sale records back to earlier buy lots.
 

@@ -5,7 +5,7 @@ description: A practical checklist of crypto CSVs, holdings records, Form 8949-s
 
 # What To Give Your CPA For Crypto CSV Reconciliation
 
-[Back to the overview](https://cryptogainz.store/crypto-audit-packet/)
+[Back to the overview](https://basistrace.app/crypto-audit-packet/)
 
 This checklist is for organizing crypto records before a tax professional reviews them. It is not tax, legal, or financial advice. Your CPA or other qualified tax professional decides how the records should be used for filing.
 

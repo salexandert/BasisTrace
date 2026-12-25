@@ -5,7 +5,7 @@ BasisTrace is a private offline crypto reconciliation tool. Please keep that pri
 ## Inspect A Packet Without Sharing It
 
 From a source checkout with Python 3, run `python tools/packet_inventory.py "path/to/packet"`.
-Use an exported packet folder or the ZIP from the [synthetic sample page](https://cryptogainz.store/sample-packet/).
+Use an exported packet folder or the ZIP from the [synthetic sample page](https://basistrace.app/sample-packet/).
 For Python integrations, call `from tools.packet_inventory import packet_inventory`, then
 `packet_inventory(path)`. This offline preview interface needs no app login or third-party packages.
 

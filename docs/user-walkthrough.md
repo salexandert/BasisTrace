@@ -1,6 +1,6 @@
 # Using BasisTrace From Import To Audit Packet
 
-[Back to the overview](https://cryptogainz.store/start-here/)
+[Back to the overview](https://basistrace.app/start-here/)
 
 This walkthrough shows the intended end-to-end BasisTrace workflow. Use the demo CSVs first if you are learning the product, then repeat the same process with your real exchange exports.
 
@@ -14,7 +14,7 @@ Download the latest package from the [BasisTrace download page]({{ '/download/' 
 
 1. Unzip `Gainz-Windows.zip` and double-click `Gainz.exe` on Windows, or unzip `Gainz-macOS.zip` and open `Gainz.app` on macOS.
 2. Keep the launcher window open while using BasisTrace.
-3. Click **Open BasisTrace** in the launcher window.
+3. Click **Open Gainz** in the launcher window.
 
 The launcher opens a small desktop window with the local web address, usually:
 

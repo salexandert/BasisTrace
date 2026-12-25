@@ -125,12 +125,12 @@ The first public package is a local Windows build. It starts a desktop launcher 
 
 ## Public Website
 
-The public BasisTrace website is <https://cryptogainz.store>.
+The public BasisTrace website is <https://basistrace.app>.
 
-- Start here: <https://cryptogainz.store/start-here/>
-- Download and checksums: <https://cryptogainz.store/download/>
-- Privacy model: <https://cryptogainz.store/privacy/>
-- Sample audit packet: <https://cryptogainz.store/sample-packet/>
+- Start here: <https://basistrace.app/start-here/>
+- Download and checksums: <https://basistrace.app/download/>
+- Privacy model: <https://basistrace.app/privacy/>
+- Sample audit packet: <https://basistrace.app/sample-packet/>
 
 ## Important Limit
 

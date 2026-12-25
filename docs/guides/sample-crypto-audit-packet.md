@@ -7,7 +7,7 @@ description: Download a synthetic BasisTrace audit packet sample and see how For
 
 This sample packet uses synthetic demo data only. It is meant to show the shape of a review packet without exposing anyone's real exchange exports, wallet history, tax return, or private holdings.
 
-<p><a class="button" href="https://cryptogainz.store/sample-packet/">View the public sample packet page</a></p>
+<p><a class="button" href="https://basistrace.app/sample-packet/">View the public sample packet page</a></p>
 
 <p><a class="button" href="{{ '/assets/downloads/gainz-synthetic-audit-packet-sample.zip' | relative_url }}">Download the synthetic sample packet</a></p>
 

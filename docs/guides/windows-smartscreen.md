@@ -5,7 +5,7 @@ description: Why Windows may show a Microsoft Defender SmartScreen warning for G
 
 # Windows SmartScreen Warning For BasisTrace
 
-[Back to the overview](https://cryptogainz.store/download/)
+[Back to the overview](https://basistrace.app/download/)
 
 Windows may show **Windows protected your PC** when you open `Gainz.exe`, with `Publisher: Unknown publisher`.
 
@@ -26,7 +26,7 @@ Microsoft references:
 
 Only proceed if you intentionally downloaded BasisTrace from an official source:
 
-- [cryptogainz.store download page]({{ '/download/' | relative_url }})
+- [basistrace.app download page]({{ '/download/' | relative_url }})
 - [BasisTrace GitHub Releases](https://github.com/salexandert/Gainz/releases)
 
 Do not run a BasisTrace executable sent by email, chat, an ad, or an unrelated download site.
@@ -80,4 +80,4 @@ When the warning appears, treat it as a caution prompt and verify the download b
 - Keep BasisTrace local.
 - Review generated reports with a qualified tax professional before filing.
 
-The longer-term product goal is to sign releases and keep the download flow anchored to GitHub Releases and `cryptogainz.store`.
+The longer-term product goal is to sign releases and keep the download flow anchored to GitHub Releases and `basistrace.app`.
