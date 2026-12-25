@@ -1,0 +1,115 @@
+(() => {
+    const get = id => document.getElementById(id);
+    const panel = get("folder-review"), choose = get("choose-folder"), picker = get("folder-picker");
+    const confirm = get("folder-confirm"), cancel = get("folder-cancel"), recursive = get("folder-recursive");
+    const status = get("folder-status"), list = get("folder-files"), saved = get("folder-saved");
+    let entries = [], pending;
+    if (!("webkitdirectory" in picker)) {
+        choose.hidden = true;
+        return;
+    }
+    const selected = () => entries.filter(e => e.review?.token && e.checked);
+    function counts() {
+        const n = selected().length;
+        confirm.disabled = !n;
+        confirm.textContent = "Import selected files (" + n + ")";
+        status.textContent = n + " of " + entries.length + " files selected. Nothing saved yet. Review exceptions separately.";
+    }
+    function render(locked = false) {
+        list.replaceChildren();
+        entries.forEach(e => {
+            const row = document.createElement("li"), label = document.createElement("label");
+            const result = e.review;
+            if (!locked && result?.token) {
+                const box = document.createElement("input");
+                box.type = "checkbox";
+                box.checked = e.checked;
+                box.onchange = () => { e.checked = box.checked; counts(); };
+                label.append(box, " ");
+            }
+            label.append([e.path, result?.source, result?.coverage,
+                result?.rows != null ? result.rows + " rows" : "",
+                result?.status || "Checking"].filter(Boolean).join(" / "));
+            row.append(label);
+            list.append(row);
+        });
+    }
+    async function review(saving) {
+        const data = new FormData();
+        const batch = saving ? selected() : entries.filter(e => {
+            e.review = null;
+            if (!recursive.checked && e.path.split("/").length > 2) e.review = {status: "Subfolder excluded"};
+            else if (!/\.csv$/i.test(e.file.name)) e.review = {status: "Unsupported, not uploaded"};
+            return !e.review;
+        });
+        if (!batch.length) { render(); counts(); return; }
+        batch.forEach(e => {
+            data.append("files", e.file, e.file.name);
+            if (saving) data.append("token", e.review.token);
+        });
+        const controller = new AbortController();
+        pending = controller;
+        cancel.disabled = saving;
+        choose.disabled = recursive.disabled = confirm.disabled = true;
+        status.textContent = (saving ? "Saving " : "Checking ") + batch.length + " CSV files locally...";
+        render(true);
+        try {
+            const response = await fetch(panel.dataset.url, {method:"POST", body:data, signal:controller.signal});
+            if (pending !== controller) return;
+            if (response.status === 413) throw new Error("Folder too large. Choose smaller subfolders.");
+            const result = await response.json();
+            if (pending !== controller) return;
+            if (!response.ok) throw new Error(result.error || "Check the source files.");
+            batch.forEach((e,i) => { e.review = result.files[i]; });
+            if (saving) {
+                entries.forEach(e => {
+                    if (e.review?.token) e.review.status = e.checked ? "Saved" : "Excluded";
+                });
+                status.textContent = "Saved " + result.imported_count + " transactions from " + batch.length +
+                    " files in revision " + result.revision + ". Previous revision: " + (result.previous_revision ?? "none") + ".";
+                saved.hidden = false;
+                cancel.hidden = confirm.hidden = true;
+                render(true);
+            } else {
+                render();
+                counts();
+            }
+        } catch (err) {
+            if (pending !== controller) return;
+            status.textContent = err.message + (saving ? " Check the source list before retrying." : " No transactions saved.");
+            confirm.disabled = true;
+        } finally {
+            if (pending === controller) {
+                pending = null;
+                choose.disabled = cancel.disabled = false;
+                recursive.disabled = !saved.hidden;
+            }
+        }
+    }
+    choose.onclick = () => picker.click();
+    picker.onchange = () => {
+        if (!picker.files.length) return;
+        if (!saved.hidden) entries = [];
+        entries.push(...Array.from(picker.files, file => ({file, path:file.webkitRelativePath, checked:true})));
+        picker.value = "";
+        panel.hidden = cancel.hidden = confirm.hidden = recursive.disabled = false;
+        saved.hidden = true;
+        choose.textContent = "Add another folder";
+        get("upload_csv_form").hidden = get("upload_exchange_csv").parentElement.hidden = true;
+        get("import_selected_file_status").hidden = true;
+        review(false);
+    };
+    recursive.onchange = () => review(false);
+    confirm.onclick = () => review(true);
+    cancel.onclick = () => {
+        pending?.abort();
+        pending = null;
+        entries = [];
+        list.replaceChildren();
+        panel.hidden = true;
+        choose.textContent = "Choose folder";
+        choose.disabled = get("upload_csv_form").hidden = get("upload_exchange_csv").parentElement.hidden = false;
+        get("import_selected_file_status").hidden = false;
+        choose.focus();
+    };
+})();

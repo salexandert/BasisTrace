@@ -525,10 +525,25 @@
               aria-describedby="import_selected_file_status"
             >
           </div>
+          <button type="button" id="choose-folder" class="btn btn-outline-primary btn-round">Choose folder</button>
+          <input type="file" id="folder-picker" webkitdirectory multiple hidden>
           <p id="import_selected_file_status" class="mb-0 text-muted" role="status">
             No file selected yet. You can also click or drop files in the upload area below.
           </p>
         </div>
+        <section id="folder-review" hidden data-url="{{ url_for('import_transactions_blueprint.folder_import') }}">
+          <h4>Review folder contents</h4>
+          <label><input type="checkbox" id="folder-recursive" checked> Include subfolders</label>
+          <p role="status" id="folder-status"></p>
+          <ul id="folder-files" class="list-unstyled" style="overflow-wrap:anywhere;max-height:22rem;overflow:auto"></ul>
+          <button type="button" class="btn btn-primary" id="folder-confirm" disabled>Import selected files</button>
+          <button type="button" class="btn btn-link" id="folder-cancel">Cancel</button>
+          <div hidden id="folder-saved">
+            <a class="btn btn-primary" href="{{ import_form_url }}">Review sources and continue</a>
+            <a class="btn btn-link" href="{{ url_for('history_blueprint.index') }}">Review or restore a revision</a>
+          </div>
+        </section>
+        <script defer src="{{ url_for('static', filename='assets/js/folder-import.js') }}"></script>
         <form id="upload_csv_form" action="{{ import_form_url }}" class="dropzone" aria-label="Upload exchange CSV drop zone"></form>
         </div>
         <section

@@ -8,7 +8,7 @@ import sys
 
 
 SUITES = (
-    "test_mapping_review", "test_document_intake", "test_cpa_review_brief",
+    "test_folder_import", "test_mapping_review", "test_document_intake", "test_cpa_review_brief",
     "test_assessment_completion", "test_rebase_integrity", "test_guided_clarity",
 )
 

@@ -1,4 +1,5 @@
 from . import blueprint
+from app.services.folder_import_service import BatchChanged, folder_review
 from flask import Flask, render_template, session, redirect, url_for, request, current_app
 from flask_wtf import FlaskForm
 from flask_login import login_required, current_user
@@ -736,6 +737,24 @@ def mapping_preview():
     except Exception:
         return _import_error_response("CSV preview")
     return jsonify({"mapping": analysis})
+
+
+@blueprint.route('/folder_review', methods=['POST'])
+@login_required
+def folder_import():
+    case = current_app.config['transactions']
+    files = request.files.getlist('files')
+    tokens = request.form.getlist('token')
+    try:
+        result = folder_review(files, tokens, case, current_app.config['UPLOAD_FOLDER'], current_app.secret_key)
+        if tokens:
+            _ensure_fifo_after_data_change(case, result, 'folder import')
+            result['revision'] = case.revision_num
+        return jsonify(result)
+    except BatchChanged as exc:
+        return jsonify(error=str(exc)), 409
+    except Exception:
+        return _import_error_response('folder review')
 
 
 @blueprint.route('/mapped_import', methods=['POST'])
