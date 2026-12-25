@@ -49,12 +49,112 @@
 }
 
 .login-field-label {
-    color: #3f4a54;
+    color: #243137;
     display: block;
     font-size: 13px;
     font-weight: 600;
     margin: 0 0 6px;
     text-align: left;
+}
+
+.login-card .card-header .card-title,
+.login-card .login_content h1,
+.login-card .login_content h4 {
+    color: #1a2b25;
+}
+
+.login-card .login_content h1 {
+    font-size: 24px;
+    font-weight: 600;
+    margin: 0 0 16px;
+}
+
+.login-card .btn.submit {
+    background-color: #146c43;
+    border-color: #146c43;
+    color: #fff;
+}
+
+.login-card .btn.submit:hover,
+.login-card .btn.submit:focus {
+    background-color: #0f5836 !important;
+    border-color: #0f5836 !important;
+    color: #fff !important;
+}
+
+.sidebar,
+.sidebar .sidebar-wrapper {
+    overflow-x: hidden;
+}
+
+.sidebar .sidebar-wrapper {
+    overflow-y: auto;
+}
+
+.footer {
+    box-sizing: border-box;
+    overflow-x: hidden;
+    padding: 20px 24px;
+}
+
+.footer .container-fluid {
+    padding-left: 0;
+    padding-right: 0;
+}
+
+.footer .row {
+    align-items: center;
+    gap: 8px 16px;
+    justify-content: space-between;
+    margin-left: 0;
+    margin-right: 0;
+}
+
+.footer .footer-nav {
+    float: none;
+    padding-left: 0;
+}
+
+.footer .row > .ml-auto {
+    max-width: 100%;
+    padding-right: 4px;
+    text-align: right;
+    white-space: normal;
+}
+
+.gainz-gap-evidence,
+.gainz-impact-receipt {
+    display: grid;
+    gap: 10px 16px;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    margin: 12px 0 18px;
+}
+
+.gainz-gap-evidence > div,
+.gainz-impact-receipt > div {
+    background: #fff;
+    border: 1px solid #d8e1da;
+    border-radius: 6px;
+    min-width: 0;
+    padding: 10px 12px;
+}
+
+.gainz-gap-evidence span,
+.gainz-impact-receipt dt {
+    color: #52615d;
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+
+.gainz-gap-evidence strong,
+.gainz-impact-receipt dd {
+    color: #18211c;
+    display: block;
+    font-size: 14px;
+    margin: 0;
+    overflow-wrap: anywhere;
 }
 
 .gainz-page-title {

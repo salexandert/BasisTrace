@@ -45,7 +45,6 @@ SCREENSHOTS = [
 ]
 
 GENERATED_PAGES = {
-    "Using-Gainz-From-Import-To-Audit-Packet.md",
     "Home.md",
     "Using-BasisTrace-From-Import-To-Audit-Packet.md",
     "Guides.md",
@@ -164,7 +163,7 @@ def _screenshot_url(filename, site_url):
 
 
 def _link_line(path, site_url, prefer_site=False):
-    title = _title_from_path(path)
+    title = re.sub(r"\s*[—-]\s*BasisTrace\.app\s*$", "", _title_from_path(path))
     if prefer_site and _route_for(path) in WEBSITE_ROUTES:
         return f"- [{title}]({_site_url_for(path, site_url)})"
     return f"- [{title}]({_repo_doc_url(path)})"
@@ -389,12 +388,6 @@ def build_docs_flow():
 def build_pages():
     return {
         "Home.md": build_home(),
-        "Using-Gainz-From-Import-To-Audit-Packet.md": (
-            _generated_header("Using-Gainz-From-Import-To-Audit-Packet.md")
-            + "\n# BasisTrace walkthrough\n\n"
-            + _wiki_link("Open the BasisTrace walkthrough", "Using-BasisTrace-From-Import-To-Audit-Packet")
-            + "\n"
-        ),
         "Using-BasisTrace-From-Import-To-Audit-Packet.md": build_walkthrough(),
         "Guides.md": build_guides(),
         "Docs-And-Website-Publishing.md": build_docs_flow(),

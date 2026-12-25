@@ -38,6 +38,7 @@ EVIDENCE_UPLOAD_ERRORS = {
 DEFAULT_EVIDENCE_SCAN_EXCLUDE_FOLDERS = [
     "90_Gainz_Product_Review_Archive",
     "Gainz_v*_validation_*",
+    "basistrace_audit_packet_*",
     "gainz_audit_packet_*",
     "downloads",
     "package",

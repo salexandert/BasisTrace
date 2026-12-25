@@ -280,3 +280,118 @@ def test_docs_guides_hub_download_chooser_and_browser_demo():
     start_here = (REPO_ROOT / "docs/start-here.md").read_text(encoding="utf-8")
     assert "Why did a clean preview produce hundreds of questions?" in start_here
     assert "Bring your CPA a list of open questions, not a pile of CSVs." in start_here
+
+
+def test_folder_review_blocks_overlapping_coinbase_exports(client):
+    coinbase_generic = (
+        b"Timestamp,Transaction Type,Asset,Quantity Transacted,Spot Price Currency,Spot Price at Transaction,"
+        b"Subtotal,Total (inclusive of fees and/or spread),Fees and/or Spread,Notes\n"
+        b"2024-03-01 10:00:00 UTC,Buy,BTC,0.01,USD,60000,600,605,5,Synthetic generic buy\n"
+    )
+    coinbase_raw = (
+        b"Timestamp,Transaction Type,Transaction ID,Asset Acquired,Quantity Acquired (Bought; Received; etc),"
+        b"Cost Basis (incl. fees and/or spread) (USD),Asset Disposed (Sold; Sent; etc),Quantity Disposed,"
+        b"Proceeds (excl. fees and/or spread) (USD),Notes\n"
+        b"2024-03-01 10:00:00 UTC,Buy,syn-cb-1,BTC,0.01,605,,,,Synthetic raw buy\n"
+    )
+    preview = client.post(
+        "/import_transactions/folder_review",
+        data={
+            "files": [
+                (BytesIO(coinbase_generic), "coinbase_generic.csv"),
+                (BytesIO(coinbase_raw), "coinbase_raw_export.csv"),
+            ]
+        },
+    )
+    assert preview.status_code == 200
+    items = preview.json["files"]
+    assert "Possible overlap with coinbase_raw_export.csv" in items[0]["status"]
+    assert items[0]["overlap_with"] == "coinbase_raw_export.csv"
+    assert "token" not in items[0]
+    assert items[1]["status"] == "Ready"
+    assert "token" in items[1]
+    assert preview.json["total_warnings"] == 1
+
+
+def test_folder_review_rejects_unicode_dash_annual_tax_summary_csv(client):
+    annual_summary = (
+        "Tax Year,Short\u2011Term Proceeds,Short\u2011Term Cost Basis,Long\u2011Term Proceeds,Long\u2011Term Cost Basis\n"
+        "2024,1200.00,1000.00,3400.00,2500.00\n"
+    ).encode("utf-8")
+    preview = client.post(
+        "/import_transactions/folder_review",
+        data={"files": [(BytesIO(annual_summary), "annual_summary.csv")]},
+    )
+    assert preview.status_code == 200
+    item = preview.json["files"][0]
+    assert item["status"].startswith("Tax document (")
+    assert "not a transaction history" in item["status"]
+    assert "token" not in item
+
+
+def test_custody_map_includes_non_warning_movements_and_deduplicates_gaps():
+    data = empty_transactions()
+    ca_send_1 = Send("BTC", 0.05, datetime.datetime(2016, 4, 1, 10, 0, 0), 0.0, "cashapp.csv")
+    ca_send_1.source_row = 2
+    ca_send_2 = Send("BTC", 0.07, datetime.datetime(2017, 5, 1, 10, 0, 0), 0.0, "cashapp.csv")
+    ca_send_2.source_row = 3
+    cb_recv = Receive("BTC", 0.25, datetime.datetime(2024, 3, 14, 15, 0, 0), "coinbase.csv", 0.0)
+    cb_recv.source_row = 8
+    ledger_send = Send("BTC", 0.25, datetime.datetime(2024, 3, 14, 15, 5, 0), 0.0, "ledger.csv")
+    ledger_send.source_row = 4
+    data.transactions = [ca_send_1, ca_send_2, cb_recv, ledger_send]
+
+    sources = [
+        {
+            "alias": "File 1",
+            "name": "coinbase.csv",
+            "source": "coinbase.csv",
+            "first_day": "2019-10-17",
+            "last_day": "2024-12-31",
+            "date_range": "2019-10-17 to 2024-12-31",
+        },
+        {
+            "alias": "File 2",
+            "name": "cashapp.csv",
+            "source": "cashapp.csv",
+            "first_day": "2016-04-01",
+            "last_day": "2017-05-01",
+            "date_range": "2016-04-01 to 2017-05-01",
+        },
+        {
+            "alias": "File 3",
+            "name": "ledger.csv",
+            "source": "ledger.csv",
+            "first_day": "2024-03-14",
+            "last_day": "2024-03-14",
+            "date_range": "2024-03-14 to 2024-03-14",
+        },
+    ]
+
+    cmap = build_custody_transfer_map(data, sources, warning_rows=[])
+    counts = cmap["status_counts"]
+    assert counts["possible_matches"] == 2
+    assert counts["unmatched"] == 2
+    assert counts["confirmed_transfers"] == 0
+    assert sum(counts.values()) == 4
+
+    matching_gap = next(
+        g for g in cmap["coverage_gaps"]
+        if g["source_alias"] == "File 2" and g["other_alias"] == "File 1" and g["kind"] == "starts_after"
+    )
+    assert matching_gap["affected_count"] == 2
+    assert matching_gap["earliest_day"] == "2016-04-01"
+    assert matching_gap["latest_day"] == "2017-05-01"
+    assert "File 1 starts on 2019-10-17, after 2 sends in File 2 (2016-04-01 to 2017-05-01)." in matching_gap["message"]
+
+
+def test_audit_packet_uses_basistrace_folder_prefix():
+    data = empty_transactions()
+    buy = Buy("BTC", 0.5, datetime.datetime(2024, 1, 10), 20000.0, "synthetic.csv")
+    sell = Sell("BTC", 0.5, datetime.datetime(2024, 6, 15), 30000.0, "synthetic.csv")
+    sell.link_transaction(buy, 0.5)
+    data.transactions = [buy, sell]
+    with tempfile.TemporaryDirectory() as tmp:
+        packet = Path(AuditPacketService(tmp, tmp).create_packet(data))
+        assert packet.name.startswith("basistrace_audit_packet")
+        assert "gainz_audit_packet" not in packet.name

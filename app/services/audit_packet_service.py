@@ -83,7 +83,7 @@ class AuditPacketService:
     def create_packet(self, transactions):
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         readiness = get_audit_readiness_summary(transactions)
-        packet_prefix = "gainz_audit_packet" if readiness["is_ready"] else "gainz_audit_packet_DRAFT"
+        packet_prefix = "basistrace_audit_packet" if readiness["is_ready"] else "basistrace_audit_packet_DRAFT"
         self.packet_root.mkdir(parents=True, exist_ok=True)
         packet_dir = self._unique_packet_path(self.packet_root / f"{packet_prefix}_{timestamp}")
         staging_dir = self.packet_root / f".{packet_dir.name}.building-{uuid.uuid4().hex[:8]}"

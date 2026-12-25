@@ -2516,7 +2516,7 @@ class ImportAndExportTests(unittest.TestCase):
             self.assertTrue(Path(export_payload["path"]).exists())
             self.assertTrue((Path(packet_payload["path"]) / "03_manifests" / "audit_packet_summary.json").exists())
             self.assertTrue(Path(export_payload["path"]).name.startswith("DRAFT_"))
-            self.assertIn("gainz_audit_packet_DRAFT_", Path(packet_payload["path"]).name)
+            self.assertIn("basistrace_audit_packet_DRAFT_", Path(packet_payload["path"]).name)
             direct_workbooks = [path.resolve() for path in output_dir.glob("DRAFT_Export_*.xlsx")]
             self.assertEqual([Path(export_payload["path"]).resolve()], direct_workbooks)
             workbook = load_workbook(export_payload["path"], read_only=True)
@@ -3599,7 +3599,7 @@ class ImportAndExportTests(unittest.TestCase):
             self.assertEqual(200, response.status_code)
             preview = response.get_json()["packet_preview"]
             self.assertEqual(str(detected_tax_folder.resolve()), preview["output_folder"])
-            self.assertFalse(detected_tax_folder.joinpath("gainz_audit_packet_DRAFT_YYYY-MM-DD_HH-MM-SS").exists())
+            self.assertFalse(detected_tax_folder.joinpath("basistrace_audit_packet_DRAFT_YYYY-MM-DD_HH-MM-SS").exists())
 
             with app.app_context():
                 db.drop_all()
@@ -3899,7 +3899,7 @@ class ImportAndExportTests(unittest.TestCase):
             self.assertEqual(1, preview["transaction_source_files_count"])
             self.assertEqual(1, preview["copied_tax_evidence_count"])
             self.assertEqual(1, preview["reference_only_files_count"])
-            self.assertIn("gainz_audit_packet_DRAFT_", preview["packet_name"])
+            self.assertIn("basistrace_audit_packet_DRAFT_", preview["packet_name"])
 
     def test_audit_packet_preserves_cleared_import_warning_review_records(self):
         transactions = empty_transactions()

@@ -63,11 +63,11 @@
   </header>
 
   <div class="gainz-gap-evidence" aria-label="Minimum evidence for this gap">
-    {% if item.asset %}<div><span>Asset</span><strong>{{ item.asset }}</strong></div>{% endif %}
-    {% if item.date %}<div><span>Event date</span><strong>{{ item.date }}</strong></div>{% endif %}
-    {% if item.quantity %}<div><span>Unsupported quantity</span><strong>{{ item.quantity }} {{ item.asset }}</strong></div>{% endif %}
-    {% if item.sale_split %}<div><span>Supported quantity</span><strong>{{ '%.8f'|format(item.sale_split.supported_quantity) }} {{ item.asset }}</strong></div><div><span>Transaction value (net)</span><strong>${{ '%.2f'|format(item.sale_split.full_net) }}</strong></div><div><span>Supported calc-change estimate (not tax owed)</span><strong>Up to ${{ '%.2f'|format(item.sale_split.unresolved_proceeds) }}</strong></div>{% elif not item.impact_known %}<div><span>Estimated calculation impact</span><strong>Unknown (never ranked as $0)</strong></div>{% endif %}
-    {% if item.source_file %}<div><span>Source</span><strong>{{ item.source_file }}{% if item.source_row %}, row {{ item.source_row }}{% endif %}</strong></div>{% endif %}
+    {% if item.asset %}<div><span>Asset: </span><strong>{{ item.asset }}</strong></div>{% endif %}
+    {% if item.date %}<div><span>Event date: </span><strong>{{ item.date }}</strong></div>{% endif %}
+    {% if item.quantity %}<div><span>Unsupported quantity: </span><strong>{{ item.quantity }} {{ item.asset }}</strong></div>{% endif %}
+    {% if item.sale_split %}<div><span>Supported quantity: </span><strong>{{ '%.8f'|format(item.sale_split.supported_quantity) }} {{ item.asset }}</strong></div><div><span>Transaction value (net): </span><strong>${{ '%.2f'|format(item.sale_split.full_net) }}</strong></div><div><span>Supported calc-change estimate (not tax owed): </span><strong>Up to ${{ '%.2f'|format(item.sale_split.unresolved_proceeds) }}</strong></div>{% elif not item.impact_known %}<div><span>Estimated calculation impact: </span><strong>Unknown (never ranked as $0)</strong></div>{% endif %}
+    {% if item.source_file %}<div><span>Source: </span><strong>{{ item.source_file }}{% if item.source_row %}, row {{ item.source_row }}{% endif %}</strong></div>{% endif %}
   </div>
 
   {% if item.holdings_comparison %}

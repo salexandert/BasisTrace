@@ -1,8 +1,9 @@
 """Preview a folder without retaining its contents. Only reviewed CSVs may be saved."""
 import copy
+import datetime
 import logging
 import shutil
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -126,6 +127,85 @@ def _read(path, staged):
     return ready
 
 
+def _exchange_family(fmt):
+    normalized = str(fmt or '').strip().lower()
+    if normalized in {'coinbase', 'coinbase_raw'}:
+        return 'coinbase'
+    return normalized
+
+
+def _coverage_bounds(coverage):
+    text = str(coverage or '').strip()
+    if ' to ' not in text:
+        return None
+    start_raw, end_raw = text.split(' to ', 1)
+    try:
+        return (
+            datetime.date.fromisoformat(start_raw.strip()),
+            datetime.date.fromisoformat(end_raw.strip()),
+        )
+    except ValueError:
+        return None
+
+
+def _ranges_overlap(bounds_a, bounds_b):
+    if not bounds_a or not bounds_b:
+        return False
+    return bounds_a[0] <= bounds_b[1] and bounds_b[0] <= bounds_a[1]
+
+
+def _overlap_rank(entry):
+    info = entry['info']
+    fmt = str(info.get('source') or '').strip().lower()
+    fmt_rank = 2 if fmt == 'coinbase_raw' else (1 if fmt == 'coinbase' else 0)
+    bounds = _coverage_bounds(info.get('coverage'))
+    span_days = (bounds[1] - bounds[0]).days if bounds else -1
+    rows = int(info.get('rows') or 0)
+    return (-fmt_rank, -span_days, -rows, entry['index'])
+
+
+def _mark_overlapping_batch_files(candidates):
+    by_family = defaultdict(list)
+    for entry in candidates:
+        if entry['info'].get('status') != 'Ready':
+            continue
+        family = _exchange_family(entry['info'].get('source'))
+        if not family:
+            continue
+        by_family[family].append(entry)
+
+    overlap_count = 0
+    for family_entries in by_family.values():
+        if len(family_entries) < 2:
+            continue
+        ordered = sorted(family_entries, key=_overlap_rank)
+        kept = []
+        for entry in ordered:
+            bounds = _coverage_bounds(entry['info'].get('coverage'))
+            primary = next(
+                (item for item in kept if _ranges_overlap(bounds, _coverage_bounds(item['info'].get('coverage')))),
+                None,
+            )
+            if primary is not None:
+                primary_name = primary['name']
+                entry['info'] = {
+                    'source': entry['info'].get('source'),
+                    'rows': entry['info'].get('rows'),
+                    'coverage': entry['info'].get('coverage'),
+                    'status': f"Possible overlap with {primary_name} in this batch",
+                    'overlap_with': primary_name,
+                    'reason': (
+                        'This file covers an overlapping date range from the same exchange. '
+                        'Confirm the primary export first or import separately after reviewing.'
+                    ),
+                }
+                entry['keep'] = False
+                overlap_count += 1
+            else:
+                kept.append(entry)
+    return overlap_count
+
+
 def folder_review(files, tokens, case, destination, secret):
     if not files or (tokens and len(tokens) != len(files)):
         raise BatchChanged('Choose CSV files and review the batch first.')
@@ -135,8 +215,7 @@ def folder_review(files, tokens, case, destination, secret):
         imported = {r.get('source_sha256') for r in getattr(case, 'import_receipts', []) or []
                     if r.get('outcome') == 'Imported'}
         batch_files = {}
-        staged = _stage(case)
-        inventory, selected = [], []
+        entries = []
         for index, upload in enumerate(files):
             name = secure_filename(upload.filename or '')
             if not name.lower().endswith('.csv'):
@@ -147,31 +226,40 @@ def folder_review(files, tokens, case, destination, secret):
             digest = _file_sha256(path)
             target = Path(destination) / (name[:-4][:90] + '-' + digest[:20] + '.csv')
             path = path.rename(path.with_name(target.name))
+            entry = dict(index=index, name=name, path=path, target=target, digest=digest, keep=False)
             if digest in imported:
-                info = dict(status='Already imported in this case')
+                entry['info'] = dict(status='Already imported in this case')
             elif digest in batch_files:
-                info = dict(status=f"Exact copy of {batch_files[digest]} in this batch")
+                entry['info'] = dict(status=f"Exact copy of {batch_files[digest]} in this batch")
             else:
-                candidate = _stage(staged)
+                candidate = _stage(case)
                 try:
                     info = _read(path, candidate)
                 except Exception:
                     logging.getLogger(__name__).warning('Folder CSV could not be interpreted', exc_info=True)
                     info = dict(status='Unreadable CSV')
+                entry['info'] = info
                 if info['status'] == 'Ready':
-                    staged = candidate
                     batch_files[digest] = name
-                    selected.append((path, target, digest, info.copy()))
-                    info['token'] = signer.dumps([revision, name, digest, info])
+                    entry['keep'] = True
+            entries.append(entry)
+
+        overlap_warnings = _mark_overlapping_batch_files(entries)
+        inventory, selected = [], []
+        for entry in entries:
+            info = entry['info']
+            if entry['keep'] and info.get('status') == 'Ready':
+                selected.append((entry['path'], entry['target'], entry['digest'], info.copy()))
+                info['token'] = signer.dumps([revision, entry['name'], entry['digest'], info])
             inventory.append(info)
             if tokens:
                 try:
-                    if 'token' not in info or signer.loads(tokens[index]) != signer.loads(info['token']):
+                    if 'token' not in info or signer.loads(tokens[entry['index']]) != signer.loads(info['token']):
                         raise BatchChanged('The file, revision or row counts changed. Review the folder again.')
                 except BadSignature as exc:
                     raise BatchChanged('Review this folder again before saving.') from exc
         if not tokens:
-            return dict(files=inventory, revision=revision)
+            return dict(files=inventory, revision=revision, total_warnings=overlap_warnings)
 
         Path(destination).mkdir(parents=True, exist_ok=True)
         staged = _stage(case)

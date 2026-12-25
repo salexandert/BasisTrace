@@ -149,7 +149,7 @@ def get_packet_preview(transactions, readiness, output_dir):
     missing_sources = [row for row in source_inventory if row['status'] == 'MISSING']
     evidence_counts = tax_evidence_packet_counts(transactions)
     is_ready = bool(readiness.get("is_ready"))
-    packet_prefix = "gainz_audit_packet" if is_ready else "gainz_audit_packet_DRAFT"
+    packet_prefix = "basistrace_audit_packet" if is_ready else "basistrace_audit_packet_DRAFT"
     unresolved_items = list(readiness.get("blockers") or []) + list(readiness.get("warnings") or [])
     unresolved_groups = list(readiness.get("blocker_groups") or [])
 
