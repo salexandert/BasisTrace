@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a Gainz app issue without sharing private tax data.
+description: Report a BasisTrace app issue without sharing private tax data.
 title: "Bug: "
 body:
   - type: markdown
@@ -7,19 +7,19 @@ body:
       value: |
         Please remove private tax data before posting screenshots, logs, or sample files.
 
-        Gainz is designed for private offline reconciliation. Public GitHub issues should not contain real transaction exports, tax returns, wallet addresses, account numbers, or personal tax folders.
+        BasisTrace is designed for private offline reconciliation. Public GitHub issues should not contain real transaction exports, tax returns, wallet addresses, account numbers, or personal tax folders.
   - type: input
     id: version
     attributes:
-      label: Gainz version
+      label: BasisTrace version
       description: Check the launcher, Dashboard, or /healthz endpoint.
-      placeholder: Enter the version shown in Gainz Privacy Mode or /healthz
+      placeholder: Enter the version shown in BasisTrace Privacy Mode or /healthz
     validations:
       required: true
   - type: dropdown
     id: install_type
     attributes:
-      label: How are you running Gainz?
+      label: How are you running BasisTrace?
       options:
         - Windows packaged app
         - macOS packaged app
@@ -49,14 +49,14 @@ body:
     id: expected
     attributes:
       label: Expected behavior
-      placeholder: Gainz should show a reviewable import warning.
+      placeholder: BasisTrace should show a reviewable import warning.
     validations:
       required: true
   - type: textarea
     id: actual
     attributes:
       label: Actual behavior
-      placeholder: Gainz showed a 500 error.
+      placeholder: BasisTrace showed a 500 error.
     validations:
       required: true
   - type: textarea

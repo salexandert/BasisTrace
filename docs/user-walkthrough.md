@@ -12,9 +12,9 @@ If cost basis is new to you, start with the [crypto cost basis learning path]({{
 
 Download the latest package from the [BasisTrace download page]({{ '/download/' | relative_url }}), then:
 
-1. Unzip `Gainz-Windows.zip` and double-click `Gainz.exe` on Windows, or unzip `Gainz-macOS.zip` and open `Gainz.app` on macOS.
+1. Extract the BasisTrace ZIP. On Windows, double-click the application in the extracted folder. On macOS, open the app bundle.
 2. Keep the launcher window open while using BasisTrace.
-3. Click **Open Gainz** in the launcher window.
+3. Use the launcher’s open button to start BasisTrace in your browser.
 
 The launcher opens a small desktop window with the local web address, usually:
 
@@ -101,7 +101,7 @@ If BasisTrace reports import warnings, review the warning table before relying o
 
 If a CSV is missing known buys or sells, open **Add manual rows** on the Import page.
 
-Enter as many rows as needed, leave unused rows blank, and submit the batch. BasisTrace saves the batch as one revision with source `Gainz App Manual Add`.
+Enter as many rows as needed, leave unused rows blank, and submit the batch. BasisTrace saves the batch as one revision and identifies the source as manual entry.
 
 ![BasisTrace manual transaction batch entry table]({{ '/assets/screenshots/gainz-manual-batch-entry.jpg' | relative_url }})
 {: .screenshot-frame }

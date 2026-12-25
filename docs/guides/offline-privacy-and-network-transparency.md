@@ -34,7 +34,7 @@ External links such as the public website, GitHub Releases, docs, donation links
 
 ## What BasisTrace Does Not Upload
 
-BasisTrace does not upload imported transaction history, saved revisions, tax evidence files, generated workbooks, or audit packets to a Gainz-hosted service. Tax evidence scans record references by default. Evidence files are copied into audit packets only when you explicitly choose packet copy.
+BasisTrace does not upload imported transaction history, saved revisions, tax evidence files, generated workbooks, or audit packets to a BasisTrace-hosted service. Tax evidence scans record references by default. Evidence files are copied into audit packets only when you explicitly choose packet copy.
 
 ## Network Access That May Happen
 

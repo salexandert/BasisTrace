@@ -2,7 +2,7 @@
 
 [Back to the overview](https://basistrace.app/missing-cost-basis/)
 
-If you are new to cost basis, start with the [crypto cost basis learning path]({{ '/guides/crypto-cost-basis-learning/' | relative_url }}). It explains the user flow before getting into Gainz-specific mechanics.
+If you are new to cost basis, start with the [crypto cost basis learning path]({{ '/guides/crypto-cost-basis-learning/' | relative_url }}). It explains the user flow before getting into BasisTrace-specific mechanics.
 
 BasisTrace models imported crypto activity as four transaction types:
 
