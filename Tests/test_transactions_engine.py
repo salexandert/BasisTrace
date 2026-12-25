@@ -65,6 +65,18 @@ def empty_transactions():
 
 
 class TransactionsEngineTests(unittest.TestCase):
+    def test_failed_revision_write_leaves_only_the_prior_save(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(transactions_module, 'basedir', folder):
+            case = Transactions()
+            prior = Path(case.save('Before import'))
+            original = prior.read_bytes()
+            with patch.object(Workbook, 'save', side_effect=OSError('disk full')):
+                with self.assertRaisesRegex(OSError, 'disk full'):
+                    case.save('Failed import')
+            self.assertEqual([prior], list(prior.parent.iterdir()))
+            self.assertEqual(original, prior.read_bytes())
+            self.assertEqual(str(prior), Transactions().view)
+
     def test_two_decisions_in_one_second_preserve_both_revisions(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(
             transactions_module, 'basedir', folder

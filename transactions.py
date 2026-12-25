@@ -1,4 +1,6 @@
 import os
+from contextlib import contextmanager
+from tempfile import TemporaryDirectory
 import zipfile
 import hashlib
 import datetime
@@ -207,6 +209,28 @@ def _save_dir():
     save_dir = os.path.join(basedir, "saves")
     os.makedirs(save_dir, exist_ok=True)
     return save_dir
+
+
+@contextmanager
+def _revision_paths():
+    directory = _save_dir()
+    with TemporaryDirectory(dir=directory) as staging:
+        staged = os.path.join(staging, 'revision.xlsx')
+        stem = os.path.join(directory, f"saved_{strftime('Y%Y-M%m-D%d_H%H-M%M-S%S')}")
+        suffix = 0
+        while True:
+            destination = f"{stem}_{suffix}.xlsx" if suffix else f"{stem}.xlsx"
+            try:
+                with open(destination, "xb"):
+                    break
+            except FileExistsError:
+                suffix += 1
+        try:
+            yield staged, destination
+            os.replace(staged, destination)
+        except BaseException:
+            os.unlink(destination)
+            raise
 
 
 def _resource_file(filename):
@@ -1201,51 +1225,41 @@ class Transactions:
             })
         links_df = pd.DataFrame(links_data)
 
-        # Reserve a distinct path even when two decisions arrive in the same second.
-        stem = os.path.join(_save_dir(), f"saved_{strftime('Y%Y-M%m-D%d_H%H-M%M-S%S')}")
-        suffix = 0
-        while True:
-            save_as_filename = f"{stem}_{suffix}.xlsx" if suffix else f"{stem}.xlsx"
-            try:
-                with open(save_as_filename, "xb"):
-                    break
-            except FileExistsError:
-                suffix += 1
+        with _revision_paths() as (staged, save_as_filename):
+            with pd.ExcelWriter(staged, engine='xlsxwriter') as writer:
+                trans_df.to_excel(writer, sheet_name="All Transactions")
+                conversion_df.to_excel(writer, sheet_name="Conversions")
+                asset_df.to_excel(writer, sheet_name="Assets")
 
-        with pd.ExcelWriter(save_as_filename, engine='xlsxwriter') as writer:
-            trans_df.to_excel(writer, sheet_name="All Transactions")
-            conversion_df.to_excel(writer, sheet_name="Conversions")
-            asset_df.to_excel(writer, sheet_name="Assets")
+                links_df.to_excel(writer, sheet_name="Links")
+                import_warning_reviews_df.to_excel(writer, sheet_name="Import Warning Reviews", index=False)
+                basis_review_notes_df.to_excel(writer, sheet_name="Basis Review Notes", index=False)
+                tax_year_records_df.to_excel(writer, sheet_name="Tax Year Records", index=False)
+                tax_evidence_records_df.to_excel(writer, sheet_name="Tax Evidence Records", index=False)
+                work_order_reviews_df.to_excel(writer, sheet_name="Work Order Reviews", index=False)
+                import_receipts_df.to_excel(writer, sheet_name="Import Row Receipts", index=False)
 
-            links_df.to_excel(writer, sheet_name="Links")
-            import_warning_reviews_df.to_excel(writer, sheet_name="Import Warning Reviews", index=False)
-            basis_review_notes_df.to_excel(writer, sheet_name="Basis Review Notes", index=False)
-            tax_year_records_df.to_excel(writer, sheet_name="Tax Year Records", index=False)
-            tax_evidence_records_df.to_excel(writer, sheet_name="Tax Evidence Records", index=False)
-            work_order_reviews_df.to_excel(writer, sheet_name="Work Order Reviews", index=False)
-            import_receipts_df.to_excel(writer, sheet_name="Import Row Receipts", index=False)
+            # Open file to add description and update revision number
+            workbook = load_workbook(filename=staged)
 
-        # Open file to add description and update revision number
-        workbook = load_workbook(filename=save_as_filename)
+            # Add description sheet
+            sheet = workbook.create_sheet('Description')
+            sheet.cell(row=1, column=1, value=description)
+            revision_num = self.revision_num
+            if revision_num is None:
+                revision_num = 0
+            next_revision_num = revision_num + 1
+            sheet.cell(row=1, column=2, value=next_revision_num)
 
-        # Add description sheet
-        sheet = workbook.create_sheet('Description')
-        sheet.cell(row=1, column=1, value=description)
-        revision_num = self.revision_num
-        if revision_num is None:
-            revision_num = 0
-        next_revision_num = revision_num + 1
-        sheet.cell(row=1, column=2, value=next_revision_num)
+            if getattr(self, 'import_warnings', None):
+                warnings_sheet = workbook.create_sheet('Import Warnings')
+                warnings_sheet.cell(row=1, column=1, value='Warning')
+                for row_num, warning in enumerate(self.import_warnings, start=2):
+                    warnings_sheet.cell(row=row_num, column=1, value=warning)
 
-        if getattr(self, 'import_warnings', None):
-            warnings_sheet = workbook.create_sheet('Import Warnings')
-            warnings_sheet.cell(row=1, column=1, value='Warning')
-            for row_num, warning in enumerate(self.import_warnings, start=2):
-                warnings_sheet.cell(row=row_num, column=1, value=warning)
-
-        # Save and close
-        workbook.save(save_as_filename)
-        workbook.close()
+            # Save and close
+            workbook.save(staged)
+            workbook.close()
 
         print(f"{'[' + description + ']' if description else ''} Saving to {save_as_filename}")
 
