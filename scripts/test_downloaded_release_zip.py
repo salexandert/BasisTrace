@@ -60,7 +60,7 @@ def assert_port_available(host, port):
         sock.settimeout(1)
         if sock.connect_ex((host, port)) == 0:
             raise AssertionError(
-                f"{host}:{port} is already in use. Stop Gainz before running launch smoke."
+                f"{host}:{port} is already in use. Stop BasisTrace before running launch smoke."
             )
 
 
@@ -70,7 +70,7 @@ def stop_gainz_processes_from_dir(root_dir):
 
     script = r"""
 $root = [System.IO.Path]::GetFullPath($env:GAINZ_RELEASE_QA_ROOT)
-Get-Process -Name Gainz -ErrorAction SilentlyContinue |
+Get-Process -Name BasisTrace -ErrorAction SilentlyContinue |
     Where-Object {
         $_.Path -and
         ([System.IO.Path]::GetFullPath($_.Path)).StartsWith(
@@ -886,11 +886,11 @@ def find_member(extract_dir, member_name):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Verify a local or published Gainz Windows release ZIP."
+        description="Verify a local or published BasisTrace Windows release ZIP."
     )
     parser.add_argument("--repo", default=DEFAULT_REPO)
     parser.add_argument("--version", required=True)
-    parser.add_argument("--asset", default="Gainz-Windows.zip")
+    parser.add_argument("--asset", default="BasisTrace-Windows.zip")
     parser.add_argument("--tag", help="Download from a specific release tag instead of latest.")
     parser.add_argument("--local-zip", type=Path, help="Verify this local ZIP instead of downloading it.")
     parser.add_argument(
@@ -898,7 +898,7 @@ def main():
         type=Path,
         help="Checksum file for --local-zip. Defaults to <local-zip>.sha256.",
     )
-    parser.add_argument("--launch", action="store_true", help="Launch Gainz.exe and verify /healthz.")
+    parser.add_argument("--launch", action="store_true", help="Launch BasisTrace.exe and verify /healthz.")
     parser.add_argument("--timeout", type=int, default=90)
     args = parser.parse_args()
 
@@ -947,7 +947,7 @@ def main():
                 f"Packaged VERSION is {packaged_version}; expected {args.version}"
             )
 
-        exe_path = find_member(extract_dir, "Gainz.exe")
+        exe_path = find_member(extract_dir, "BasisTrace.exe")
         readme_path = find_member(extract_dir, "README.md")
         if args.version not in readme_path.read_text(encoding="utf-8", errors="replace"):
             raise AssertionError(f"Packaged README.md does not mention {args.version}")
@@ -980,7 +980,7 @@ def main():
                 except subprocess.TimeoutExpired:
                     process.kill()
 
-        print(f"{args.asset} release ZIP verified for Gainz {args.version}.")
+        print(f"{args.asset} release ZIP verified for BasisTrace {args.version}.")
     finally:
         if launched:
             stop_gainz_processes_from_dir(temp_dir)

@@ -75,19 +75,19 @@ jobs:
         run: >-
           python scripts/test_downloaded_release_zip.py
           --version "${{ needs.validate.outputs.version }}"
-          --local-zip dist/Gainz-Windows.zip
-          --local-checksum dist/Gainz-Windows.zip.sha256
+          --local-zip dist/BasisTrace-Windows.zip
+          --local-checksum dist/BasisTrace-Windows.zip.sha256
           --launch
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Gainz-Windows-v${{ needs.validate.outputs.version }}
+          name: BasisTrace-Windows-v${{ needs.validate.outputs.version }}
           path: |
-            dist/Gainz-Windows.zip
-            dist/Gainz-Windows.zip.sha256
-            dist/Gainz-Windows-v${{ needs.validate.outputs.version }}.zip
-            dist/Gainz-Windows-v${{ needs.validate.outputs.version }}.zip.sha256
+            dist/BasisTrace-Windows.zip
+            dist/BasisTrace-Windows.zip.sha256
+            dist/BasisTrace-Windows-v${{ needs.validate.outputs.version }}.zip
+            dist/BasisTrace-Windows-v${{ needs.validate.outputs.version }}.zip.sha256
 
   macos:
     needs: validate
@@ -124,12 +124,12 @@ jobs:
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Gainz-macOS-v${{ needs.validate.outputs.version }}
+          name: BasisTrace-macOS-v${{ needs.validate.outputs.version }}
           path: |
-            dist/Gainz-macOS.zip
-            dist/Gainz-macOS.zip.sha256
-            dist/Gainz-macOS-v${{ needs.validate.outputs.version }}.zip
-            dist/Gainz-macOS-v${{ needs.validate.outputs.version }}.zip.sha256
+            dist/BasisTrace-macOS.zip
+            dist/BasisTrace-macOS.zip.sha256
+            dist/BasisTrace-macOS-v${{ needs.validate.outputs.version }}.zip
+            dist/BasisTrace-macOS-v${{ needs.validate.outputs.version }}.zip.sha256
 
   publish:
     needs:
@@ -155,8 +155,8 @@ jobs:
 
           ## Downloads
 
-          - Windows: download \`Gainz-Windows.zip\`, unzip it, and double-click \`Gainz.exe\`.
-          - macOS: download \`Gainz-macOS.zip\`, unzip it, and open \`Gainz.app\`.
+          - Windows: download \`BasisTrace-Windows.zip\`, unzip it, and double-click \`BasisTrace.exe\`.
+          - macOS: download \`BasisTrace-macOS.zip\`, unzip it, and open \`BasisTrace.app\`.
 
           Windows may show a SmartScreen warning and macOS may show an operating-system trust prompt. Only run releases downloaded from this repository or cryptogainz.store, and verify the attached SHA-256 checksum first.
 
@@ -177,14 +177,14 @@ jobs:
         run: |
           gh release create "$GAINZ_TAG" \
             --repo "${{ github.repository }}" \
-            release-artifacts/Gainz-Windows.zip \
-            release-artifacts/Gainz-Windows.zip.sha256 \
-            "release-artifacts/Gainz-Windows-v${{ needs.validate.outputs.version }}.zip" \
-            "release-artifacts/Gainz-Windows-v${{ needs.validate.outputs.version }}.zip.sha256" \
-            release-artifacts/Gainz-macOS.zip \
-            release-artifacts/Gainz-macOS.zip.sha256 \
-            "release-artifacts/Gainz-macOS-v${{ needs.validate.outputs.version }}.zip" \
-            "release-artifacts/Gainz-macOS-v${{ needs.validate.outputs.version }}.zip.sha256" \
+            release-artifacts/BasisTrace-Windows.zip \
+            release-artifacts/BasisTrace-Windows.zip.sha256 \
+            "release-artifacts/BasisTrace-Windows-v${{ needs.validate.outputs.version }}.zip" \
+            "release-artifacts/BasisTrace-Windows-v${{ needs.validate.outputs.version }}.zip.sha256" \
+            release-artifacts/BasisTrace-macOS.zip \
+            release-artifacts/BasisTrace-macOS.zip.sha256 \
+            "release-artifacts/BasisTrace-macOS-v${{ needs.validate.outputs.version }}.zip" \
+            "release-artifacts/BasisTrace-macOS-v${{ needs.validate.outputs.version }}.zip.sha256" \
             --title "BasisTrace ${{ needs.validate.outputs.version }}" \
             --notes-file release_notes.md \
             --latest

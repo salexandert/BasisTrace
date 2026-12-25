@@ -9,16 +9,16 @@ python_bin="${PYTHON:-python3}"
 version="$(tr -d '[:space:]' < VERSION)"
 "$python_bin" -c "import pypdf; assert tuple(map(int, pypdf.__version__.split('.'))) >= (7, 1, 1), 'Install requirements.txt: pypdf 7.1.1+ required for local PDF evidence extraction'"
 dist_dir="$repo_root/dist"
-package_name="Gainz-macOS-v$version"
+package_name="BasisTrace-macOS-v$version"
 package_dir="$dist_dir/$package_name"
 versioned_zip="$dist_dir/$package_name.zip"
-latest_zip="$dist_dir/Gainz-macOS.zip"
+latest_zip="$dist_dir/BasisTrace-macOS.zip"
 
 "$python_bin" -m PyInstaller \
   --noconfirm \
   --clean \
   --windowed \
-  --name Gainz \
+  --name BasisTrace \
   --add-data "VERSION:." \
   --add-data "app_version.py:." \
   --add-data "gainz_logo.ico:." \
@@ -52,7 +52,7 @@ mkdir -p "$dist_dir"
 rm -rf "$package_dir"
 mkdir -p "$package_dir"
 
-cp -R "$dist_dir/Gainz.app" "$package_dir/"
+cp -R "$dist_dir/BasisTrace.app" "$package_dir/"
 cp README.md LICENSE VERSION "$package_dir/"
 printf "\nCurrent packaged version: %s\n" "$version" >> "$package_dir/README.md"
 
@@ -60,16 +60,16 @@ rm -f "$versioned_zip" "$latest_zip"
 (
   cd "$dist_dir"
   ditto -c -k --sequesterRsrc --keepParent "$package_name" "$package_name.zip"
-  cp "$package_name.zip" "Gainz-macOS.zip"
+  cp "$package_name.zip" "BasisTrace-macOS.zip"
 )
 
 versioned_hash="$(shasum -a 256 "$versioned_zip" | awk '{print tolower($1)}')"
 latest_hash="$(shasum -a 256 "$latest_zip" | awk '{print tolower($1)}')"
 printf "%s  %s.zip\n" "$versioned_hash" "$package_name" > "$versioned_zip.sha256"
-printf "%s  Gainz-macOS.zip\n" "$latest_hash" > "$latest_zip.sha256"
+printf "%s  BasisTrace-macOS.zip\n" "$latest_hash" > "$latest_zip.sha256"
 
 echo
-echo "Built dist/Gainz.app"
+echo "Built dist/BasisTrace.app"
 echo "Packaged dist/$package_name.zip"
-echo "Packaged dist/Gainz-macOS.zip"
-echo "Open Gainz.app to start the desktop launcher."
+echo "Packaged dist/BasisTrace-macOS.zip"
+echo "Open BasisTrace.app to start the desktop launcher."

@@ -55,16 +55,16 @@ def main():
     dist = Path(args.dist)
     if args.platform == "windows":
         zips = [
-            dist / "Gainz-Windows.zip",
-            dist / f"Gainz-Windows-v{args.version}.zip",
+            dist / "BasisTrace-Windows.zip",
+            dist / f"BasisTrace-Windows-v{args.version}.zip",
         ]
-        required = ["Gainz.exe", "README.md", "LICENSE", "VERSION"]
+        required = ["BasisTrace.exe", "README.md", "LICENSE", "VERSION"]
     else:
         zips = [
-            dist / "Gainz-macOS.zip",
-            dist / f"Gainz-macOS-v{args.version}.zip",
+            dist / "BasisTrace-macOS.zip",
+            dist / f"BasisTrace-macOS-v{args.version}.zip",
         ]
-        required = ["Gainz.app/", "README.md", "LICENSE", "VERSION"]
+        required = ["BasisTrace.app/", "README.md", "LICENSE", "VERSION"]
 
     for zip_path in zips:
         if not zip_path.exists():

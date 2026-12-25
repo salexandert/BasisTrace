@@ -24,14 +24,14 @@ if ($OutputSubdirectory) {
     if ($OutputSubdirectory -notmatch '^[a-zA-Z0-9_-]+$') { throw 'Use a simple output subdirectory name.' }
     $distDir = Join-Path $distDir $OutputSubdirectory
 }
-$packageName = "Gainz-Windows-v$version"
+$packageName = "BasisTrace-Windows-v$version"
 $packageDir = Join-Path $distDir $packageName
 $versionedZip = Join-Path $distDir "$packageName.zip"
-$latestZip = Join-Path $distDir "Gainz-Windows.zip"
+$latestZip = Join-Path $distDir "BasisTrace-Windows.zip"
 $iconPath = Join-Path $repoRoot "gainz_logo.ico"
 
 if (-not (Test-Path -LiteralPath $iconPath)) {
-    throw "Missing Gainz icon asset: $iconPath"
+    throw "Missing BasisTrace icon asset: $iconPath"
 }
 $cleanArgs = @()
 if (-not $Incremental) { $cleanArgs += '--clean' }
@@ -43,7 +43,7 @@ if (-not $Incremental) { $cleanArgs += '--clean' }
     --windowed `
     --exclude-module pytest `
     --exclude-module pip_audit `
-    --name Gainz `
+    --name BasisTrace `
     --distpath $distDir `
     --icon $iconPath `
     --add-data "VERSION;." `
@@ -79,7 +79,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller failed with exit code $LASTEXITCODE. No release package was created."
 }
 
-$exePath = Join-Path $distDir "Gainz.exe"
+$exePath = Join-Path $distDir "BasisTrace.exe"
 if (-not (Test-Path -LiteralPath $exePath)) {
     throw "PyInstaller completed without creating the expected executable: $exePath"
 }
@@ -109,7 +109,7 @@ if ($env:GAINZ_WINDOWS_PFX_BASE64) {
         if ($LASTEXITCODE -ne 0) {
             throw "Windows code signing failed."
         }
-        Write-Host "Signed dist\Gainz.exe"
+        Write-Host "Signed dist\BasisTrace.exe"
     }
     finally {
         if (Test-Path -LiteralPath $certificatePath) {
@@ -147,10 +147,10 @@ Copy-Item -LiteralPath $versionedZip -Destination $latestZip -Force
 $versionedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $versionedZip).Hash.ToLowerInvariant()
 $latestHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $latestZip).Hash.ToLowerInvariant()
 Set-Content -LiteralPath "$versionedZip.sha256" -Value "$versionedHash  $packageName.zip"
-Set-Content -LiteralPath "$latestZip.sha256" -Value "$latestHash  Gainz-Windows.zip"
+Set-Content -LiteralPath "$latestZip.sha256" -Value "$latestHash  BasisTrace-Windows.zip"
 
 Write-Host ""
-Write-Host "Built dist\Gainz.exe"
+Write-Host "Built dist\BasisTrace.exe"
 Write-Host "Packaged dist\$packageName.zip"
-Write-Host "Packaged dist\Gainz-Windows.zip"
-Write-Host "Double-click Gainz.exe to start the desktop launcher."
+Write-Host "Packaged dist\BasisTrace-Windows.zip"
+Write-Host "Double-click BasisTrace.exe to start the desktop launcher."

@@ -109,7 +109,7 @@ class LauncherStartupTests(unittest.TestCase):
 
     def test_frozen_runtime_separates_data_dir_from_resource_dir(self):
         with tempfile.TemporaryDirectory() as temp_dir:
-            exe_path = Path(temp_dir) / "extracted" / "Gainz.exe"
+            exe_path = Path(temp_dir) / "extracted" / "BasisTrace.exe"
             mei_path = Path(temp_dir) / "_MEI12345"
             exe_path.parent.mkdir()
             mei_path.mkdir()
