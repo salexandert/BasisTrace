@@ -53,7 +53,7 @@ rm -rf "$package_dir"
 mkdir -p "$package_dir"
 
 cp -R "$dist_dir/BasisTrace.app" "$package_dir/"
-cp README.md LICENSE VERSION "$package_dir/"
+cp README.md docs/OFFLINE.md LICENSE VERSION "$package_dir/"
 printf "\nCurrent packaged version: %s\n" "$version" >> "$package_dir/README.md"
 
 rm -f "$versioned_zip" "$latest_zip"

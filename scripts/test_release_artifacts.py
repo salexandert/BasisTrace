@@ -70,7 +70,12 @@ def main():
         if not zip_path.exists():
             raise AssertionError(f"Missing release zip: {zip_path}")
         assert_checksum(zip_path)
-        assert_zip_members(zip_path, required)
+        assert_zip_members(zip_path, required + ["OFFLINE.md"])
+        with zipfile.ZipFile(zip_path) as archive:
+            guide = next(name for name in archive.namelist() if name.endswith("OFFLINE.md"))
+            expected = Path(__file__).resolve().parents[1] / "docs" / "OFFLINE.md"
+            if archive.read(guide).decode("utf-8").splitlines() != expected.read_text(encoding="utf-8").splitlines():
+                raise AssertionError(f"{zip_path.name} has an outdated offline guide")
         assert_readme_mentions_version(zip_path, args.version)
 
     print(f"{args.platform} release artifacts look valid.")

@@ -136,6 +136,7 @@ $packageReadme = Join-Path $packageDir "README.md"
 Copy-Item -LiteralPath (Join-Path $repoRoot "README.md") -Destination $packageReadme
 Add-Content -LiteralPath $packageReadme -Value "`nCurrent packaged version: $version"
 Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination $packageDir
+Copy-Item -LiteralPath (Join-Path $repoRoot "docs\OFFLINE.md") -Destination $packageDir
 Copy-Item -LiteralPath (Join-Path $repoRoot "VERSION") -Destination $packageDir
 
 if (Test-Path -LiteralPath $versionedZip) {

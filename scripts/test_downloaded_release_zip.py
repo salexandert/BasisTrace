@@ -972,6 +972,7 @@ def main():
         if args.version not in readme_path.read_text(encoding="utf-8", errors="replace"):
             raise AssertionError(f"Packaged README.md does not mention {args.version}")
         find_member(extract_dir, "LICENSE")
+        find_member(extract_dir, "OFFLINE.md")
 
         if args.launch:
             assert_port_available(DEFAULT_HOST, DEFAULT_PORT)
