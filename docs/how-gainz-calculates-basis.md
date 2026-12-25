@@ -55,12 +55,12 @@ Form 8949 rows are generated from those links. Source-reported USD acquisition f
 A source file reports:
 
 - Buy: `$25.00` gross acquisition value plus a `$0.50` fee, so total cost is `$25.50`.
-- Sale: `$500.00` gross proceeds less a `$5.00` fee, so net proceeds are `$495.00`.
+- Sale: `$808.20` gross proceeds less a `$5.00` fee, so net proceeds are `$803.20`.
 
 BasisTrace calculates:
 
 ```text
-$495.00 net proceeds - $25.50 total cost = $469.50 gain
+$803.20 net proceeds - $25.50 total cost = $777.70 gain
 ```
 
 The Import page's **Confirm Imported Values** step and the packet's `01_reports/import_economics.csv` show the source gross value, fee, fee currency, and resulting total cost or net proceeds. If a fee is denominated in crypto or source values do not reconcile, BasisTrace keeps the output in review status rather than silently guessing a USD fee.

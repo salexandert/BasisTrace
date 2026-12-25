@@ -39,10 +39,10 @@ The **Import > Confirm Imported Values** step shows what BasisTrace understood. 
 
 ## Release-Gate Fixtures
 
-Synthetic golden fixtures cover fee-inclusive round trips for Cash App, Coinbase, Coinbase Pro/GDAX, Coinbase Convert, Ledger Live IN/OUT operations, generic mapped CSVs, and a Kraken mapped template. The partial-basis Coinbase fixture verifies this exact result:
+Synthetic golden fixtures cover fee-inclusive round trips for Cash App, Coinbase, Coinbase Pro/GDAX, Coinbase Convert, Ledger Live IN/OUT operations, generic mapped CSVs, and a Kraken mapped template. The website sample uses a separate synthetic transaction with this result:
 
 ```text
-$495.00 net sale proceeds - $25.50 acquisition cost = $469.50 gain
+$803.20 net sale proceeds - $25.50 acquisition cost = $777.70 gain
 ```
 
 The tests also verify the split between documented FIFO basis and an exact unsupported remainder, and confirm that an unresolved crypto-denominated fee prevents reconciliation-complete output.
