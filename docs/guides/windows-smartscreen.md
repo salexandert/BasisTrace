@@ -1,13 +1,13 @@
 ---
 title: Windows SmartScreen Warning For BasisTrace
-description: Why Windows may show a Microsoft Defender SmartScreen warning for Gainz.exe, how to verify the download, and what the project can do to reduce the warning over time.
+description: Why Windows may show a Microsoft Defender SmartScreen warning for BasisTrace, how to verify the download, and what the project can do to reduce the warning over time.
 ---
 
 # Windows SmartScreen Warning For BasisTrace
 
 [Back to the overview](https://basistrace.app/download/)
 
-Windows may show **Windows protected your PC** when you open `Gainz.exe`, with `Publisher: Unknown publisher`.
+Windows may show **Windows protected your PC** when you open the desktop app, with `Publisher: Unknown publisher`.
 
 This does not mean Windows found malware in BasisTrace. It usually means the executable is new, unsigned, or does not yet have enough Microsoft Defender SmartScreen reputation.
 
@@ -53,7 +53,7 @@ If the hashes do not match, delete the file and download BasisTrace again from t
 If you verified the official download and want to continue:
 
 1. In the SmartScreen window, click **More info** if that button is shown.
-2. Confirm the app name is `Gainz.exe`.
+2. Check the filename against the official download instructions for your version.
 3. Click **Run anyway**.
 
 Some Windows enterprise, school, or managed devices may block this entirely. In that case, ask the device administrator to review the official download and checksum.

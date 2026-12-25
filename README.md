@@ -91,7 +91,7 @@ Public desktop packages are linked from the website download page with version, 
 - macOS download: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-macOS.zip>
 - macOS checksum: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-macOS.zip.sha256>
 
-Unzip the package and open `Gainz.exe` on Windows or `Gainz.app` on macOS. The launcher starts the local server, shows the web interface link, and keeps your transaction data on your machine.
+Extract the ZIP and open the included desktop app. The launcher starts the local server, shows the web interface link, and keeps your transaction data on your machine.
 
 On first run, BasisTrace asks you to create a local admin account in the browser. The password is hashed into the local database and is not written to a plaintext credentials file.
 
@@ -147,7 +147,7 @@ The `demo_data/` folder contains synthetic CSVs that are safe to use for testing
 
 A good demo run is:
 
-1. Start BasisTrace from the packaged app by unzipping `Gainz-Windows.zip` and opening `Gainz.exe` on Windows, or unzipping `Gainz-macOS.zip` and opening `Gainz.app` on macOS.
+1. Extract the ZIP for your operating system and launch BasisTrace.
 2. Open **Import** from Guided Reconciliation.
 3. Click **Try Demo Data**, or upload each demo CSV one file at a time.
 4. Click **Continue to Declare Holdings** after data loads.
@@ -221,7 +221,7 @@ pip install pyinstaller
 .\scripts\build_windows_exe.ps1
 ```
 
-The script creates `dist\Gainz.exe`, a versioned zip such as `dist\Gainz-Windows-v0.2.0.zip`, a stable `dist\Gainz-Windows.zip`, and SHA-256 checksum files. `Gainz.exe` starts the local server in the background, shows a window confirming that BasisTrace is running, and provides a button to open the web interface.
+The build writes the desktop application, versioned and unversioned ZIPs, and SHA-256 checksums to `dist/`.
 
 For a macOS build, run this on macOS:
 
@@ -230,7 +230,7 @@ python3 -m pip install pyinstaller
 bash scripts/build_macos_app.sh
 ```
 
-The script creates `dist/Gainz.app`, a versioned zip such as `dist/Gainz-macOS-v0.2.0.zip`, a stable `dist/Gainz-macOS.zip`, and SHA-256 checksum files.
+The build writes the desktop application, versioned and unversioned ZIPs, and SHA-256 checksums to `dist/`.
 
 To verify packaged artifacts after a local build:
 

@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve Gainz imports.
+        Thanks for helping improve BasisTrace imports.
 
         Please do not upload real tax records, full CSV exports, wallet addresses, account numbers, legal names, or private transaction history. Share only sanitized headers and a few synthetic/example rows that preserve the column shape.
   - type: input
@@ -37,9 +37,9 @@ body:
   - type: textarea
     id: issue
     attributes:
-      label: What Gainz did
-      description: Include the warning/error text and what you expected Gainz to import.
-      placeholder: Gainz skipped the row as an unsupported type, but it should be treated as a buy.
+      label: What BasisTrace did
+      description: Include the warning/error text and what you expected BasisTrace to import.
+      placeholder: BasisTrace skipped the row as an unsupported type, but it should be treated as a buy.
     validations:
       required: true
   - type: textarea

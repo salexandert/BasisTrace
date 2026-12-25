@@ -1,4 +1,4 @@
-# Contributing To Gainz
+# Contributing to BasisTrace
 
 ## Public Docs Source Of Truth
 
