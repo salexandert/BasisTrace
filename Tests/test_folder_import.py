@@ -23,7 +23,7 @@ def test_folder_review(client):
     sources = [ledger(1), ledger(2)]
     preview = batch(client, sources + [ledger(1), b'invalid']).json['files']
     assert [item['status'] for item in preview[:2]] == ['Ready', 'Ready'], preview
-    assert 'repeated' in preview[2]['status']
+    assert preview[2] == {'status': 'Exact copy of history.csv in this batch'}
     assert 'token' not in preview[3]
     assert preview[0]['coverage'].startswith('2024-12-01')
     tokens = [item['token'] for item in preview[:2]]
@@ -35,6 +35,8 @@ def test_folder_review(client):
     assert saved.json['can_confirm_sources'] is True
     assert len({r['retained_name'] for r in saved.json['files']}) == 2
     assert all('token' not in r for r in saved.json['files'])
+    assert batch(client, sources).json['files'] == [
+        {'status': 'Already imported in this case'} for _ in sources]
     assert len(case.transactions) == before + 2
     assert batch(client, sources, tokens).status_code == 409
     assert len(case.transactions) == before + 2

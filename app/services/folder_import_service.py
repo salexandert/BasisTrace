@@ -67,8 +67,9 @@ def folder_review(files, tokens, case, destination, secret):
     signer = URLSafeSerializer(secret, salt='folder-import-v1')
     with _commit_lock, TemporaryDirectory() as temp:
         revision = getattr(case, 'revision_num', None)
-        seen = {r.get('source_sha256') for r in getattr(case, 'import_receipts', []) or []
-                if r.get('outcome') == 'Imported'}
+        imported = {r.get('source_sha256') for r in getattr(case, 'import_receipts', []) or []
+                    if r.get('outcome') == 'Imported'}
+        batch_files = {}
         staged = _stage(case)
         inventory, selected = [], []
         for index, upload in enumerate(files):
@@ -81,8 +82,10 @@ def folder_review(files, tokens, case, destination, secret):
             digest = _file_sha256(path)
             target = Path(destination) / (name[:-4][:90] + '-' + digest[:20] + '.csv')
             path = path.rename(path.with_name(target.name))
-            if digest in seen:
-                info = dict(status='Already imported or repeated file')
+            if digest in imported:
+                info = dict(status='Already imported in this case')
+            elif digest in batch_files:
+                info = dict(status=f"Exact copy of {batch_files[digest]} in this batch")
             else:
                 candidate = _stage(staged)
                 try:
@@ -92,7 +95,7 @@ def folder_review(files, tokens, case, destination, secret):
                     info = dict(status='Unreadable CSV')
                 if info['status'] == 'Ready':
                     staged = candidate
-                    seen.add(digest)
+                    batch_files[digest] = name
                     selected.append((path, target, digest, info.copy()))
                     info['token'] = signer.dumps([revision, name, digest, info])
             inventory.append(info)
