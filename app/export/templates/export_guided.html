@@ -8,7 +8,7 @@
   <header class="gainz-interview-heading">
     <p class="gainz-question-count">Stage 6: Export &middot; Question 1 of 5</p>
     <h1 id="export-question">Is this review ready for final or draft output?</h1>
-    <p>Crypto Gains App will preserve unresolved blockers and assumptions in draft output instead of presenting them as filing-ready.</p>
+    <p>BasisTrace will preserve unresolved blockers and assumptions in draft output instead of presenting them as filing-ready.</p>
     {% if audit_readiness.calculation_scope %}<p>{{ audit_readiness.calculation_scope.status }}. {{ audit_readiness.calculation_scope.sales_missing_basis_count }} sale transaction{% if audit_readiness.calculation_scope.sales_missing_basis_count != 1 %}s{% endif %} lack complete acquisition support. Source defects: {{ audit_readiness.calculation_scope.source_issue_count }}.</p>{% endif %}
   </header>
   <div class="gainz-results-cards gainz-export-readiness-cards">
@@ -41,7 +41,7 @@
   </div>
 
   {% elif guided_question == 'location' %}
-  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Question 2 of 5</p><h1 id="export-question">Where should Crypto Gains App save the output?</h1><p>Choose one local folder. Crypto Gains App does not upload the generated files.</p></header>
+  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Question 2 of 5</p><h1 id="export-question">Where should BasisTrace save the output?</h1><p>Choose one local folder. BasisTrace does not upload the generated files.</p></header>
   <form class="gainz-question-panel" method="GET" action="{{ url_for('export_blueprint.index') }}">
     <input type="hidden" name="guided" value="1"><input type="hidden" name="question" value="type">{% if guided_draft_selected %}<input type="hidden" name="draft" value="1">{% endif %}
     <fieldset class="gainz-choice-list"><legend class="sr-only">Choose output folder</legend>{% for location in output_location_choices %}<label class="gainz-choice-option"><input type="radio" name="output_location" value="{{ location.value }}" {% if location.selected %}checked{% endif %}><span><strong>{{ location.label }}</strong><small>{{ location.path }}</small></span></label>{% endfor %}</fieldset>
@@ -49,7 +49,7 @@
   </form>
 
   {% elif guided_question == 'type' %}
-  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Question 3 of 5</p><h1 id="export-question">What should Crypto Gains App generate?</h1><p>An audit packet is recommended for a complete handoff. A workbook is useful for spreadsheet review.</p></header>
+  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Question 3 of 5</p><h1 id="export-question">What should BasisTrace generate?</h1><p>An audit packet is recommended for a complete handoff. A workbook is useful for spreadsheet review.</p></header>
   <form class="gainz-question-panel" method="GET" action="{{ url_for('export_blueprint.index') }}">
     <input type="hidden" name="guided" value="1"><input type="hidden" name="question" value="contents"><input type="hidden" name="output_location" value="{{ selected_output_location }}">{% if guided_draft_selected %}<input type="hidden" name="draft" value="1">{% endif %}
     <fieldset class="gainz-choice-list"><legend class="sr-only">Choose output type</legend><label class="gainz-choice-option"><input type="radio" name="output_type" value="packet" checked><span><strong>CPA audit packet</strong><small>Workbook, status documents, work order, evidence manifest, source receipts, and CPA handoff notes.</small></span></label><label class="gainz-choice-option"><input type="radio" name="output_type" value="workbook"><span><strong>Excel workbook only</strong><small>Transactions, links, reports, evidence inventory, and packet-status sheet.</small></span></label><label class="gainz-choice-option"><input type="radio" name="output_type" value="both"><span><strong>Audit packet and separate workbook</strong><small>Create the complete packet plus a separate workbook in the selected folder.</small></span></label></fieldset>
@@ -88,7 +88,7 @@
   <div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('export_blueprint.index', guided=1, question='type', output_location=selected_output_location, draft=(1 if guided_draft_selected else none)) }}">Back</a><a class="btn btn-primary" href="{{ url_for('export_blueprint.index', guided=1, question='generate', output_location=selected_output_location, output_type=selected_export_type, draft=(1 if guided_draft_selected else none)) }}">Continue to acknowledgment</a></div>
 
   {% else %}
-  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Final question</p><h1 id="export-question">Generate the {% if selected_export_type == 'workbook' %}workbook{% elif selected_export_type == 'both' %}audit packet and workbook{% else %}audit packet{% endif %}?</h1><p>Crypto Gains App will save this output locally and preserve the readiness status shown below.</p></header>
+  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Final question</p><h1 id="export-question">Generate the {% if selected_export_type == 'workbook' %}workbook{% elif selected_export_type == 'both' %}audit packet and workbook{% else %}audit packet{% endif %}?</h1><p>BasisTrace will save this output locally and preserve the readiness status shown below.</p></header>
   <div class="gainz-question-panel">
     <label for="export_output_location" class="sr-only">Output folder</label><select id="export_output_location" class="form-control gainz-hidden-control" aria-hidden="true" tabindex="-1">{% for location in output_location_choices %}<option value="{{ location.value }}" data-folder="{{ location.path }}" {% if location.value == selected_output_location %}selected{% endif %}>{{ location.label }}</option>{% endfor %}</select>
     {% if not audit_readiness.is_ready %}

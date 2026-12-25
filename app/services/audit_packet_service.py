@@ -137,7 +137,7 @@ class AuditPacketService:
             packet_path=report_dest,
             packet_dir=packet_dir,
             category="generated_report",
-            role="Crypto Gains App Excel export generated for this audit packet",
+            role="BasisTrace Excel export generated for this audit packet",
             status="GENERATED",
         )
         report_manifest_row["source_path"] = str(
@@ -232,11 +232,11 @@ class AuditPacketService:
         receipt = self.packet_root / f"FAILED_INCOMPLETE_{intended_packet_name}.txt"
         receipt.write_text(
             "\n".join([
-                "Crypto Gains App audit packet generation failed.",
+                "BasisTrace audit packet generation failed.",
                 "No normal-looking packet folder was published.",
                 f"Intended packet: {intended_packet_name}",
                 f"Error type: {type(exc).__name__}",
-                "Review the Crypto Gains App application log, correct the issue, and generate again.",
+                "Review the BasisTrace application log, correct the issue, and generate again.",
                 "",
             ]),
             encoding="utf-8",
@@ -329,7 +329,7 @@ class AuditPacketService:
         lines = [
             "# Draft Output: Not Filing Ready",
             "",
-            "This audit packet was generated while Crypto Gains App still had unresolved review items.",
+            "This audit packet was generated while BasisTrace still had unresolved review items.",
             "Use it for reconciliation review only. Do not treat it as filing-ready until blockers and warnings are resolved or documented.",
             "",
             f"Readiness status: {readiness['status']}",
@@ -407,7 +407,7 @@ class AuditPacketService:
         )
         assumptions = material_assumption_rows(transactions)
         status_lines = [
-            "# Crypto Gains App Packet Status",
+            "# BasisTrace Packet Status",
             "",
             f"Packet contract version: {self.PACKET_CONTRACT_VERSION}",
             f"Status: {status}",
@@ -486,14 +486,14 @@ class AuditPacketService:
             "",
             "## Important",
             "",
-            "Crypto Gains App is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
+            "BasisTrace is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
             "Review generated files and source records with a qualified tax professional before filing.",
             "",
         ])
         readme_lines = [
             "# Read This First",
             "",
-            "This folder is a Crypto Gains App audit packet generated from local transaction records and review decisions.",
+            "This folder is a BasisTrace audit packet generated from local transaction records and review decisions.",
             "",
             f"Packet status: {status}",
             f"Readiness summary: {readiness['summary']}",
@@ -534,7 +534,7 @@ class AuditPacketService:
         )
         readme_lines.extend([
             "",
-            "Crypto Gains App is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
+            "BasisTrace is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
             "If sharing this packet with a tax professional, start with `FOR_CPAS.md`.",
             "",
         ])
@@ -560,8 +560,8 @@ class AuditPacketService:
             "",
             "## How This Packet Was Generated",
             "",
-            "- Crypto Gains App generated this packet locally from imported transaction records, user-entered holdings, review decisions, and tax evidence references stored on this computer.",
-            "- The workbook in `01_reports/` was generated from the current Crypto Gains App save.",
+            "- BasisTrace generated this packet locally from imported transaction records, user-entered holdings, review decisions, and tax evidence references stored on this computer.",
+            "- The workbook in `01_reports/` was generated from the current BasisTrace save.",
             "- Transaction source files that still existed on disk were copied into `02_source_files/`.",
             "- Tax evidence is reference-only by default. Tax evidence files are copied only when the user explicitly marks them for packet copy.",
             "- Open blockers and warning decisions are preserved in `README_FIRST.md`, `PACKET_STATUS.md`, and the reconciliation work order files.",
@@ -592,7 +592,7 @@ class AuditPacketService:
         )
         lines.extend([
             "",
-            "Crypto Gains App is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
+            "BasisTrace is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
             "",
         ])
         (packet_dir / "CPA_HANDOFF.md").write_text("\n".join(lines), encoding="utf-8")
@@ -614,8 +614,8 @@ class AuditPacketService:
         lines = [
             "# For CPAs",
             "",
-            "This file is a concise orientation note for a tax professional reviewing a Crypto Gains App packet.",
-            "Crypto Gains App is documentation support only. It does not provide legal, financial, accounting, filing, or tax advice.",
+            "This file is a concise orientation note for a tax professional reviewing a BasisTrace packet.",
+            "BasisTrace is documentation support only. It does not provide legal, financial, accounting, filing, or tax advice.",
             "",
             "## Packet Status",
             "",
@@ -662,7 +662,7 @@ class AuditPacketService:
             "",
             "- Whether sends, receives, lost assets, transfers, conversions, and missing records were classified correctly.",
             "- Whether imported CSVs represent complete exchange, wallet, and brokerage history for the reviewed years.",
-            "- Whether the user's filed totals and payment evidence align with generated Crypto Gains App totals.",
+            "- Whether the user's filed totals and payment evidence align with generated BasisTrace totals.",
             "- Whether unresolved blockers make this packet draft-only.",
             "- Whether a disposition-date valuation supports proceeds or amount realized; it should not be reused as acquisition basis.",
             "",
@@ -682,15 +682,15 @@ class AuditPacketService:
         lines = [
             "# Privacy And Evidence Handling",
             "",
-            "Crypto Gains App is private offline crypto tax reconciliation software. This packet was generated locally on the user's computer.",
+            "BasisTrace is private offline crypto tax reconciliation software. This packet was generated locally on the user's computer.",
             "",
             "## Network And Storage Model",
             "",
-            "- Crypto Gains App does not require a hosted account, exchange API sync, wallet sync, or transaction-history upload for this workflow.",
+            "- BasisTrace does not require a hosted account, exchange API sync, wallet sync, or transaction-history upload for this workflow.",
             "- The optional current-price refresh is off by default. When explicitly confirmed, it requests public asset-to-USD tickers and sends asset symbols only, not quantities, source files, holdings, or tax data.",
             "- Imported CSVs, saves, exports, audit packets, and evidence references are local files.",
             "- Local files remain on this computer unless the user shares, uploads, syncs, or backs them up through another service.",
-            "- The local Crypto Gains App password gates the browser UI. It does not encrypt local CSV, XLSX, JSON, Markdown, or packet files.",
+            "- The local BasisTrace password gates the browser UI. It does not encrypt local CSV, XLSX, JSON, Markdown, or packet files.",
             "",
             "## Evidence Handling In This Packet",
             "",
@@ -701,7 +701,7 @@ class AuditPacketService:
             "",
             "Reference only means the local file path or label is listed in the packet, but the file itself is not copied.",
             "Copied means the file is included inside `02_source_files/` and appears in `03_manifests/evidence_manifest.csv` with hashes.",
-            "Missing means Crypto Gains App had a saved local path for the evidence file, but the file was not present when the packet was generated.",
+            "Missing means BasisTrace had a saved local path for the evidence file, but the file was not present when the packet was generated.",
             "",
             "## Before Sharing",
             "",
@@ -798,13 +798,13 @@ class AuditPacketService:
     def _write_methodology(self, packet_dir, transactions):
         assets = ", ".join(sorted(transactions.assets)) if transactions.assets else "None"
         content = [
-            "# Crypto Gains App Audit Packet",
+            "# BasisTrace Audit Packet",
             "",
-            "This packet was generated locally by Crypto Gains App.",
+            "This packet was generated locally by BasisTrace.",
             "",
-            "Crypto Gains App links sale records to earlier buy lots according to the user's selected method. Unlinked sells, unexplained sends, and unexplained receives should be reviewed against source records before using generated reports.",
+            "BasisTrace links sale records to earlier buy lots according to the user's selected method. Unlinked sells, unexplained sends, and unexplained receives should be reviewed against source records before using generated reports.",
             "Imported USD fees are included in disposal proceeds or acquisition cost when the source file provides them. `01_reports/import_economics.csv` shows source gross, fee, and net values.",
-            "Any user-recorded professional calculation treatment is item-specific, shown in the professional resolution workpaper, accompanied by a before/after receipt, and reversible in Crypto Gains App.",
+            "Any user-recorded professional calculation treatment is item-specific, shown in the professional resolution workpaper, accompanied by a before/after receipt, and reversible in BasisTrace.",
             "",
             f"Transaction count: {len(transactions.transactions)}",
             f"Assets: {assets}",
@@ -838,7 +838,7 @@ class AuditPacketService:
                 "\n".join([
                     "# Form 8949 Totals Suppressed",
                     "",
-                    "Crypto Gains App found unresolved source interpretation, completeness, or valuation issues.",
+                    "BasisTrace found unresolved source interpretation, completeness, or valuation issues.",
                     "No Form 8949 detail or totals are published in this packet because downstream calculations are not reliable.",
                     "Correct or re-import the failed source rows, then regenerate the packet.",
                     "",

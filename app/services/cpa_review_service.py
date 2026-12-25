@@ -66,7 +66,7 @@ def cpa_review_brief(transactions, readiness):
             'This brief is a review workpaper, not a filing approval, tax calculation certification, or estimate of tax due.',
             'A filing transcript, payment, or zero account balance does not prove crypto acquisition basis or that reconstructed totals are correct.',
             'Reference-only evidence is not included in this packet. Local paths may not be accessible on the receiving computer; arrange a separate secure handoff.',
-            'Professional direction is recorded by the user; Crypto Gains App does not verify credentials or independently approve the treatment.',
+            'Professional direction is recorded by the user; BasisTrace does not verify credentials or independently approve the treatment.',
         ],
     }
 

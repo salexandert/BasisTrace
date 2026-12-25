@@ -1,15 +1,15 @@
 ---
 title: Coinbase Missing Cost Basis Troubleshooting
-description: Troubleshoot missing Coinbase crypto cost basis by checking import warnings, Convert rows, Coinbase Pro history, transfers, rewards, and manual wallet activity in Crypto Gains App.
+description: Troubleshoot missing Coinbase crypto cost basis by checking import warnings, Convert rows, Coinbase Pro history, transfers, rewards, and manual wallet activity in BasisTrace.
 ---
 
 # Coinbase Missing Cost Basis Troubleshooting
 
 [Back to the overview](https://cryptogainz.store/coinbase-gdax-missing-basis/)
 
-Missing Coinbase basis usually means the sale exists, but the earlier acquisition is incomplete, skipped, or classified in a way that needs review. Crypto Gains App helps surface that gap so you can collect the missing records instead of guessing.
+Missing Coinbase basis usually means the sale exists, but the earlier acquisition is incomplete, skipped, or classified in a way that needs review. BasisTrace helps surface that gap so you can collect the missing records instead of guessing.
 
-![Crypto Gains App Import and Manage Data page]({{ '/assets/screenshots/gainz-import-manage-data.jpg' | relative_url }})
+![BasisTrace Import and Manage Data page]({{ '/assets/screenshots/gainz-import-manage-data.jpg' | relative_url }})
 {: .screenshot-frame }
 
 ## Common Causes
@@ -22,7 +22,7 @@ Missing Coinbase basis usually means the sale exists, but the earlier acquisitio
 - Sends, receives, swaps, or losses were skipped or imported with unsupported columns.
 - Coinbase changed a column name and the importer needs column mapping.
 
-## How To Troubleshoot In Crypto Gains App
+## How To Troubleshoot In BasisTrace
 
 1. Import all available Coinbase, Coinbase Pro, GDAX, and related exchange files.
 2. Review **Import** for warnings, skipped rows, data sources, and possible overlapping source files.
@@ -30,16 +30,16 @@ Missing Coinbase basis usually means the sale exists, but the earlier acquisitio
 4. Confirm Coinbase Convert rows appear as both the disposed asset and the acquired asset.
 5. Return to **Dashboard** and follow the highlighted current stage.
 6. Declare current holdings in **Reconcile** and review whether the calculated balance matches what you actually hold.
-7. Let Crypto Gains App apply automatic FIFO basis links when matching acquisitions are available; use Auto Link only when you need to recalculate or compare another method.
+7. Let BasisTrace apply automatic FIFO basis links when matching acquisitions are available; use Auto Link only when you need to recalculate or compare another method.
 8. Use **Portfolio Review** for deeper asset-level inspection after the dashboard points to a specific issue.
 9. Add manual transactions only when you have source records that support the entry.
 
-![Crypto Gains App Current Holdings question]({{ '/assets/screenshots/gainz-holdings-accounting.jpg' | relative_url }})
+![BasisTrace Current Holdings question]({{ '/assets/screenshots/gainz-holdings-accounting.jpg' | relative_url }})
 {: .screenshot-frame }
 
 ## What Not To Do
 
-Do not invent basis just to make a warning disappear. Do not ignore skipped rows. Do not treat a transfer as taxable or non-taxable without supporting facts. Crypto Gains App can organize the records and expose the gap, but a qualified tax professional should decide the filing treatment.
+Do not invent basis just to make a warning disappear. Do not ignore skipped rows. Do not treat a transfer as taxable or non-taxable without supporting facts. BasisTrace can organize the records and expose the gap, but a qualified tax professional should decide the filing treatment.
 
 ## Related Guides
 

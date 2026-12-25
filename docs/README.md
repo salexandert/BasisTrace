@@ -1,12 +1,12 @@
-# Crypto Gains App Docs
+# BasisTrace Docs
 
-This folder is the source of truth for public Crypto Gains App product documentation and the generated GitHub Wiki. The public website remains in the separate `Gainz-Website` repository; its automation syncs the app version, synthetic screenshots, and synthetic sample downloads from this folder.
+This folder is the source of truth for public BasisTrace product documentation and the generated GitHub Wiki. The public website remains in the separate `Gainz-Website` repository; its automation syncs the app version, synthetic screenshots, and synthetic sample downloads from this folder.
 
 Start here:
 
-- [Using Crypto Gains App from import to audit packet](user-walkthrough.md)
+- [Using BasisTrace from import to audit packet](user-walkthrough.md)
 - [Crypto cost basis learning path](guides/crypto-cost-basis-learning.md)
-- [How Crypto Gains App calculates basis](how-gainz-calculates-basis.md)
+- [How BasisTrace calculates basis](how-gainz-calculates-basis.md)
 - [Importer coverage and economic fields](importer-coverage.md)
 - [Offline privacy and evidence handling](guides/offline-privacy-and-network-transparency.md)
 - [Browse all guides](guides/index.md)
@@ -19,12 +19,12 @@ Focused guides:
 - [Coinbase missing cost basis troubleshooting](guides/coinbase-missing-cost-basis.md)
 - [Current holdings reconciliation](guides/current-holdings-reconciliation.md)
 - [Offline privacy and evidence handling](guides/offline-privacy-and-network-transparency.md)
-- [Reset your local Crypto Gains App login](guides/local-password-reset.md)
-- [Windows SmartScreen warning for Crypto Gains App](guides/windows-smartscreen.md)
+- [Reset your local BasisTrace login](guides/local-password-reset.md)
+- [Windows SmartScreen warning for BasisTrace](guides/windows-smartscreen.md)
 - [Form 8949 audit packet guide](guides/crypto-form-8949-audit-packet.md)
 - [What to give your CPA](guides/crypto-cpa-checklist.md)
 - [Synthetic sample audit packet](guides/sample-crypto-audit-packet.md)
 
-Tax Evidence now includes a **Confirm Suggested Filed Totals** flow. Crypto Gains App can scan local CSV, XLSX, and readable PDF evidence for possible filed totals, then asks the user to confirm, edit, or mark the year as needs research before those numbers become recorded filed totals.
+Tax Evidence now includes a **Confirm Suggested Filed Totals** flow. BasisTrace can scan local CSV, XLSX, and readable PDF evidence for possible filed totals, then asks the user to confirm, edit, or mark the year as needs research before those numbers become recorded filed totals.
 
-For the visual screenshot walkthrough, start with [Using Crypto Gains App from import to audit packet](user-walkthrough.md). The [GitHub Wiki](https://github.com/salexandert/Gainz/wiki) is regenerated from these docs so the wiki, website, and repository stay aligned.
+For the visual screenshot walkthrough, start with [Using BasisTrace from import to audit packet](user-walkthrough.md). The [GitHub Wiki](https://github.com/salexandert/Gainz/wiki) is regenerated from these docs so the wiki, website, and repository stay aligned.

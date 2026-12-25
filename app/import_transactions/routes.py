@@ -209,7 +209,7 @@ def _support_preview(parser, counts, questions, failures):
 
     code = "INPUT_REVIEW" if failures else "NONE"
     return "\n".join([
-        f"Crypto Gains App {APP_VERSION}", f"Last parser: {parser}",
+        f"BasisTrace {APP_VERSION}", f"Last parser: {parser}",
         f"Imported source rows: {count(counts.get('imported'))}",
         f"Unresolved source rows: {count(counts.get('unresolved'))}",
         f"Unverified files: {count(counts.get('unavailable_sources'))}",
@@ -294,7 +294,7 @@ def _data_source_summary(transactions):
             "status": (
                 "Potential overlap"
                 if source in overlapped_sources
-                else "Available" if exists else "Generated in Crypto Gains App" if is_gainz_source else "Not found"
+                else "Available" if exists else "Generated in BasisTrace" if is_gainz_source else "Not found"
             ),
             "is_file": exists,
             "is_gainz_source": is_gainz_source,
@@ -467,7 +467,7 @@ def _ensure_fifo_after_data_change(transactions, result, reason):
 def _import_error_response(action):
     current_app.logger.exception("Import failed while handling %s.", action)
     return jsonify({
-        "error": "Crypto Gains App could not complete that import. Review the file format and try again."
+        "error": "BasisTrace could not complete that import. Review the file format and try again."
     }), 400
 
 

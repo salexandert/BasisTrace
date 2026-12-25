@@ -33,7 +33,7 @@ EVIDENCE_UPLOAD_ERRORS = {
     'type': 'Choose a PDF, CSV, Excel workbook, text file, or JPEG/PNG image.',
     'empty': 'The selected file is empty. Choose the original document or record a reference.',
     'size': 'The selected file is over 32 MiB. Keep it locally and record a reference instead.',
-    'save': 'Crypto Gains App could not save the local copy. Check the evidence folder and try again.',
+    'save': 'BasisTrace could not save the local copy. Check the evidence folder and try again.',
 }
 DEFAULT_EVIDENCE_SCAN_EXCLUDE_FOLDERS = [
     "90_Gainz_Product_Review_Archive",
@@ -553,7 +553,7 @@ def index():
                 "value": value,
                 "label": {
                     "detected_taxes": "Detected Taxes folder",
-                    "uploaded_evidence": "Crypto Gains App uploaded evidence folder",
+                    "uploaded_evidence": "BasisTrace uploaded evidence folder",
                 }.get(value, value),
                 "path": path,
                 "selected": value == selected_scan_location,
@@ -1059,7 +1059,7 @@ def confirm_suggested_filed_totals():
     notes = "; ".join(
         note
         for note in (
-            "Confirmed from Crypto Gains App suggested filed totals review.",
+            "Confirmed from BasisTrace suggested filed totals review.",
             source_note,
             user_note,
         )

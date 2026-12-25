@@ -17,7 +17,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start">
           <div>
             <h1 class="gainz-page-title">Tax Evidence</h1>
-            <p class="card-category">Compare Crypto Gains App's calculated Form 8949-style totals with the totals you recorded on prior-year filings.</p>
+            <p class="card-category">Compare BasisTrace's calculated Form 8949-style totals with the totals you recorded on prior-year filings.</p>
           </div>
           <span class="gainz-status-badge {{ alignment.overall_status_class }}">{{ alignment.overall_status }}</span>
         </div>
@@ -32,7 +32,7 @@
           <div>
             <span>Why</span>
             <strong>
-              {% if next_tax_review %}{{ next_tax_review.status }}: {{ next_tax_review.what_gainz_found }}{% else %}Crypto Gains App keeps calculated totals separate from confirmed filed totals.{% endif %}
+              {% if next_tax_review %}{{ next_tax_review.status }}: {{ next_tax_review.what_gainz_found }}{% else %}BasisTrace keeps calculated totals separate from confirmed filed totals.{% endif %}
             </strong>
           </div>
           <div>
@@ -79,7 +79,7 @@
         </div>
 
         <p class="text-muted mb-0">
-          Crypto Gains App separates calculated transaction totals, filed totals you record, local evidence references, payment evidence, and user confirmations. This is documentation support only, not tax, legal, or financial advice.
+          BasisTrace separates calculated transaction totals, filed totals you record, local evidence references, payment evidence, and user confirmations. This is documentation support only, not tax, legal, or financial advice.
         </p>
 
         {% if evidence_inventory.review_rows %}
@@ -95,11 +95,11 @@
               <dd>{{ next_tax_review.status }}</dd>
             </div>
             <div>
-              <dt>What Crypto Gains App found</dt>
+              <dt>What BasisTrace found</dt>
               <dd>{{ next_tax_review.what_gainz_found }}</dd>
             </div>
             <div>
-              <dt>What Crypto Gains App needs</dt>
+              <dt>What BasisTrace needs</dt>
               <dd>{{ next_tax_review.what_gainz_needs }}</dd>
             </div>
           </dl>
@@ -136,7 +136,7 @@
     <div class="alert alert-success" role="alert">
       Tax evidence inventory updated. {{ saved_evidence }} item{% if saved_evidence != "1" %}s{% endif %} added or refreshed.
       {% if skipped_evidence_folders and skipped_evidence_folders != "0" %}
-      Crypto Gains App skipped {{ skipped_evidence_folders }} likely app/output folder{% if skipped_evidence_folders != "1" %}s{% endif %} during the scan.
+      BasisTrace skipped {{ skipped_evidence_folders }} likely app/output folder{% if skipped_evidence_folders != "1" %}s{% endif %} during the scan.
       {% endif %}
       {% if scan_completed_years %}
       <p class="mb-0 mt-2">
@@ -158,7 +158,7 @@
   <div class="col-md-12">
     <div class="alert {% if research_year %}alert-warning{% else %}alert-success{% endif %}" role="alert">
       {% if research_year %}
-      Suggested filed totals for {{ research_year }} were marked Needs Research. Crypto Gains App saved a research evidence note and did not record filed totals from that suggestion.
+      Suggested filed totals for {{ research_year }} were marked Needs Research. BasisTrace saved a research evidence note and did not record filed totals from that suggestion.
       {% else %}
       Suggested filed totals review saved.
       {% endif %}
@@ -182,7 +182,7 @@
 <div class="row">
   <div class="col-md-12">
     <div class="alert alert-warning" role="alert">
-      Crypto Gains App could not import that filed totals CSV. Check that it has a year column and proceeds, cost basis, and gain/loss columns.
+      BasisTrace could not import that filed totals CSV. Check that it has a year column and proceeds, cost basis, and gain/loss columns.
     </div>
   </div>
 </div>
@@ -305,7 +305,7 @@
       <div class="card-body">
         <h5 id="tax-evidence-inventory" class="card-title">Tax Evidence Inventory</h5>
         <p class="text-muted">
-          Add filed returns, Form 8949, Schedule D, payment receipts, crypto workbooks, broker forms, transaction CSVs, estimates, or zero/not-applicable confirmations. Crypto Gains App classifies evidence first, then surfaces reviewable suggested totals when it can read clear source values.
+          Add filed returns, Form 8949, Schedule D, payment receipts, crypto workbooks, broker forms, transaction CSVs, estimates, or zero/not-applicable confirmations. BasisTrace classifies evidence first, then surfaces reviewable suggested totals when it can read clear source values.
         </p>
 
         <div class="row">
@@ -326,13 +326,13 @@
                 </div>
               </div>
               <small class="form-text text-muted">
-                Reference only: Crypto Gains App lists the local file path, but does not copy the file. Copied: Crypto Gains App includes the file in the audit packet. Scans default to reference only.
+                Reference only: BasisTrace lists the local file path, but does not copy the file. Copied: BasisTrace includes the file in the audit packet. Scans default to reference only.
               </small>
               <details class="gainz-advanced-details mt-3">
                 <summary>Skipped likely app/output folders</summary>
                 <div class="gainz-import-detail-body">
                   <p class="mb-2">
-                    Crypto Gains App skips common product-review, download, upload, export, and prior packet folders by default so evidence scans do not multiply generated artifacts.
+                    BasisTrace skips common product-review, download, upload, export, and prior packet folders by default so evidence scans do not multiply generated artifacts.
                   </p>
                   <ul class="gainz-plain-list">
                     {% for folder in default_evidence_scan_exclude_folders %}
@@ -437,19 +437,19 @@
         </div>
 
         <div class="audit-packet-list">
-          <h6>What Crypto Gains App Found / What Crypto Gains App Needs</h6>
+          <h6>What BasisTrace Found / What BasisTrace Needs</h6>
           <div class="table-responsive">
             <table id="tax_evidence_inventory_table" class="table table-striped table-bordered" style="width:100%">
               <thead>
                 <tr>
                   <th>Year</th>
-                  <th>Crypto Gains App Calculated Totals</th>
+                  <th>BasisTrace Calculated Totals</th>
                   <th>Filed Return / Account Evidence</th>
                   <th>Payment Evidence</th>
                   <th>Crypto Totals Evidence</th>
                   <th>Status</th>
-                  <th>What Crypto Gains App Found</th>
-                  <th>What Crypto Gains App Needs</th>
+                  <th>What BasisTrace Found</th>
+                  <th>What BasisTrace Needs</th>
                 </tr>
               </thead>
               <tbody>
@@ -525,7 +525,7 @@
     <div class="card">
       <div class="card-body">
         <h5 id="record-filed-totals" class="card-title">Record Filed Totals</h5>
-        <p class="text-muted">Enter the totals from your filed return or tax software, plus a reference to the filing/payment evidence you keep outside Crypto Gains App.</p>
+        <p class="text-muted">Enter the totals from your filed return or tax software, plus a reference to the filing/payment evidence you keep outside BasisTrace.</p>
         <form method="POST" action="{{ url_for('tax_filing_review_blueprint.save_tax_year_record', guided=1) if guided_mode else url_for('tax_filing_review_blueprint.save_tax_year_record') }}">
           <div class="row">
             <div class="col-md-2">
@@ -599,7 +599,7 @@
         <h5 class="card-title">Year Alignment</h5>
         {% for row in alignment.rows %}<details class="gainz-interview-details"><summary>{{ row.year }}: short-/long-term comparison and scope</summary><div class="gainz-details-body">
           <p>Filed totals scope: {{ row.totals_scope }}. Payment amount meaning: {{ row.tax_paid_scope }}. Numeric differences are investigation targets, not proof of unpaid tax.</p>
-          {% for name, comparison in [('Short-term', row.short_term_comparison), ('Long-term', row.long_term_comparison)] %}<p>{{ name }} gain/loss (USD): Crypto Gains App {{ comparison.calculated if comparison.calculated is not none else 'Withheld' }}; filed {{ comparison.filed if comparison.filed is not none else 'Not confirmed' }}; difference {{ comparison.difference if comparison.difference is not none else 'Not compared' }}.</p>{% endfor %}
+          {% for name, comparison in [('Short-term', row.short_term_comparison), ('Long-term', row.long_term_comparison)] %}<p>{{ name }} gain/loss (USD): BasisTrace {{ comparison.calculated if comparison.calculated is not none else 'Withheld' }}; filed {{ comparison.filed if comparison.filed is not none else 'Not confirmed' }}; difference {{ comparison.difference if comparison.difference is not none else 'Not compared' }}.</p>{% endfor %}
         </div></details>{% endfor %}
         <p class="text-muted">A year can align only after basis links are complete and filed totals are recorded.</p>
         <div class="table-responsive">
@@ -609,12 +609,12 @@
                 <th>Year</th>
                 <th>Status</th>
                 <th>8949 Rows</th>
-                <th>Crypto Gains App Gain/Loss</th>
+                <th>BasisTrace Gain/Loss</th>
                 <th>Filed Gain/Loss</th>
                 <th>Difference</th>
-                <th>Crypto Gains App Proceeds</th>
+                <th>BasisTrace Proceeds</th>
                 <th>Filed Proceeds</th>
-                <th>Crypto Gains App Cost Basis</th>
+                <th>BasisTrace Cost Basis</th>
                 <th>Filed Cost Basis</th>
                 <th>Tax Paid</th>
                 <th>Evidence</th>
@@ -658,7 +658,7 @@
         <h5 class="card-title">What To Review Next</h5>
         <div class="row">
           <div class="col-md-4">
-            <p><strong>Totals differ:</strong> compare the filed return, Form 8949 attachment, and Crypto Gains App export for that year.</p>
+            <p><strong>Totals differ:</strong> compare the filed return, Form 8949 attachment, and BasisTrace export for that year.</p>
           </div>
           <div class="col-md-4">
             <p><strong>Basis review needed:</strong> finish Auto Link or inspect sells before comparing filed totals.</p>

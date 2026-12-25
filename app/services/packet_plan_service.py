@@ -87,7 +87,7 @@ def material_assumption_rows(transactions):
             "category": "Imported fee treatment",
             "title": f"Source fees included for {len(fee_transactions)} transaction(s)",
             "detail": (
-                f"Crypto Gains App included ${total_fees:.2f} of imported USD fees in proceeds or cost basis. "
+                f"BasisTrace included ${total_fees:.2f} of imported USD fees in proceeds or cost basis. "
                 "Review 01_reports/import_economics.csv for source gross, fee, and net values."
             ),
             "status": "Calculation input",
@@ -273,12 +273,12 @@ CPA_ACQUISITION_DATE_METHODS = {
 }
 
 CONSERVATIVE_MAX_GAIN_DISCLOSURE = (
-    "Crypto Gains App could not reconstruct the acquisition history for this exact quantity. The user recorded "
+    "BasisTrace could not reconstruct the acquisition history for this exact quantity. The user recorded "
     "professional direction to use supported proceeds, $0 adjusted basis, and a "
     "short-term holding-period assumption for its capital-gain calculation. The acquisition date "
     "remains unknown and is left blank in report rows. This generally treats all supported net proceeds "
     "for the unresolved quantity as gain. It may overstate tax, does not establish what actually happened, "
-    "and is not a guarantee of the maximum possible federal, state, or local tax liability. Crypto Gains App does not "
+    "and is not a guarantee of the maximum possible federal, state, or local tax liability. BasisTrace does not "
     "verify the reviewer's identity or credentials."
 )
 
@@ -666,7 +666,7 @@ def _investigator_profile(row):
     }
     why_by_type = {
         "Missing acquisition basis": (
-            "Crypto Gains App cannot fully support gain/loss for this disposal until earlier acquisition records are found, documented, or intentionally left for professional review."
+            "BasisTrace cannot fully support gain/loss for this disposal until earlier acquisition records are found, documented, or intentionally left for professional review."
         ),
         "Reviewed import warning blocker": (
             "A decision was recorded, but the condition still affects generated reports or audit packet readiness."
@@ -675,7 +675,7 @@ def _investigator_profile(row):
             "Skipped rows or imported rows with missing values can change holdings, proceeds, basis, or evidence review."
         ),
         "Current holdings missing": (
-            "Declared holdings let Crypto Gains App compare imported activity against what the user actually holds today."
+            "Declared holdings let BasisTrace compare imported activity against what the user actually holds today."
         ),
         "Holdings explanation needed": (
             "A holdings gap usually means missing transfers, disposals, losses, source files, or classification decisions."
@@ -857,7 +857,7 @@ def reconciliation_work_order_rows(readiness, transactions=None):
 
 def reconciliation_work_order_markdown(rows):
     lines = [
-        "# Crypto Gains App Reconciliation Work Order",
+        "# BasisTrace Reconciliation Work Order",
         "",
         "Use this file as a review queue. It is documentation support, not tax, legal, or financial advice.",
         "",
@@ -951,7 +951,7 @@ def unknown_gap_memos_markdown(rows):
         "# Unknown Gap Memos",
         "",
         "A gap is treated as resolved only when it is explained by evidence, corrected with source data, or explicitly documented for research or CPA review.",
-        "These memos preserve uncertainty instead of forcing the user to invent certainty. Crypto Gains App is documentation support only, not tax, legal, accounting, or financial advice.",
+        "These memos preserve uncertainty instead of forcing the user to invent certainty. BasisTrace is documentation support only, not tax, legal, accounting, or financial advice.",
         "",
     ]
 

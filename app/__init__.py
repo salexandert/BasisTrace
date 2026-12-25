@@ -58,7 +58,7 @@ def configure_database(app):
                 User(**admin_config).add_to_db()
             elif user is None:
                 app.logger.warning(
-                    'No admin account exists. Open Crypto Gains App locally and create one on the first-run setup screen.'
+                    'No admin account exists. Open BasisTrace locally and create one on the first-run setup screen.'
                 )
             app.db_initialized = True
 

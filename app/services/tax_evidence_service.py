@@ -291,7 +291,7 @@ def _record_has_confirmed_totals(record):
 def _found_summary(records, tax_record, calculated_rows):
     found = []
     if calculated_rows > 0:
-        found.append("Crypto Gains App calculated Form 8949-style totals")
+        found.append("BasisTrace calculated Form 8949-style totals")
     if _record_has_confirmed_totals(tax_record):
         found.append("filed totals entered")
     elif _tax_record_needs_research(tax_record):

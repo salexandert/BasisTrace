@@ -387,7 +387,7 @@ def _decision_follow_up(decision, row_details):
                 "This remains a filing-readiness blocker until that support is recorded."
             )
         return (
-            f"You identified this as an own-account transfer, but Crypto Gains App still needs the matching "
+            f"You identified this as an own-account transfer, but BasisTrace still needs the matching "
             f"{asset} receive, destination wallet/account, or source-backed explanation. This remains "
             "a filing-readiness blocker until that support is recorded."
         )
@@ -395,7 +395,7 @@ def _decision_follow_up(decision, row_details):
         if transfer_match.get("match_found"):
             return (
                 "You confirmed the possible matching receive as the other side of this own-account "
-                "transfer. Crypto Gains App will keep it out of sale proceeds."
+                "transfer. BasisTrace will keep it out of sale proceeds."
             )
         return "You recorded this as an own-account transfer. Keep the destination evidence with the review."
     if decision == "needs_manual_usd_value":
@@ -411,12 +411,12 @@ def _decision_follow_up(decision, row_details):
         )
     if decision == "unknown_needs_research":
         return (
-            "Crypto Gains App will preserve this uncertainty as a research blocker. Add any wallet, exchange, receipt, "
+            "BasisTrace will preserve this uncertainty as a research blocker. Add any wallet, exchange, receipt, "
             "or memory clues you have so the question is useful to you or your CPA."
         )
     if decision == "ignore_for_now":
         return (
-            "This remains unresolved and any export stays draft-only. Crypto Gains App will include the question in "
+            "This remains unresolved and any export stays draft-only. BasisTrace will include the question in "
             "the reconciliation work order."
         )
     return ""
@@ -466,7 +466,7 @@ def _warning_guidance(issue, row_details):
             'mode': 'incoming_origin',
             'card_title': f"Where did this {quantity} {asset} come from?",
             'current_task': f"Identify the origin and acquisition cost of {asset}",
-            'summary': 'Crypto Gains App recorded an incoming asset. A blank or $0 USD field does not establish zero cost. '
+            'summary': 'BasisTrace recorded an incoming asset. A blank or $0 USD field does not establish zero cost. '
                        'Was this moved from your own wallet, purchased elsewhere, or received as income, a fork, or an airdrop?',
             'question': 'Do you have the earlier acquisition or origin records?',
             'best_next_action': 'Find the sending wallet or acquisition record, or save the question for research.',
@@ -510,11 +510,11 @@ def _warning_guidance(issue, row_details):
                 )
                 summary = (
                     f"It looks like {quantity_label} was withdrawn from the account represented in "
-                    f"{row_details.get('source_name') or 'this source file'}. Crypto Gains App found a nearby "
+                    f"{row_details.get('source_name') or 'this source file'}. BasisTrace found a nearby "
                     f"same-asset, same-quantity receive in another imported record, but it needs your "
-                    "confirmation before Crypto Gains App treats the two rows as an own-account transfer."
+                    "confirmation before BasisTrace treats the two rows as an own-account transfer."
                 )
-                title = f"Crypto Gains App found a possible destination for {quantity_label}"
+                title = f"BasisTrace found a possible destination for {quantity_label}"
                 question = f"Does the matching receive show where this {quantity_label} went?"
                 current_task = f"Confirm whether two {asset} records are the same transfer"
                 best_next_action = "Compare the possible receive below, then confirm or reject the match."
@@ -526,18 +526,18 @@ def _warning_guidance(issue, row_details):
             else:
                 matching_receive_summary = ""
                 search_statement = (
-                    f"Crypto Gains App did not find a nearby matching {asset} receive in the other imported records."
+                    f"BasisTrace did not find a nearby matching {asset} receive in the other imported records."
                     if transfer_match.get("searched")
-                    else f"Crypto Gains App has not confirmed a matching {asset} receive in the imported records."
+                    else f"BasisTrace has not confirmed a matching {asset} receive in the imported records."
                 )
                 summary = (
                     f"It looks like {quantity_label} was withdrawn from the account represented in "
-                    f"{row_details.get('source_name') or 'this source file'}. {search_statement} Crypto Gains App "
+                    f"{row_details.get('source_name') or 'this source file'}. {search_statement} BasisTrace "
                     "needs to know whether it moved to another wallet/account you owned or left your "
                     "ownership. If it was sold, swapped, spent, gifted, or paid to someone, record what "
-                    "you received and its documented USD value at the time. Crypto Gains App will not guess."
+                    "you received and its documented USD value at the time. BasisTrace will not guess."
                 )
-                title = f"Crypto Gains App could not trace {quantity_label} after this withdrawal"
+                title = f"BasisTrace could not trace {quantity_label} after this withdrawal"
                 question = f"Do you know where this {quantity_label} went?"
                 current_task = f"Identify where {quantity_label} went"
                 best_next_action = (
@@ -583,10 +583,10 @@ def _warning_guidance(issue, row_details):
 
         return {
             "mode": "zero_usd_transfer",
-            "card_title": f"Crypto Gains App found a $0 {asset} {direction}",
+            "card_title": f"BasisTrace found a $0 {asset} {direction}",
             "summary": (
                 f"This looks like a {asset} {direction}. If it went to your own wallet or account, "
-                "it can stay as a transfer. If it was sold, spent, or paid to someone, Crypto Gains App needs "
+                "it can stay as a transfer. If it was sold, spent, or paid to someone, BasisTrace needs "
                 "a USD value or supporting note before reports are filing-ready."
             ),
             "question": f"What happened to this {asset}?",
@@ -619,7 +619,7 @@ def _warning_guidance(issue, row_details):
     if is_zero_usd and row_type in ("Buy", "Sell"):
         return {
             "mode": "missing_usd_value",
-            "card_title": f"Crypto Gains App found a $0 USD {row_type.lower()} row",
+            "card_title": f"BasisTrace found a $0 USD {row_type.lower()} row",
             "summary": (
                 "This row looks like taxable activity or basis activity with a missing USD value. "
                 "Open the source row, check the USD columns, and enter or re-import the correct value."
@@ -647,7 +647,7 @@ def _warning_guidance(issue, row_details):
 
     return {
         "mode": "import_repair",
-        "card_title": "Crypto Gains App found an import row that needs review",
+        "card_title": "BasisTrace found an import row that needs review",
         "summary": (
             "Review the source row and decide whether this is a missing value, a row that should "
             "be imported differently, or a research item."
@@ -707,7 +707,7 @@ def classify_import_warning(message, transactions=None):
     next_action = (
         f"Open the source file and check row {row_number} plus the relevant mapped columns. "
         "If the row or column mapping is wrong, remove this source and re-import using "
-        "Advanced Import. If it belongs in Crypto Gains App but the source cannot be fixed, add a "
+        "Advanced Import. If it belongs in BasisTrace but the source cannot be fixed, add a "
         "source-backed manual transaction."
     )
 

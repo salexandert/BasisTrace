@@ -26,7 +26,7 @@
     <div class="gainz-sticky-actions"><button class="btn btn-primary" name="decision" value="keep_both">These are separate events; keep both</button>
     <button class="btn btn-outline-primary" name="decision" value="needs_research">I cannot confirm yet; keep for research</button></div>
   </form>
-  <p>If one export duplicates another, review the source-removal controls below. Crypto Gains App will save a revision; it will not delete your CSV.</p>
+  <p>If one export duplicates another, review the source-removal controls below. BasisTrace will save a revision; it will not delete your CSV.</p>
   {% else %}<p>No unreviewed row-pair candidates remain.</p>{% endfor %}
   <a class="btn btn-outline-primary" href="{{ url_for('import_transactions_blueprint.import_wizard', guided=1 if guided else 0) }}#source-review">Return to source review / removal</a>
 </div></section>

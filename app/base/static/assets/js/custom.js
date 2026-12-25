@@ -24,7 +24,7 @@ function gainzFormatImportResult(result, fileName) {
     }
 
     if (result.auto_link && Number(result.auto_link.links_created || 0) > 0) {
-        message += " Crypto Gains App automatically added " + result.auto_link.links_created + " FIFO basis link(s) for missing cost basis.";
+        message += " BasisTrace automatically added " + result.auto_link.links_created + " FIFO basis link(s) for missing cost basis.";
     }
 
     var pendingEvents = result.data_summary ? Number(result.data_summary.unreviewed_import_warning_count || 0) : warnings.length;
@@ -200,8 +200,8 @@ function gainzRenderNativeImportPreview(result, fileName) {
     $("#native_import_preview_heading").text("Review " + sourceLabel + " Import");
     $("#native_import_preview_explanation").text(
         sourceFormat === "ledger_live"
-            ? "Crypto Gains App recognized Ledger Live wallet movements. Review IN/OUT directions, asset quantities, and crypto-denominated network fees before importing. No USD value is inferred."
-            : "Crypto Gains App recognized Coinbase's dual-leg raw schema. Review how acquired and disposed legs will be split before importing."
+            ? "BasisTrace recognized Ledger Live wallet movements. Review IN/OUT directions, asset quantities, and crypto-denominated network fees before importing. No USD value is inferred."
+            : "BasisTrace recognized Coinbase's dual-leg raw schema. Review how acquired and disposed legs will be split before importing."
     );
     var summary = $("#native_import_preview_summary").empty();
     var typeCounts = preview.row_counts_by_type || {};
@@ -466,18 +466,18 @@ function gainzUpdateImportCurrentDecision(summary) {
     var sourceOverlaps = summary.source_overlaps || [];
     var transactionCount = summary.transaction_count || 0;
     var task = "Upload source data";
-    var why = "Crypto Gains App needs source transactions before holdings or reports can be reviewed.";
+    var why = "BasisTrace needs source transactions before holdings or reports can be reviewed.";
     var bestAction = "Try demo data or upload one exchange CSV.";
 
     if (warningRows.length > 0) {
         var firstWarning = warningRows[0] || {};
         var firstOption = (firstWarning.decision_options || [])[0] || {};
         task = firstWarning.current_task || ("Decide what row " + (firstWarning.row || "this row") + " represents");
-        why = firstWarning.card_title || firstWarning.issue || "Crypto Gains App found an import warning.";
+        why = firstWarning.card_title || firstWarning.issue || "BasisTrace found an import warning.";
         bestAction = firstWarning.best_next_action || firstOption.label || "Answer the warning card below.";
     } else if (sourceOverlaps.length > 0) {
         task = "Review possible duplicate source files";
-        why = "Crypto Gains App found files that may cover the same activity.";
+        why = "BasisTrace found files that may cover the same activity.";
         bestAction = "Open source review and confirm whether one file duplicates another.";
     } else if (transactionCount > 0) {
         task = "Confirm source data is ready";
@@ -633,7 +633,7 @@ function gainzRenderDataSources(summary) {
                 )
             );
         } else {
-            row.append($("<td></td>").addClass("text-muted").text("Managed by Crypto Gains App"));
+            row.append($("<td></td>").addClass("text-muted").text("Managed by BasisTrace"));
         }
 
         tbody.append(row);
@@ -704,7 +704,7 @@ function gainzRemoveImportSourceForReimport(button) {
         $("#import_upload_result")
             .removeClass("alert-info alert-warning")
             .addClass("alert-danger")
-            .text("Crypto Gains App could not locate the exact source path for this warning. Open Review sources and remove the source there.")
+            .text("BasisTrace could not locate the exact source path for this warning. Open Review sources and remove the source there.")
             .show();
         return;
     }
@@ -714,7 +714,7 @@ function gainzRemoveImportSourceForReimport(button) {
         message: [
             "Remove " + sourceName + " from the current data set so you can re-import it with Advanced Import?",
             "",
-            "Crypto Gains App will save a new revision. Prior revisions stay available in History.",
+            "BasisTrace will save a new revision. Prior revisions stay available in History.",
             "The original CSV file will not be deleted from disk."
         ].join("\n"),
         confirmText: "Remove Source",
@@ -796,7 +796,7 @@ function gainzParseImportWarning(warning) {
     var detail = raw;
     var issue = raw;
     var status = "Needs review";
-    var nextAction = "Open the source file and check row " + row + " plus the relevant mapped columns. If the row or column mapping is wrong, remove this source and re-import using Advanced Import. If it belongs in Crypto Gains App but the source cannot be fixed, add a source-backed manual transaction.";
+    var nextAction = "Open the source file and check row " + row + " plus the relevant mapped columns. If the row or column mapping is wrong, remove this source and re-import using Advanced Import. If it belongs in BasisTrace but the source cannot be fixed, add a source-backed manual transaction.";
 
     if (match) {
         source = match[3];
@@ -832,7 +832,7 @@ function gainzParseImportWarning(warning) {
         issue: issue,
         status: status,
         source_path: "",
-        card_title: "Crypto Gains App found an import row that needs review",
+        card_title: "BasisTrace found an import row that needs review",
         summary: "Review the source row and decide whether this is a missing value, a row that should be imported differently, or a research item.",
         question: "What should happen with this row?",
         decision_options: [
@@ -1202,7 +1202,7 @@ $(document).on("click", ".import-warning-source-path-button", function() {
     if (sourcePath) {
         display.text("Source path for " + sourceName + ": " + sourcePath);
     } else {
-        display.text("Crypto Gains App only has the source filename for this warning. Open Review sources to find the exact source path, or re-import the CSV with Advanced Import.");
+        display.text("BasisTrace only has the source filename for this warning. Open Review sources to find the exact source path, or re-import the CSV with Advanced Import.");
     }
     display.show();
 });
@@ -1307,7 +1307,7 @@ function gainzRenderSampleRows(sampleRows) {
         return;
     }
 
-    container.append($('<p class="text-muted mb-2"></p>').text("Sample rows Crypto Gains App will import"));
+    container.append($('<p class="text-muted mb-2"></p>').text("Sample rows BasisTrace will import"));
 
     var table = $('<table class="table table-sm table-striped table-bordered"></table>');
     var thead = $("<thead></thead>");
@@ -1636,7 +1636,7 @@ $(document).ready(function () {
         if (button.data("replace-loaded")) {
             gainzConfirmDialog({
                 title: "Replace the active review with demo data?",
-                message: "Crypto Gains App will save a new revision and replace the active review with synthetic records. Your earlier revision remains available in History.",
+                message: "BasisTrace will save a new revision and replace the active review with synthetic records. Your earlier revision remains available in History.",
                 confirmText: "Replace with Demo",
                 onConfirm: loadDemoData
             });
@@ -1786,7 +1786,7 @@ $(document).ready(function () {
         var confirmation = [
             "Remove " + sourceCount + " transaction(s) from " + sourceName + " in the current data set?",
             "",
-            "Crypto Gains App will save a new revision. Prior revisions stay available in History.",
+            "BasisTrace will save a new revision. Prior revisions stay available in History.",
             "The original CSV file will not be deleted from disk."
         ].join("\n");
 
@@ -1892,7 +1892,7 @@ $(document).ready(function() {
         if (holdingsIsGuided && holdingsMode == 'declare' && Number(summary.assets_needing_holdings || 0) === 0) {
             holdingsSetCurrentDecision(
                 'Continue to Reconcile Gaps',
-                'Current holdings are recorded. Crypto Gains App can now compare them to imported activity.',
+                'Current holdings are recorded. BasisTrace can now compare them to imported activity.',
                 'Continue to Reconcile Gaps'
             );
         }
@@ -1904,7 +1904,7 @@ $(document).ready(function() {
         ) {
             holdingsSetCurrentDecision(
                 'Reconciliation gaps complete',
-                'Declared holdings now agree with the activity and supported treatments recorded in Crypto Gains App.',
+                'Declared holdings now agree with the activity and supported treatments recorded in BasisTrace.',
                 'Continue to Reports & Export to review any remaining tax-evidence or packet items.'
             );
         }
@@ -1944,7 +1944,7 @@ $(document).ready(function() {
         ) {
             holdingsSetCurrentDecision(
                 'Reconciliation gaps complete',
-                'Declared holdings now agree with the activity and supported treatments recorded in Crypto Gains App.',
+                'Declared holdings now agree with the activity and supported treatments recorded in BasisTrace.',
                 'Continue to Reports & Export to review any remaining tax-evidence or packet items.'
             );
             return;
@@ -2015,7 +2015,7 @@ $(document).ready(function() {
             return 'Investigate the holdings gap and document the next decision.';
         }
         if (status == 'matched') {
-            return 'Verified in Crypto Gains App. Review supporting records when exporting.';
+            return 'Verified in BasisTrace. Review supporting records when exporting.';
         }
         return 'Select this asset to continue.';
     }
@@ -2048,9 +2048,9 @@ $(document).ready(function() {
 
     function holdingsConfigureMissingBasisDecisionPanel(asset, declaredHoldings) {
         var holdingsText = declaredHoldings === null ? 'not entered' : holdingsFormatQuantity(declaredHoldings);
-        $('#missing_basis_decision_title').text('What should Crypto Gains App do with this ' + asset + ' missing basis gap?');
+        $('#missing_basis_decision_title').text('What should BasisTrace do with this ' + asset + ' missing basis gap?');
         $('#missing_basis_decision_text').text(
-            'Crypto Gains App found ' + asset + ' sales, but not the ' + asset + ' acquisition history. ' +
+            'BasisTrace found ' + asset + ' sales, but not the ' + asset + ' acquisition history. ' +
             'Your current ' + asset + ' holdings are ' + holdingsText + '; now decide whether to prove the basis, confirm it was already filed, or treat the unknown basis conservatively.'
         );
         $('.missing-basis-decision-button').each(function() {
@@ -2078,7 +2078,7 @@ $(document).ready(function() {
             if (remaining === 0) {
                 holdingsSetCurrentDecision(
                     'Continue to Reconcile Gaps',
-                    'Current holdings are recorded. Crypto Gains App can now compare them to imported activity.',
+                    'Current holdings are recorded. BasisTrace can now compare them to imported activity.',
                     'Continue to Reconcile Gaps'
                 );
                 return;
@@ -2087,7 +2087,7 @@ $(document).ready(function() {
             if (rowData) {
                 holdingsSetCurrentDecision(
                     'Declare ' + rowData[0] + ' holdings',
-                    'Crypto Gains App needs your current ' + rowData[0] + ' amount before it can evaluate this asset.',
+                    'BasisTrace needs your current ' + rowData[0] + ' amount before it can evaluate this asset.',
                     'Enter the current amount and save declared holdings.'
                 );
                 return;
@@ -2095,7 +2095,7 @@ $(document).ready(function() {
 
             holdingsSetCurrentDecision(
                 'Declare what you currently hold',
-                'Declared holdings give Crypto Gains App the real-world target for reconciliation.',
+                'Declared holdings give BasisTrace the real-world target for reconciliation.',
                 'Start with Step 2.1 if most assets are zero, or Step 2.2 to choose one asset.'
             );
             return;
@@ -2105,7 +2105,7 @@ $(document).ready(function() {
             holdingsSetCurrentDecision(
                 'Step 3.1: Choose one holdings gap',
                 'A gap means imported activity does not yet explain declared holdings.',
-                'Select the current Needs Review card; Step 3.2 will explain what Crypto Gains App found.'
+                'Select the current Needs Review card; Step 3.2 will explain what BasisTrace found.'
             );
             return;
         }
@@ -2117,16 +2117,16 @@ $(document).ready(function() {
             var declaredHoldings = holdingsParseQuantity(rowData[8]);
             holdingsSetCurrentDecision(
                 'Step 3.2: Understand ' + asset + ' missing basis',
-                'Crypto Gains App found ' + asset + ' sales, but not enough ' + asset + ' acquisition history. Current ' + asset + ' holdings are ' + (declaredHoldings === null ? 'not entered' : holdingsFormatQuantity(declaredHoldings)) + '.',
+                'BasisTrace found ' + asset + ' sales, but not enough ' + asset + ' acquisition history. Current ' + asset + ' holdings are ' + (declaredHoldings === null ? 'not entered' : holdingsFormatQuantity(declaredHoldings)) + '.',
                 'Prove the basis, confirm it was already filed, or treat unknown basis conservatively as $0 for CPA review.',
                 {
                     title: 'What missing basis means',
-                    text: 'Missing basis means Crypto Gains App sees ' + asset + ' being sold or disposed of, but it cannot find enough earlier ' + asset + ' acquisition records to show what you paid for the amount sold.',
+                    text: 'Missing basis means BasisTrace sees ' + asset + ' being sold or disposed of, but it cannot find enough earlier ' + asset + ' acquisition records to show what you paid for the amount sold.',
                     examples: [
-                        'If records cannot be found, recorded professional direction can document unknown basis as $0 for review instead of claiming unproven basis. Crypto Gains App does not verify professional credentials.',
-                        'Example: a ' + asset + ' sale needs earlier ' + asset + ' buy, receive, fork, income, airdrop, or transfer-in records before Crypto Gains App can calculate supported gain or loss.',
+                        'If records cannot be found, recorded professional direction can document unknown basis as $0 for review instead of claiming unproven basis. BasisTrace does not verify professional credentials.',
+                        'Example: a ' + asset + ' sale needs earlier ' + asset + ' buy, receive, fork, income, airdrop, or transfer-in records before BasisTrace can calculate supported gain or loss.',
                         'If the asset came from another exchange or wallet, import that source file or document where the missing records should come from.',
-                        'If this was already included in filed totals, document that cross-check so the CPA can compare Crypto Gains App to the filed return.'
+                        'If this was already included in filed totals, document that cross-check so the CPA can compare BasisTrace to the filed return.'
                     ]
                 }
             );
@@ -2141,7 +2141,7 @@ $(document).ready(function() {
                     : 'Review missing acquisitions, income, gifts, transfers, or external records.',
                 {
                     title: 'What a holdings gap means',
-                    text: 'A holdings gap means Crypto Gains App can calculate one amount from imported buy and sell records, but your declared current holdings say a different amount.',
+                    text: 'A holdings gap means BasisTrace can calculate one amount from imported buy and sell records, but your declared current holdings say a different amount.',
                     examples: [
                         'Example: if imported activity says you should still hold more ' + asset + ' than you declared, look for a missing sale, spend, transfer out, loss, or duplicate source file.',
                         'Example: if you declared more ' + asset + ' than imports explain, look for a missing buy, receive, income record, gift, transfer in, or old exchange export.',
@@ -2154,14 +2154,14 @@ $(document).ready(function() {
         if (status == 'needs') {
             holdingsSetCurrentDecision(
                 'Step 2.3: Declare ' + asset + ' holdings',
-                'Crypto Gains App needs current holdings before reviewing this asset gap.',
+                'BasisTrace needs current holdings before reviewing this asset gap.',
                 'Open Declare Holdings and enter the current ' + asset + ' amount.'
             );
             return;
         }
 
         holdingsSetCurrentDecision(
-            'Step 3.4: ' + asset + ' is verified in Crypto Gains App',
+            'Step 3.4: ' + asset + ' is verified in BasisTrace',
             'Declared holdings and imported buy/sell activity currently match for this asset.',
             'Move to the next gap or open Reports & Export.'
         );
@@ -2326,9 +2326,9 @@ $(document).ready(function() {
         }
 
         $('#holdings_send_disposal_text').text(
-            'Crypto Gains App found a ' + holdingsFormatQuantity(difference) + ' ' + asset +
+            'BasisTrace found a ' + holdingsFormatQuantity(difference) + ' ' + asset +
             ' review difference and ' + holdingsFormatQuantity(sendQuantity) +
-            ' ' + asset + ' of imported sends. Review the exact send rows and record only transactions whose source records show ownership changed. Crypto Gains App will not choose sends from this difference. Owner transfers remain transfers.'
+            ' ' + asset + ' of imported sends. Review the exact send rows and record only transactions whose source records show ownership changed. BasisTrace will not choose sends from this difference. Owner transfers remain transfers.'
         );
         $('#holdings_send_disposal_recommendation').show();
     }
@@ -2504,7 +2504,7 @@ $(document).ready(function() {
             $('#holdings_contextual_action_hint')
                 .removeClass('alert-success alert-warning alert-light')
                 .addClass('alert-info')
-                .text('Declare current holdings first. Crypto Gains App needs that before it can decide whether this asset has a real gap.');
+                .text('Declare current holdings first. BasisTrace needs that before it can decide whether this asset has a real gap.');
             return;
         }
 
@@ -2514,7 +2514,7 @@ $(document).ready(function() {
             $('#holdings_contextual_action_hint')
                 .removeClass('alert-success alert-light alert-info')
                 .addClass('alert-warning')
-                .text('This asset has sales without complete cost basis. Crypto Gains App uses FIFO automatically when matching acquisition records exist; if records are still missing, document whether you will import records, cross-check filed totals, use conservative $0 basis for CPA review, or send it to CPA.');
+                .text('This asset has sales without complete cost basis. BasisTrace uses FIFO automatically when matching acquisition records exist; if records are still missing, document whether you will import records, cross-check filed totals, use conservative $0 basis for CPA review, or send it to CPA.');
             return;
         }
 
@@ -2525,7 +2525,7 @@ $(document).ready(function() {
                 $('#holdings_contextual_action_hint')
                     .removeClass('alert-success alert-light alert-info')
                     .addClass('alert-warning')
-                    .text('Imported buys/sells imply more than you declared. Review exact send rows or missing disposals; Crypto Gains App will not choose transactions from the quantity difference.');
+                    .text('Imported buys/sells imply more than you declared. Review exact send rows or missing disposals; BasisTrace will not choose transactions from the quantity difference.');
             } else {
                 $('#buys_to_lost_button').prop('disabled', false).show();
                 $('#holdings_contextual_action_hint')
@@ -2540,7 +2540,7 @@ $(document).ready(function() {
         $('#holdings_contextual_action_hint')
             .removeClass('alert-warning alert-light alert-info')
             .addClass('alert-success')
-            .text('This asset is currently verified in Crypto Gains App. Move to the next gap or open Reports & Export.');
+            .text('This asset is currently verified in BasisTrace. Move to the next gap or open Reports & Export.');
     }
 
     function holdingsRenderReadiness(rowData, precheckData) {
@@ -2583,7 +2583,7 @@ $(document).ready(function() {
 
         if (soldUnlinked > tolerance) {
             holdingsSetReadinessBadge('Unlinked sales');
-            holdingsSetReadinessMessage(asset + ' has sales without complete cost basis. Crypto Gains App needs earlier buy, receive, fork, income, or transfer-in records before generated reports can explain the gain or loss.', 'warning');
+            holdingsSetReadinessMessage(asset + ' has sales without complete cost basis. BasisTrace needs earlier buy, receive, fork, income, or transfer-in records before generated reports can explain the gain or loss.', 'warning');
             return;
         }
 
@@ -2598,7 +2598,7 @@ $(document).ready(function() {
         }
 
         holdingsSetReadinessBadge('Verified');
-        holdingsSetReadinessMessage(asset + ' has declared holdings, no unlinked sales, and no quantity difference in Crypto Gains App. Review supporting reports in Portfolio Review, then Export when ready.', 'success');
+        holdingsSetReadinessMessage(asset + ' has declared holdings, no unlinked sales, and no quantity difference in BasisTrace. Review supporting reports in Portfolio Review, then Export when ready.', 'success');
     }
 
     function holdingsLoadPrecheck(rowData) {
@@ -2694,7 +2694,7 @@ $(document).ready(function() {
             $('#holdings_difference').text('--');
             $('#holdings_quantity').val('');
             $('#convert_quantity').val('');
-            $('#holdings_next_action').text('Enter the amount of ' + asset + ' you want Crypto Gains App to use for reconciliation. Keep source records for the amount entered.');
+            $('#holdings_next_action').text('Enter the amount of ' + asset + ' you want BasisTrace to use for reconciliation. Keep source records for the amount entered.');
             holdingsSetBadge('Needs declared holdings');
             return;
         }
@@ -2708,7 +2708,7 @@ $(document).ready(function() {
             $('#holdings_next_action').text(asset + ' has no quantity difference from imported buys and sells. Review source records, lots, and basis links before using generated reports.');
             holdingsSetBadge('Verified');
         } else if (soldUnlinked > 0.00000001) {
-            $('#holdings_next_action').text('Crypto Gains App found ' + asset + ' sales, but not the ' + asset + ' acquisition history. Your current ' + asset + ' holdings are ' + holdingsFormatQuantity(holdings) + '; decide whether to prove the basis, confirm it was already filed, or treat the unknown basis conservatively.');
+            $('#holdings_next_action').text('BasisTrace found ' + asset + ' sales, but not the ' + asset + ' acquisition history. Your current ' + asset + ' holdings are ' + holdingsFormatQuantity(holdings) + '; decide whether to prove the basis, confirm it was already filed, or treat the unknown basis conservatively.');
             $('#convert_text').text('Unknown basis is not resolved. Choose a documented path: import records, identify fork/airdrop origin, cross-check filed totals, treat as $0 basis for CPA review, or send the gap to CPA.');
             holdingsConfigureMissingBasisDecisionPanel(asset, holdings);
             $('#missing_basis_decision_panel').show();
@@ -2718,7 +2718,7 @@ $(document).ready(function() {
         } else if (difference > 0) {
             $('#holdings_next_action').text('The calculated net from imported buys and sells is higher than declared ' + asset + '. Review source records for missing disposals, transfers, losses, or other activity before using generated reports.');
             $('#convert_quantity').val(holdingsFormatQuantity(difference));
-            $('#convert_text').text('Review exact send rows. Record a disposition only when source evidence shows ownership changed; Crypto Gains App will not infer a send or quantity from this difference. Owner transfers should stay as transfers.');
+            $('#convert_text').text('Review exact send rows. Record a disposition only when source evidence shows ownership changed; BasisTrace will not infer a send or quantity from this difference. Owner transfers should stay as transfers.');
             holdingsSetBadge('Needs Review');
         } else {
             $('#holdings_next_action').text('Declared holdings are higher than imported buys and sells currently explain. Review missing acquisitions, income, gifts, transfers, or other records that may need basis support.');
@@ -2863,7 +2863,7 @@ $(document).ready(function() {
                 scroll: '#eh_stats_datatable'
             },
             matched: {
-                message: 'Showing verified assets. These have no quantity difference in Crypto Gains App. Use Portfolio Review or Export to review the supporting reports.',
+                message: 'Showing verified assets. These have no quantity difference in BasisTrace. Use Portfolio Review or Export to review the supporting reports.',
                 scroll: '#eh_stats_datatable'
             },
             mismatch: {
@@ -2994,7 +2994,7 @@ $(document).ready(function() {
         );
         holdingsSetCurrentDecision(
             'Continue to Reconcile Gaps',
-            'Current holdings are recorded. Crypto Gains App can now compare them to imported activity.',
+            'Current holdings are recorded. BasisTrace can now compare them to imported activity.',
             'Continue to Reconcile Gaps'
         );
         $('#holdings_completion_panel').show();
@@ -3462,7 +3462,7 @@ $(document).ready(function() {
 
         holdingsShowActionConfirm(
             'Recalculate FIFO basis?',
-            'Recalculate FIFO basis for ' + asset + '? Crypto Gains App will create basis links for review and save a new revision if links are added.',
+            'Recalculate FIFO basis for ' + asset + '? BasisTrace will create basis links for review and save a new revision if links are added.',
             'Recalculate FIFO',
             function() {
                 holdingsRunFifoForRow(rowData);
@@ -3671,7 +3671,7 @@ $(document).ready(function() {
 
         holdingsShowActionConfirm(
             'Record this exact send as a disposition?',
-            'Crypto Gains App will replace only the selected ' + holdingsSelectedSendRow[2] + ' ' + asset + ' send with a disposition and link supported acquisition lots with FIFO. ' + (conservativeFallback ? 'If basis still remains missing, Crypto Gains App will apply the recorded $0-basis short-term assumption only to that unresolved quantity and disclose that it may overstate tax.' : 'It will not use disposition value as acquisition basis.'),
+            'BasisTrace will replace only the selected ' + holdingsSelectedSendRow[2] + ' ' + asset + ' send with a disposition and link supported acquisition lots with FIFO. ' + (conservativeFallback ? 'If basis still remains missing, BasisTrace will apply the recorded $0-basis short-term assumption only to that unresolved quantity and disclose that it may overstate tax.' : 'It will not use disposition value as acquisition basis.'),
             'Record And Recalculate',
             function() {
                 holdingsSaveExactSendDisposition(rowData, asset);
@@ -4259,7 +4259,7 @@ $(document).ready(function() {
         var visibleRows = statsSelectFirstVisibleAsset();
 
         if (visibleRows > 0) {
-            statsShowSummaryMessage('Showing assets with missing acquisition basis. Crypto Gains App already applied FIFO where supported; inspect the selected asset or add missing records.');
+            statsShowSummaryMessage('Showing assets with missing acquisition basis. BasisTrace already applied FIFO where supported; inspect the selected asset or add missing records.');
             statsScrollTo('#stats_selected_asset_workspace');
         } else {
             statsShowSummaryMessage('No assets currently have unlinked sales.');
@@ -4885,11 +4885,11 @@ $(document).ready(function() {
         var revision = button.data('revision') || 'this revision';
         var description = button.data('description') || '';
         var message = [
-            'Restore revision ' + revision + ' as the latest Crypto Gains App revision?',
+            'Restore revision ' + revision + ' as the latest BasisTrace revision?',
             '',
             description,
             '',
-            'This will not delete newer saves. Crypto Gains App will create a new revision from the selected save.'
+            'This will not delete newer saves. BasisTrace will create a new revision from the selected save.'
         ].join('\n');
 
         gainzConfirmDialog({
@@ -5067,7 +5067,7 @@ $(document).ready(function() {
                 }
             },
             error: function (xhr) {
-                var message = 'Output failed. Crypto Gains App did not complete both requested files.';
+                var message = 'Output failed. BasisTrace did not complete both requested files.';
                 if (xhr.responseJSON && xhr.responseJSON.message) {
                     message = xhr.responseJSON.message;
                 }
@@ -5845,10 +5845,10 @@ $(document).ready(function() {
         } else if (declaredQuantity <= 0.000000001) {
             modelSetWarnings(['Your declared ' + selectedModelAsset + ' holdings are 0, so there is no current quantity available to model.']);
         } else if (!Number.isFinite(availableQuantity) || availableQuantity <= 0.000000001) {
-            modelSetWarnings(['Crypto Gains App cannot calculate a supported gain or loss until acquisition basis is available for ' + selectedModelAsset + '.']);
+            modelSetWarnings(['BasisTrace cannot calculate a supported gain or loss until acquisition basis is available for ' + selectedModelAsset + '.']);
         } else if (availableQuantity + 0.000000001 < declaredQuantity) {
             modelSetWarnings([
-                'Crypto Gains App can fully model up to ' + availableText + ' ' + selectedModelAsset +
+                'BasisTrace can fully model up to ' + availableText + ' ' + selectedModelAsset +
                 '. The rest of your declared holdings still need acquisition basis.'
             ]);
         } else {

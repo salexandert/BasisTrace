@@ -26,7 +26,7 @@
         </div>
         {% if request.args.get("saved") == "1" %}
         <div class="alert alert-success mt-3" role="status">
-          Review decision saved. Crypto Gains App moved to the next open item.
+          Review decision saved. BasisTrace moved to the next open item.
         </div>
         {% elif request.args.get("saved") == "0" %}
         <div class="alert alert-warning mt-3" role="alert">
@@ -34,7 +34,7 @@
         </div>
         {% elif request.args.get("reversed") == "1" %}
         <div class="alert alert-success mt-3" role="status">
-          Resolution reversed. Crypto Gains App removed the adjustment link and returned the item to Needs research.
+          Resolution reversed. BasisTrace removed the adjustment link and returned the item to Needs research.
         </div>
         {% endif %}
         {% if save_error %}
@@ -49,7 +49,7 @@
           </div>
           <div>
             <span>Why</span>
-            <strong>{% if item %}{{ item.why_it_matters }}{% elif total > 0 %}Every current work order item has a saved review decision.{% else %}Crypto Gains App does not currently have open work order items.{% endif %}</strong>
+            <strong>{% if item %}{{ item.why_it_matters }}{% elif total > 0 %}Every current work order item has a saved review decision.{% else %}BasisTrace does not currently have open work order items.{% endif %}</strong>
           </div>
           <div>
             <span>Best next action</span>
@@ -127,11 +127,11 @@
               <p>{{ item.tax_cross_check.guidance }}</p>
               <div class="guided-review-tax-cross-check-grid">
                 <div>
-                  <span>Crypto Gains App rows</span>
+                  <span>BasisTrace rows</span>
                   <strong>{{ item.tax_cross_check.calculated_rows }}</strong>
                 </div>
                 <div>
-                  <span>Crypto Gains App proceeds</span>
+                  <span>BasisTrace proceeds</span>
                   <strong>{{ item.tax_cross_check.calculated_proceeds_display }}</strong>
                 </div>
                 <div>
@@ -139,7 +139,7 @@
                   <strong>{{ item.tax_cross_check.reported_proceeds_display }}</strong>
                 </div>
                 <div>
-                  <span>Crypto Gains App cost basis</span>
+                  <span>BasisTrace cost basis</span>
                   <strong>{{ item.tax_cross_check.calculated_cost_basis_display }}</strong>
                 </div>
                 <div>
@@ -147,7 +147,7 @@
                   <strong>{{ item.tax_cross_check.reported_cost_basis_display }}</strong>
                 </div>
                 <div>
-                  <span>Crypto Gains App gain/loss</span>
+                  <span>BasisTrace gain/loss</span>
                   <strong>{{ item.tax_cross_check.calculated_gain_loss_display }}</strong>
                 </div>
                 <div>
@@ -180,7 +180,7 @@
             <div class="guided-review-professional-options" aria-labelledby="professional_review_options_heading">
               <h3 id="professional_review_options_heading">CPA review options</h3>
               <p>
-                A CPA may use one or more of these paths depending on the source records. Crypto Gains App records the path you choose;
+                A CPA may use one or more of these paths depending on the source records. BasisTrace records the path you choose;
                 it does not choose a tax position for you.
               </p>
               <div class="guided-review-professional-grid">
@@ -196,7 +196,7 @@
             {% endif %}
           </div>
           <div class="alert alert-info" role="note">
-            It is valid to choose "I do not know yet." Crypto Gains App keeps that as a documented draft blocker instead of forcing certainty.
+            It is valid to choose "I do not know yet." BasisTrace keeps that as a documented draft blocker instead of forcing certainty.
           </div>
           {% if item.show_cpa_resolution %}
           {% if not selected_decision %}
@@ -245,7 +245,7 @@
             {% if selected_decision == 'conservative_max_gain' %}
             <div class="alert alert-warning" role="note">
               <strong>Conservative unknown-basis assumption.</strong>
-              Crypto Gains App will preserve supported fees and net proceeds, use $0 adjusted basis for only the unresolved
+              BasisTrace will preserve supported fees and net proceeds, use $0 adjusted basis for only the unresolved
               quantity, and use a short-term holding-period assumption. This generally makes the unresolved net
               proceeds taxable gain. It may overstate tax, does not establish the missing history, and is not a
               guarantee of the maximum possible federal, state, or local tax liability.
@@ -253,7 +253,7 @@
             {% endif %}
             <div class="cpa-resolution-warning" role="note">
               Draft and research choices document the audit trail without changing calculations. For a missing-basis sale,
-              Crypto Gains App first previews the exact effect. Applying the confirmed treatment then creates an identified
+              BasisTrace first previews the exact effect. Applying the confirmed treatment then creates an identified
               basis-adjustment lot, links it only to this sale, refreshes Form 8949 output, and preserves the workpaper.
             </div>
             {% if item.blocker_type == 'Missing acquisition basis' %}
@@ -261,8 +261,8 @@
               <strong>Conservative fallback when acquisition records truly cannot be found</strong>
               <p>
                 You can record a named CPA, EA, or tax professional's direction to apply supported proceeds with $0
-                adjusted basis and a short-term holding-period assumption to this exact unresolved quantity. Crypto Gains App leaves
-                the unknown acquisition date blank and states that the treatment may overstate tax. Crypto Gains App records what the
+                adjusted basis and a short-term holding-period assumption to this exact unresolved quantity. BasisTrace leaves
+                the unknown acquisition date blank and states that the treatment may overstate tax. BasisTrace records what the
                 user entered; it does not verify the professional's identity or credentials.
               </p>
             </div>
@@ -355,7 +355,7 @@
               <div class="form-group">
                 <label>Quantity this resolution will link</label>
                 <input type="text" class="form-control" value="{{ item.quantity }} {{ item.asset }}" readonly>
-                <small class="form-text text-muted">Crypto Gains App targets sale {{ item.date }} from {{ item.source_file }}.</small>
+                <small class="form-text text-muted">BasisTrace targets sale {{ item.date }} from {{ item.source_file }}.</small>
               </div>
               {% endif %}
               <div class="form-group cpa-resolution-span-two">
@@ -399,14 +399,14 @@
                 >
               </div>
               <div class="form-group">
-                <label for="guided_review_direction_entered_by">Direction entered into Crypto Gains App by</label>
+                <label for="guided_review_direction_entered_by">Direction entered into BasisTrace by</label>
                 <input
                   id="guided_review_direction_entered_by"
                   name="direction_entered_by"
                   type="text"
                   class="form-control"
                   value="{{ item.direction_entered_by }}"
-                  placeholder="Local Crypto Gains App user"
+                  placeholder="Local BasisTrace user"
                 >
               </div>
               <div class="form-group">
@@ -444,7 +444,7 @@
                 I am recording the named professional's direction. I confirm the treatment is supported by cited records
                 or documented professional judgment; proceeds and basis were determined separately; disposition-date
                 market value was not reused as acquisition basis; and any conservative short-term/$0-basis treatment is
-                an explicit assumption that may overstate tax. I understand Crypto Gains App does not verify professional credentials.
+                an explicit assumption that may overstate tax. I understand BasisTrace does not verify professional credentials.
               </span>
             </label>
           </section>
@@ -488,7 +488,7 @@
             <p class="text-muted">{{ resolution_preview.credential_notice }}</p>
             <label class="cpa-resolution-attestation">
               <input type="checkbox" name="preview_confirmed" value="yes">
-              <span>I reviewed this before/after receipt and want Crypto Gains App to apply or record the selected treatment.</span>
+              <span>I reviewed this before/after receipt and want BasisTrace to apply or record the selected treatment.</span>
             </label>
             <input type="hidden" name="preview_required" value="yes">
             <input type="hidden" name="decision" value="{{ selected_decision }}">
@@ -569,7 +569,7 @@
           <h3 id="gap_investigator_heading">Gap Investigator</h3>
           <div class="gap-investigator-grid">
             <div>
-              <h4>What Crypto Gains App Knows</h4>
+              <h4>What BasisTrace Knows</h4>
               <ul>
                 {% for detail in item.what_gainz_knows %}
                 <li>{{ detail }}</li>
@@ -577,7 +577,7 @@
               </ul>
             </div>
             <div>
-              <h4>What Crypto Gains App Does Not Know</h4>
+              <h4>What BasisTrace Does Not Know</h4>
               <ul>
                 {% for detail in item.what_gainz_does_not_know %}
                 <li>{{ detail }}</li>
@@ -656,7 +656,7 @@
         {% else %}
         <h2 class="gainz-section-title">No Review Items Found</h2>
         <p class="text-muted">
-          Crypto Gains App does not currently have work order items to review. Review the packet preview, then generate output when ready.
+          BasisTrace does not currently have work order items to review. Review the packet preview, then generate output when ready.
         </p>
         {% endif %}
         <div class="packet-success-actions">

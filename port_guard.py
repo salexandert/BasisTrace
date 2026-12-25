@@ -17,5 +17,5 @@ def require_port_available(host, port):
 
     raise RuntimeError(
         f"Port {port} is already in use on {host}. "
-        "Close the other app or existing Crypto Gains App window before starting Crypto Gains App."
+        "Close the other app or existing BasisTrace window before starting BasisTrace."
     )

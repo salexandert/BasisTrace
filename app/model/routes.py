@@ -170,7 +170,7 @@ def _model_asset_inventory_rows(transactions, stats_table_data):
                 next_action = "Resolve acquisition basis before relying on a modeled gain or loss."
             elif supported_quantity + 0.000000001 < declared_holdings:
                 status = "Partial basis support"
-                next_action = "Crypto Gains App can fully model only the quantity supported by current acquisition lots."
+                next_action = "BasisTrace can fully model only the quantity supported by current acquisition lots."
             else:
                 status = "Ready to model"
                 next_action = "Select this asset and enter a possible sale amount."
@@ -220,7 +220,7 @@ def _model_sale_payload(transactions, asset, sale_usd_spot, quantity=None, total
 
     if declared_holdings is None:
         warnings.append(
-            "No declared holdings are saved for this asset, so Crypto Gains App is modeling from all available buy/receive lots."
+            "No declared holdings are saved for this asset, so BasisTrace is modeling from all available buy/receive lots."
         )
     else:
         declared_holdings = max(float(declared_holdings), 0.0)
@@ -232,7 +232,7 @@ def _model_sale_payload(transactions, asset, sale_usd_spot, quantity=None, total
 
     if available_quantity + 0.000000001 < quantity:
         raise ValueError(
-            f"Crypto Gains App can fully model only {_format_model_quantity(available_quantity)} {asset} with "
+            f"BasisTrace can fully model only {_format_model_quantity(available_quantity)} {asset} with "
             "the current acquisition lots. Resolve missing basis or enter a smaller quantity."
         )
 

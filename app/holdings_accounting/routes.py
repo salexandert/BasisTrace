@@ -604,13 +604,13 @@ def sends_to_sells():
 
     if conservative_applied:
         result_str = (
-            f"{result_str} For the remaining {format_quantity(conservative_quantity)} {asset}, Crypto Gains App applied the "
+            f"{result_str} For the remaining {format_quantity(conservative_quantity)} {asset}, BasisTrace applied the "
             "recorded $0-basis short-term assumption. The acquisition date remains unknown, the report row "
             "leaves it blank, and the packet records that this may overstate tax."
         )
     elif conservative_max_gain:
         result_str = (
-            f"{result_str} Existing acquisition records fully supported the basis, so Crypto Gains App did not replace "
+            f"{result_str} Existing acquisition records fully supported the basis, so BasisTrace did not replace "
             "documented basis with the conservative $0-basis fallback."
         )
 

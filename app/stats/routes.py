@@ -40,7 +40,7 @@ def _stats_reconciliation_status(stats_table_data):
         "assets_needing_links": assets_needing_links,
         "message": (
             "Some sales still do not have enough earlier acquisition basis. "
-            "Crypto Gains App recalculates FIFO automatically after imports and edits; review the affected assets "
+            "BasisTrace recalculates FIFO automatically after imports and edits; review the affected assets "
             "or add missing source records before relying on generated reports."
             if assets_needing_links else ""
         )
@@ -98,7 +98,7 @@ def _holdings_reconciliation_rows(raw_holdings_rows, stats_table_data, transacti
             else:
                 row[6] = "Unlinked sales"
                 row[7] = (
-                    "Crypto Gains App already applied FIFO where supported. Earlier acquisition records are still "
+                    "BasisTrace already applied FIFO where supported. Earlier acquisition records are still "
                     "missing, so review this asset before relying on generated reports."
                 )
 
@@ -117,7 +117,7 @@ def _stats_next_action(
     if not stats_table_data:
         return {
             "title": "Import source transactions",
-            "detail": "Crypto Gains App needs transaction records before it can review holdings, basis, or results.",
+            "detail": "BasisTrace needs transaction records before it can review holdings, basis, or results.",
             "label": "Open Import",
             "url": "/import_transactions/?guided=1",
         }
@@ -133,7 +133,7 @@ def _stats_next_action(
     if assets_needing_holdings:
         return {
             "title": f"Declare holdings for {assets_needing_holdings} asset{'s' if assets_needing_holdings != 1 else ''}",
-            "detail": "Current quantities let Crypto Gains App compare imported activity with what you actually own now.",
+            "detail": "Current quantities let BasisTrace compare imported activity with what you actually own now.",
             "label": "Declare Holdings",
             "url": "/holdings_accounting/?guided=1&mode=declare",
         }
@@ -449,7 +449,7 @@ def selected_asset():
     data_dict['reconciliation_status'] = {
         "is_reconciled": not (asset_stats.get('has_sells_without_links') or asset_stats.get('has_unlinked_sells')),
         "message": (
-            f"{asset} sales still need earlier acquisition basis. Crypto Gains App already applied FIFO where supported; "
+            f"{asset} sales still need earlier acquisition basis. BasisTrace already applied FIFO where supported; "
             "add missing records or document a supported review decision before relying on generated reports."
             if asset_stats.get('has_sells_without_links') or asset_stats.get('has_unlinked_sells')
             else ""

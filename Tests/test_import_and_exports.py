@@ -214,7 +214,7 @@ class ImportAndExportTests(unittest.TestCase):
             "supported_quantity": "0.5",
             "fully_supported_quantity": "0.5",
             "status": "Partial basis support",
-            "next_action": "Crypto Gains App can fully model only the supported quantity.",
+            "next_action": "BasisTrace can fully model only the supported quantity.",
         }]
 
         with app.test_request_context("/model/"):
@@ -294,7 +294,7 @@ class ImportAndExportTests(unittest.TestCase):
             ).render(**import_template_context(guided_import=True))
 
         self.assertIn("Question 1 of 1", rendered_page)
-        self.assertIn("Which source file should Crypto Gains App review first?", rendered_page)
+        self.assertIn("Which source file should BasisTrace review first?", rendered_page)
         self.assertNotIn("Current task", rendered_page)
         self.assertIn("Try Missing-Basis Demo", rendered_page)
         self.assertIn("/import_transactions/demo_missing_basis", rendered_page)
@@ -421,7 +421,7 @@ class ImportAndExportTests(unittest.TestCase):
 
         self.assertIn('id="import_warning_workflow"', rendered_page)
         self.assertIn("Import warning needs a decision", rendered_page)
-        self.assertIn("Crypto Gains App found an import row that needs review", rendered_page)
+        self.assertIn("BasisTrace found an import row that needs review", rendered_page)
         self.assertIn("Show all import warning rows", rendered_page)
         self.assertIn("coinbase.csv", rendered_page)
         self.assertIn("What should happen with this row?", rendered_page)
@@ -463,7 +463,7 @@ class ImportAndExportTests(unittest.TestCase):
         )
 
         self.assertIn("What happened in this source row?", rendered_page)
-        self.assertIn("Crypto Gains App found an import row that needs review", rendered_page)
+        self.assertIn("BasisTrace found an import row that needs review", rendered_page)
         self.assertIn("What should happen with this row?", rendered_page)
         self.assertNotIn("Current task", rendered_page)
         self.assertNotIn("Try Missing-Basis Demo", rendered_page)
@@ -580,7 +580,7 @@ class ImportAndExportTests(unittest.TestCase):
             rendered_page,
         )
         self.assertIn('data-guided-add-source="1"\n          style="display: none;"', rendered_page)
-        self.assertIn("Which source file should Crypto Gains App add?", rendered_page)
+        self.assertIn("Which source file should BasisTrace add?", rendered_page)
         self.assertIn("Back to the source list", rendered_page)
 
     def test_import_page_renders_column_review_workflow(self):
@@ -654,7 +654,7 @@ class ImportAndExportTests(unittest.TestCase):
         warning = warning_rows[0]
         self.assertEqual("zero_usd_transfer", warning["mode"])
         self.assertEqual(
-            "Crypto Gains App could not trace 0.03760644 BTC after this withdrawal",
+            "BasisTrace could not trace 0.03760644 BTC after this withdrawal",
             warning["card_title"],
         )
         self.assertEqual(
@@ -675,7 +675,7 @@ class ImportAndExportTests(unittest.TestCase):
             warning["summary"],
         )
         self.assertIn("If it was sold, swapped, spent, gifted, or paid", warning["summary"])
-        self.assertIn("Crypto Gains App will not guess", warning["summary"])
+        self.assertIn("BasisTrace will not guess", warning["summary"])
         self.assertIn("Identify or import the receiving wallet/account record", warning["next_action"])
         self.assertIn("documented USD fair market value", warning["next_action"])
         self.assertEqual(
@@ -722,7 +722,7 @@ class ImportAndExportTests(unittest.TestCase):
         self.assertTrue(warning["transfer_match_searched"])
         self.assertTrue(warning["matching_receive_found"])
         self.assertEqual(
-            "Crypto Gains App found a possible destination for 0.03760644 BTC",
+            "BasisTrace found a possible destination for 0.03760644 BTC",
             warning["card_title"],
         )
         self.assertEqual(
@@ -778,7 +778,7 @@ class ImportAndExportTests(unittest.TestCase):
             "imported_count": 0,
             "skipped_count": 0,
             "warnings": [
-                "Column review needed. Crypto Gains App could not confidently identify the required import columns."
+                "Column review needed. BasisTrace could not confidently identify the required import columns."
             ],
             "mapping_required": True,
         })
@@ -2300,7 +2300,7 @@ class ImportAndExportTests(unittest.TestCase):
             confirmed = transactions.get_tax_year_record(2024)
             self.assertEqual(300.0, confirmed["reported_proceeds"])
             self.assertEqual(25.0, confirmed["tax_paid"])
-            self.assertIn("Confirmed from Crypto Gains App", confirmed["notes"])
+            self.assertIn("Confirmed from BasisTrace", confirmed["notes"])
             needs_research = transactions.get_tax_year_record(2023)
             self.assertIsNone(needs_research)
             research_items = [
@@ -2358,7 +2358,7 @@ class ImportAndExportTests(unittest.TestCase):
             self.assertIn("evidence_years=2024", response.location)
             self.assertIn("scan_completed_years=2024", response.location)
             self.assertIn(
-                b"Folder scan complete. Crypto Gains App added 1 matching evidence item by reference.",
+                b"Folder scan complete. BasisTrace added 1 matching evidence item by reference.",
                 redirected_page.data,
             )
             self.assertIn(b"coinbase_transactions_2024.csv", redirected_page.data)
@@ -3240,7 +3240,7 @@ class ImportAndExportTests(unittest.TestCase):
                 review = transactions.get_work_order_review(item["item_id"])
                 self.assertEqual("Yes", review["calculation_applied"])
                 self.assertEqual(datetime.date.today().isoformat(), review["direction_date"])
-                self.assertEqual("Local Crypto Gains App user", review["direction_entered_by"])
+                self.assertEqual("Local BasisTrace user", review["direction_entered_by"])
                 receipt = json.loads(review["calculation_receipt_json"])
                 self.assertAlmostEqual(500, receipt["source_gross"])
                 self.assertAlmostEqual(5, receipt["source_fee"])
@@ -3468,7 +3468,7 @@ class ImportAndExportTests(unittest.TestCase):
 
             self.assertEqual(200, response.status_code)
             self.assertIn(b"2024 filed evidence is recorded", response.data)
-            self.assertIn(b"Crypto Gains App calculated proceeds", response.data)
+            self.assertIn(b"BasisTrace calculated proceeds", response.data)
             self.assertIn(b"Filed proceeds", response.data)
             self.assertIn(b"$1,200.00", response.data)
             self.assertIn(b"$150.00", response.data)
@@ -3754,7 +3754,7 @@ class ImportAndExportTests(unittest.TestCase):
             self.assertIn("Read This First", readme_first)
             self.assertIn("Folder Map", readme_first)
             self.assertIn("unknown_gap_memos.md", readme_first)
-            self.assertIn("Crypto Gains App Packet Status", packet_status)
+            self.assertIn("BasisTrace Packet Status", packet_status)
             self.assertIn("Open Blockers", packet_status)
             self.assertIn("DRAFT - NOT FILING READY", packet_status)
             self.assertIn("Reference-only tax evidence records: 1", packet_status)
@@ -3949,9 +3949,9 @@ class ImportAndExportTests(unittest.TestCase):
 
                 self.assertEqual(200, response.status_code)
                 self.assertIn(b"Offline / Privacy Mode", response.data)
-                self.assertIn(b"What Crypto Gains App Stores Locally", response.data)
+                self.assertIn(b"What BasisTrace Stores Locally", response.data)
                 self.assertIn(b"database.db", response.data)
-                self.assertIn(b"What Crypto Gains App Does Not Upload", response.data)
+                self.assertIn(b"What BasisTrace Does Not Upload", response.data)
                 self.assertIn(b"Synced Folders", response.data)
                 self.assertIn(b"Delete Local Data", response.data)
 
@@ -4757,7 +4757,7 @@ class ImportAndExportTests(unittest.TestCase):
             self.assertNotIn(b'id="export_output_location"', readiness.data)
             self.assertNotIn(b'id="audit_packet_button"', readiness.data)
             self.assertEqual(200, location.status_code)
-            self.assertIn(b"Where should Crypto Gains App save the output?", location.data)
+            self.assertIn(b"Where should BasisTrace save the output?", location.data)
             self.assertNotIn(b'id="audit_packet_button"', location.data)
             self.assertEqual(200, generate.status_code)
             self.assertIn(b'id="export_output_location"', generate.data)

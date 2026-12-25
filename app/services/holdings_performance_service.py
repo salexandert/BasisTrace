@@ -214,25 +214,25 @@ def get_holdings_performance_summary(transactions, suppress_current_values=False
 
         if suppress_current_values:
             summary = (
-                f"Crypto Gains App has {format_quantity(declared_quantity)} {asset} declared. "
+                f"BasisTrace has {format_quantity(declared_quantity)} {asset} declared. "
                 "Current-value estimation is skipped."
             )
         elif estimated_market_value is None and reference_market_value is not None:
             summary = (
                 f"Estimate using {price['price_label'].lower()} from {price['as_of']}: "
                 f"{format_quantity(declared_quantity)} {asset} would be about {_money(reference_market_value)}. "
-                "Crypto Gains App is not treating this as today's value."
+                "BasisTrace is not treating this as today's value."
             )
         elif estimated_market_value is None:
             summary = (
-                f"Crypto Gains App has {format_quantity(declared_quantity)} {asset} declared, but needs a USD price "
+                f"BasisTrace has {format_quantity(declared_quantity)} {asset} declared, but needs a USD price "
                 "before it can estimate current value."
             )
         else:
             summary = (
                 f"Your declared {format_quantity(declared_quantity)} {asset} is worth about "
                 f"{_money(estimated_market_value)} at {_price(current_price)} per {asset}. "
-                f"Crypto Gains App can support {_money(supported_basis)} of recorded cost for "
+                f"BasisTrace can support {_money(supported_basis)} of recorded cost for "
                 f"{format_quantity(supported_quantity)} {asset}."
             )
             if unsupported_quantity > 0.000000001:
@@ -242,7 +242,7 @@ def get_holdings_performance_summary(transactions, suppress_current_values=False
                 )
 
         if source_unreliable:
-            summary = (f'Crypto Gains App has {format_quantity(declared_quantity)} {asset} declared. '
+            summary = (f'BasisTrace has {format_quantity(declared_quantity)} {asset} declared. '
                        'Market value uses the selected price; acquisition cost and performance are withheld until source issues are corrected.')
         rows.append({
             "asset": asset,
@@ -320,7 +320,7 @@ def fetch_coinbase_usd_prices(symbols, timeout=8, request_get=None):
         try:
             response = request_get(
                 url,
-                headers={"Accept": "application/json", "User-Agent": "Crypto Gains App current-price estimate"},
+                headers={"Accept": "application/json", "User-Agent": "BasisTrace current-price estimate"},
                 timeout=timeout,
             )
             response.raise_for_status()

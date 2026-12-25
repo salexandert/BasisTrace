@@ -103,7 +103,7 @@ class RebaseIntegrityTests(unittest.TestCase):
         preview = _support_preview(secret, dict(imported=secret, unresolved=2,
                                    unavailable_sources=1, notes=secret), 4, 1)
         self.assertEqual(preview.splitlines(), [
-            f'Crypto Gains App {APP_VERSION}', 'Last parser: unknown', 'Imported source rows: unknown',
+            f'BasisTrace {APP_VERSION}', 'Last parser: unknown', 'Imported source rows: unknown',
             'Unresolved source rows: 2', 'Unverified files: 1',
             'Questions awaiting answers: 4', 'Error code: INPUT_REVIEW',
         ])
@@ -139,7 +139,7 @@ class RebaseIntegrityTests(unittest.TestCase):
             response = client.post('/import_transactions/guided/complete_sources', follow_redirects=True)
             self.assertIn('Where did this deposit come from?', response.get_data(as_text=True))
             additional = client.get(url + '&add=1').get_data(as_text=True)
-            self.assertIn('Which source file should Crypto Gains App add?', additional)
+            self.assertIn('Which source file should BasisTrace add?', additional)
             self.assertIn('Back to File 1, row 9', additional)
             self.assertIn('#import_warning_first_panel', additional)
             self.assertNotIn('Where did this deposit come from?', additional)

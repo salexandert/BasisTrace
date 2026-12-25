@@ -1,6 +1,6 @@
 # Support And Parser Requests
 
-Crypto Gains App is a private offline crypto reconciliation tool. Please keep that privacy model when asking for help.
+BasisTrace is a private offline crypto reconciliation tool. Please keep that privacy model when asking for help.
 
 ## Inspect A Packet Without Sharing It
 
@@ -40,7 +40,7 @@ Do not post:
 
 Do post:
 
-- Crypto Gains App version and operating system
+- BasisTrace version and operating system
 - whether you used the packaged app or source checkout
 - the exact warning or error text
 - sanitized screenshots with private data removed
@@ -55,8 +55,8 @@ Good parser requests include:
 - exchange or source name
 - exact header row
 - 2-5 synthetic rows that preserve dates, types, assets, quantities, USD columns, and notes
-- what each row should mean in Crypto Gains App, such as buy, sell, send, receive, convert, reward, fee, or owner transfer
-- the warning or skipped-row message Crypto Gains App showed
+- what each row should mean in BasisTrace, such as buy, sell, send, receive, convert, reward, fee, or owner transfer
+- the warning or skipped-row message BasisTrace showed
 
 Do not attach the original CSV. If a sample file is needed, create a tiny synthetic CSV that has the same columns but no real transactions.
 

@@ -10,7 +10,7 @@
 
       {% endblock meta %}
 
-      <title>Crypto Gains App | {% block title %}{% endblock %}</title>
+      <title>BasisTrace | {% block title %}{% endblock %}</title>
 
 
       {% block stylesheets %}
@@ -53,9 +53,9 @@
       {% if guided_shell %}
       <div class="gainz-guided-app">
         <header class="gainz-guided-header">
-          <a class="gainz-guided-brand" href="{{ url_for('home_blueprint.index') }}" aria-label="Crypto Gains App guided reconciliation home">
+          <a class="gainz-guided-brand" href="{{ url_for('home_blueprint.index') }}" aria-label="BasisTrace guided reconciliation home">
             <img src="{{ url_for('static', filename='assets/img/gainz_logo.jpg') }}" alt="">
-            <span>Crypto Gains App</span>
+            <span>BasisTrace</span>
           </a>
           <div class="gainz-guided-header-actions">
             <span class="gainz-local-status"><i class="fa fa-lock" aria-hidden="true"></i> {{ guided_interview.saved_label }}</span>

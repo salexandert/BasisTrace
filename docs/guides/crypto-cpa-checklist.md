@@ -9,7 +9,7 @@ description: A practical checklist of crypto CSVs, holdings records, Form 8949-s
 
 This checklist is for organizing crypto records before a tax professional reviews them. It is not tax, legal, or financial advice. Your CPA or other qualified tax professional decides how the records should be used for filing.
 
-![Crypto Gains App Reports and Export readiness panel]({{ '/assets/screenshots/gainz-export-audit-readiness.jpg' | relative_url }})
+![BasisTrace Reports and Export readiness panel]({{ '/assets/screenshots/gainz-export-audit-readiness.jpg' | relative_url }})
 {: .screenshot-frame }
 
 ## Handoff Checklist
@@ -19,8 +19,8 @@ This checklist is for organizing crypto records before a tax professional review
   <li>Exchange tax reports, year-end reports, or gain/loss exports if the platform provides them.</li>
   <li>Wallet statements, address exports, or block explorer notes when off-exchange activity affects the year.</li>
   <li>A current holdings snapshot for each asset, including exchange balances and self-custody wallets.</li>
-  <li>The Crypto Gains App audit packet generated from the reviewed save.</li>
-  <li>Form 8949-style detail and totals from Crypto Gains App, separated by short-term and long-term rows.</li>
+  <li>The BasisTrace audit packet generated from the reviewed save.</li>
+  <li>Form 8949-style detail and totals from BasisTrace, separated by short-term and long-term rows.</li>
   <li>Filed-total review notes showing which suggested values were confirmed, edited, or left as needs research.</li>
   <li>Holdings reconciliation showing declared holdings, calculated holdings, differences, and review status.</li>
   <li>Import warnings, skipped rows, preserved cleared-warning decisions, unlinked sales, and any notes explaining unresolved items.</li>
@@ -36,7 +36,7 @@ This checklist is for organizing crypto records before a tax professional review
 - Are any sales still missing cost basis links?
 - Are all manual edits supported by source records or written notes?
 
-## Where This Happens In Crypto Gains App
+## Where This Happens In BasisTrace
 
 - [Use Guided Reconciliation]({{ '/user-walkthrough/#2-use-guided-reconciliation' | relative_url }}) to follow the current next action.
 - [Import transaction files]({{ '/user-walkthrough/#3-import-transaction-files' | relative_url }}) in **Import**.
@@ -49,4 +49,4 @@ This checklist is for organizing crypto records before a tax professional review
 
 - [Synthetic crypto audit packet sample]({{ '/guides/sample-crypto-audit-packet/' | relative_url }})
 - [Crypto Form 8949 audit packet guide]({{ '/guides/crypto-form-8949-audit-packet/' | relative_url }})
-- [How Crypto Gains App calculates basis]({{ '/how-gainz-calculates-basis/' | relative_url }})
+- [How BasisTrace calculates basis]({{ '/how-gainz-calculates-basis/' | relative_url }})

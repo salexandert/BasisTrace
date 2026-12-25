@@ -29,7 +29,7 @@
       {% if outgoing %}What did you receive in return, if anything? If sold, note the documented USD proceeds. This answer alone does not record a sale.
       {% else %}Who sent it and why? Check the original purchase or payment record. A missing value is not zero cost.{% endif %}
     </div>
-    <div data-answer="unknown" hidden>Crypto Gains App will save a research task for this date and leave the question open in the draft.</div>
+    <div data-answer="unknown" hidden>BasisTrace will save a research task for this date and leave the question open in the draft.</div>
   </fieldset>
   <label for="movement_note">Optional note</label>
   <input id="movement_note" class="form-control import-warning-note-input" type="text">
@@ -39,7 +39,7 @@
   <button class="btn btn-link" type="button" id="ask-movement" aria-haspopup="dialog">Ask about this movement</button>
   <details id="movement-why"><summary>Why am I seeing this?</summary>
     <p>
-    Crypto Gains App could read the movement, but the file alone cannot establish {{ 'its destination' if outgoing else 'its origin or original cost' }}.
+    BasisTrace could read the movement, but the file alone cannot establish {{ 'its destination' if outgoing else 'its origin or original cost' }}.
     Parsing problems and ownership questions are counted separately.
     </p>
   </details>

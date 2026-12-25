@@ -431,7 +431,7 @@ def _tax_alignment_status(record, differences, sell_counts, tolerance):
         return {
             "status": "Needs review",
             "status_class": "status-needs-review",
-            "next_action": "Compare Crypto Gains App totals with the filed return for: " + ", ".join(mismatched_fields) + ".",
+            "next_action": "Compare BasisTrace totals with the filed return for: " + ", ".join(mismatched_fields) + ".",
         }
 
     if record.get("tax_paid") is None:
@@ -485,7 +485,7 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
                 "status_class": "status-needs-review",
                 "next_action": (
                     "Correct source interpretation, completeness, or valuation issues before "
-                    "comparing Crypto Gains App calculations with filed totals."
+                    "comparing BasisTrace calculations with filed totals."
                 ),
             }
         elif _is_open_unfiled_tax_year(year, record):
@@ -792,7 +792,7 @@ def _missing_holdings_explanation_records(holdings_rows):
             "asset": row[0],
             "message": (
                 f"Declared {row[0]} is {row[1]}, but imported buy/sell net is {row[2]}. "
-                "Crypto Gains App needs transfers, disposals, losses, or missing source files to explain the difference."
+                "BasisTrace needs transfers, disposals, losses, or missing source files to explain the difference."
             ),
         })
 
@@ -894,9 +894,9 @@ def _reconciliation_checklist(
         "No unlinked sales remain."
         if fifo_run
         else (
-            "Import transactions first; Crypto Gains App will apply automatic FIFO when matching basis is available."
+            "Import transactions first; BasisTrace will apply automatic FIFO when matching basis is available."
             if not has_transactions
-            else "Crypto Gains App applies FIFO automatically when it can. Recalculate basis or document specific missing basis for draft/CPA review."
+            else "BasisTrace applies FIFO automatically when it can. Recalculate basis or document specific missing basis for draft/CPA review."
         )
     )
     source_overlap_detail = (
@@ -2358,8 +2358,8 @@ def get_holdings_reconciliation(transactions, asset):
     if declared_holdings is None:
         difference = None
         status = "Needs declared holdings"
-        next_action = "Enter the current quantity you want Crypto Gains App to use for reconciliation. Keep source records for the amount entered."
-        allocation_method = "No declared holdings are saved, so Crypto Gains App is showing unlinked buy and receive lots for review."
+        next_action = "Enter the current quantity you want BasisTrace to use for reconciliation. Keep source records for the amount entered."
+        allocation_method = "No declared holdings are saved, so BasisTrace is showing unlinked buy and receive lots for review."
     else:
         difference = expected_holdings - declared_holdings
         allocation_method = (
@@ -2590,7 +2590,7 @@ def _holdings_reconciliation_interpretation(reconciliation):
                 f"The calculated net from imported buys and sells is higher than declared holdings by "
                 f"{format_quantity(difference)} {asset}. Imported sends total "
                 f"{format_quantity(reconciliation['send_quantity'])} {asset}. Review each exact send and record a "
-                "disposition only when source records show ownership changed. Crypto Gains App does not infer which sends or "
+                "disposition only when source records show ownership changed. BasisTrace does not infer which sends or "
                 "quantities are disposals from this difference. Owner transfers should remain transfers."
             )
 

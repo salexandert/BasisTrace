@@ -44,17 +44,17 @@
             <h1 class="gainz-page-title">{{ 'Where did this withdrawal go?' if first_import_warning.row_type == 'Send' else 'Where did this deposit come from?' }}</h1>
             {% elif review_complete %}
             <h1 class="gainz-page-title">Source review complete</h1>
-            <p>Next, tell Crypto Gains App what you held on the review date. If you don't know, you can leave the balance unknown.</p>
+            <p>Next, tell BasisTrace what you held on the review date. If you don't know, you can leave the balance unknown.</p>
             {% if unresolved_warning_count %}
             <p role="status">{{ unresolved_warning_count }} reviewed item{{ '' if unresolved_warning_count == 1 else 's' }} still {{ 'needs' if unresolved_warning_count == 1 else 'need' }} evidence. The packet remains draft-only.</p>
             {% endif %}
             {% else %}
             <p class="gainz-stage-kicker">{% if guided_import %}{% if first_import_warning %}Review one warning at a time{% elif guided_add_source %}Add another source{% elif imported_count %}Confirm your source list{% else %}Question 1 of 1{% endif %}{% else %}Import{% endif %}</p>
-            <h1 class="gainz-page-title">{% if guided_import %}{% if first_import_warning %}What happened in this source row?{% elif guided_add_source %}Which source file should Crypto Gains App add?{% elif imported_count %}Do you have another source file to add?{% else %}Which source file should Crypto Gains App review first?{% endif %}{% else %}Import Data{% endif %}</h1>
+            <h1 class="gainz-page-title">{% if guided_import %}{% if first_import_warning %}What happened in this source row?{% elif guided_add_source %}Which source file should BasisTrace add?{% elif imported_count %}Do you have another source file to add?{% else %}Which source file should BasisTrace review first?{% endif %}{% else %}Import Data{% endif %}</h1>
             <p class="mb-2">
-              Start with exchange CSVs, demo data, or known source-backed manual rows. Crypto Gains App will ask for column review only when it cannot confidently map a file.
+              Start with exchange CSVs, demo data, or known source-backed manual rows. BasisTrace will ask for column review only when it cannot confidently map a file.
             </p>
-            <p class="mb-0 text-muted">Upload one CSV at a time. After each import, Crypto Gains App shows imported, skipped, and warning counts.</p>
+            <p class="mb-0 text-muted">Upload one CSV at a time. After each import, BasisTrace shows imported, skipped, and warning counts.</p>
             {% endif %}
           </div>
         </div>
@@ -81,13 +81,13 @@
             <span>Why</span>
             <strong id="import_current_why">
               {% if unresolved_warning_count and first_import_warning %}
-              {{ first_import_warning.card_title or first_import_warning.issue or "Crypto Gains App found an import warning." }}
+              {{ first_import_warning.card_title or first_import_warning.issue or "BasisTrace found an import warning." }}
               {% elif source_overlap_count %}
-              Crypto Gains App found files that may cover the same activity.
+              BasisTrace found files that may cover the same activity.
               {% elif imported_count %}
               Source rows are loaded and no unresolved import warnings are blocking this step.
               {% else %}
-              Crypto Gains App needs source transactions before holdings or reports can be reviewed.
+              BasisTrace needs source transactions before holdings or reports can be reviewed.
               {% endif %}
             </strong>
           </div>
@@ -387,7 +387,7 @@
           <div class="d-flex flex-wrap align-items-start justify-content-between">
             <div>
               <h2 id="import_economics_heading" class="gainz-section-title mb-1">Confirm imported values</h2>
-              <p class="mb-2">Check a few source rows before continuing. Crypto Gains App keeps quantity, gross USD value, source fee, and total cost or net proceeds as separate values.</p>
+              <p class="mb-2">Check a few source rows before continuing. BasisTrace keeps quantity, gross USD value, source fee, and total cost or net proceeds as separate values.</p>
             </div>
             <div class="gainz-import-economics-counts" aria-label="Imported value summary">
               <span><strong id="import_economics_count">{{ data_summary.import_economics_count }}</strong> imported rows</span>
@@ -476,7 +476,7 @@
             </p>
             <p class="mb-0 import-continue-message">
               {% if guided_import and can_confirm_sources and not guided_add_source %}
-                {% if guided_sources_complete %}Crypto Gains App saved this answer for the current source rows. Adding, removing, or changing source data will ask you to confirm again.{% else %}Add another exchange, wallet, or app file if one belongs in this review. Otherwise, confirm that the current source list is complete.{% endif %}
+                {% if guided_sources_complete %}BasisTrace saved this answer for the current source rows. Adding, removing, or changing source data will ask you to confirm again.{% else %}Add another exchange, wallet, or app file if one belongs in this review. Otherwise, confirm that the current source list is complete.{% endif %}
               {% elif can_confirm_sources %}
               Continue when you have loaded the source files you want included in this review pass.
               {% elif input_reliability_failure_count %}
@@ -567,7 +567,7 @@
           <summary>Column review options</summary>
           <div class="gainz-import-detail-body">
             <p class="text-muted">
-              Use this only when Crypto Gains App asks you to choose the header row and map columns, or when you already know the file has unusual headers.
+              Use this only when BasisTrace asks you to choose the header row and map columns, or when you already know the file has unusual headers.
             </p>
             <div class="form-check mb-0">
               <label class="form-check-label" for="import_review_columns_before_import">
@@ -598,10 +598,10 @@
           <hr>
           <div class="column-review-panel alert alert-warning" role="alert">
             <strong>Column review needed.</strong>
-            <p class="mb-0">Crypto Gains App was not confident enough to import this CSV automatically. Choose the header row, preview the columns, map the fields, then import.</p>
+            <p class="mb-0">BasisTrace was not confident enough to import this CSV automatically. Choose the header row, preview the columns, map the fields, then import.</p>
           </div>
           <h5>Choose Header And Columns</h5>
-          <p class="text-muted">Select the row that contains headers, confirm where transaction rows begin, then match your CSV columns to the fields Crypto Gains App needs.</p>
+          <p class="text-muted">Select the row that contains headers, confirm where transaction rows begin, then match your CSV columns to the fields BasisTrace needs.</p>
           <div class="row align-items-end">
             <div class="col-md-3">
               <label for="import_header_row">Header row</label>
@@ -817,7 +817,7 @@
         >
           <strong>Possible overlapping source files need review.</strong>
           <p class="mb-2">
-            Crypto Gains App found source files that look like they may cover the same activity. This often happens when a full-history export and a year-specific export are both imported.
+            BasisTrace found source files that look like they may cover the same activity. This often happens when a full-history export and a year-specific export are both imported.
           </p>
           {% if data_summary.source_overlaps %}
           {% set first_overlap = data_summary.source_overlaps[0] %}

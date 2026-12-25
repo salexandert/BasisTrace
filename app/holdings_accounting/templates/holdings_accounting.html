@@ -22,7 +22,7 @@
     <div class="form-group"><label for="review-target-year">Target tax year</label><input class="form-control" id="review-target-year" type="number" min="2009" max="2100" name="target_year" value="{{ review_scope.year if review_scope else '' }}" required></div>
     <div class="form-group"><label for="review-cutoff">Balance evidence date</label><input class="form-control" id="review-cutoff" type="date" name="balance_cutoff"></div>
     <label><input class="gainz-native-checkbox" type="checkbox" name="unknown_balance" value="1"> I cannot verify this balance or date yet</label>
-    <p>Unknown balances stay blank. Crypto Gains App will keep a task to retrieve dated wallet or exchange balance evidence.</p>
+    <p>Unknown balances stay blank. BasisTrace will keep a task to retrieve dated wallet or exchange balance evidence.</p>
     <button class="btn btn-primary" type="submit">Save review scope and continue</button>
   </form>
   {% if not review_scope and holdings_summary.assets_needing_holdings == 0 and guided_interview and guided_interview.active_stage.number > 2 %}
@@ -97,11 +97,11 @@
             <span>Why</span>
             <strong id="holdings_current_why">
               {% if is_declare_mode and holdings_summary.assets_needing_holdings == 0 %}
-              Current holdings are recorded. Crypto Gains App can now compare them to imported activity.
+              Current holdings are recorded. BasisTrace can now compare them to imported activity.
               {% elif is_declare_mode %}
-              Declared holdings give Crypto Gains App the real-world target for reconciliation.
+              Declared holdings give BasisTrace the real-world target for reconciliation.
               {% elif reconciliation_complete %}
-              Declared holdings now agree with the activity and supported treatments recorded in Crypto Gains App.
+              Declared holdings now agree with the activity and supported treatments recorded in BasisTrace.
               {% else %}
               A gap means imported activity does not yet explain declared holdings.
               {% endif %}
@@ -188,7 +188,7 @@
             <div class="holdings-step-number">1</div>
             <div>
               <h5>Import what you know</h5>
-              <p>Start with exchange CSVs and any manual transactions you already know about. Transfers do not need perfect wallet mapping; Crypto Gains App uses one universal wallet for basis.</p>
+              <p>Start with exchange CSVs and any manual transactions you already know about. Transfers do not need perfect wallet mapping; BasisTrace uses one universal wallet for basis.</p>
               <a class="btn btn-sm btn-outline-primary" href="{{ url_for('import_transactions_blueprint.import_wizard') }}">Import CSVs</a>
               <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('import_transactions_blueprint.import_wizard') }}#manual-transactions">Add manual transactions</a>
             </div>
@@ -197,7 +197,7 @@
             <div class="holdings-step-number">2</div>
             <div>
               <h5>Declare current holdings</h5>
-              <p>Select each asset below and enter the amount you want Crypto Gains App to use for reconciliation, based on your exchange, wallet, and custody records.</p>
+              <p>Select each asset below and enter the amount you want BasisTrace to use for reconciliation, based on your exchange, wallet, and custody records.</p>
             </div>
           </div>
           <div class="holdings-step">
@@ -235,7 +235,7 @@
     <div class="card">
       <div class="card-body">
         <h2 class="gainz-section-title">{% if guided_mode and is_declare_mode %}List holdings{% if balance_context.balance_cutoff %} as of {{ balance_context.balance_cutoff }}{% endif %}{% else %}Bulk Current Holdings{% endif %}</h2>
-        <p class="card-category">Saved nonzero holdings are prefilled below. Add or remove rows, then review the change before Crypto Gains App saves a new revision.</p>
+        <p class="card-category">Saved nonzero holdings are prefilled below. Add or remove rows, then review the change before BasisTrace saves a new revision.</p>
         {% if balance_context.balance_cutoff %}<p>Balance cutoff: {{ balance_context.balance_cutoff }}. Holdings reconciliation compares imported activity through that date. Tax calculations keep their own tax-year scope.</p>{% endif %}
         <div id="bulk_holdings_message" class="alert alert-info" role="status" style="display: none;"></div>
         <div id="bulk_holdings_confirm_panel" class="holdings-inline-confirm alert alert-warning" role="dialog" aria-modal="false" style="display: none;">
@@ -271,7 +271,7 @@
           <input id="bulk_holdings_zero_confirmation" class="gainz-native-checkbox" type="checkbox">
           <label for="bulk_holdings_zero_confirmation">I confirm every tracked asset not listed above should be recorded as 0.</label>
         </div>
-        <p class="text-muted mb-0">Example: if your balance records show only BTC and ETH, list both. Crypto Gains App keeps those quantities and records zero for the other imported assets only after your confirmation.</p>
+        <p class="text-muted mb-0">Example: if your balance records show only BTC and ETH, list both. BasisTrace keeps those quantities and records zero for the other imported assets only after your confirmation.</p>
       </div>
     </div>
   </div>
@@ -461,7 +461,7 @@
               <div id="exact_send_disposition_review" class="cpa-exact-send-review">
                 <h6>Record One Specific Documented Disposition</h6>
                 <p>
-                  Select an exact <strong>Send</strong> row above. Crypto Gains App will never choose sends from a holdings
+                  Select an exact <strong>Send</strong> row above. BasisTrace will never choose sends from a holdings
                   difference or by transaction age. Record a disposition only when source records show ownership changed.
                 </p>
                 <div id="exact_send_selection" class="alert alert-light" role="status">
@@ -494,8 +494,8 @@
                   <summary>Conservative professional fallback when records cannot resolve this send</summary>
                   <div class="cpa-exact-send-conservative-body">
                     <p>
-                      Crypto Gains App will first use any documented FIFO basis it can link. For only the remaining unresolved
-                      quantity, a CPA, EA, or tax professional may direct Crypto Gains App to use $0 basis and short-term treatment.
+                      BasisTrace will first use any documented FIFO basis it can link. For only the remaining unresolved
+                      quantity, a CPA, EA, or tax professional may direct BasisTrace to use $0 basis and short-term treatment.
                       The acquisition date stays blank in reports, and the workpaper states that this may overstate tax.
                     </p>
                     <div class="cpa-exact-send-grid">
@@ -519,7 +519,7 @@
                       <input id="exact_send_conservative_max_gain" type="checkbox" value="yes" disabled>
                       <span>
                         Apply the conservative fallback recorded under professional direction if basis remains missing. I confirm this exact send
-                        is being treated as a taxable disposition for the Crypto Gains App calculation; supported proceeds and basis
+                        is being treated as a taxable disposition for the BasisTrace calculation; supported proceeds and basis
                         were determined separately; and $0-basis short-term treatment may overstate tax.
                       </span>
                     </label>
@@ -624,7 +624,7 @@
               <summary>No acquisition records can be found and a professional directed a conservative treatment</summary>
               <div class="gainz-import-detail-body">
                 <p>
-                  This is not the default answer. Crypto Gains App opens the exact unresolved sale for a before-and-after review.
+                  This is not the default answer. BasisTrace opens the exact unresolved sale for a before-and-after review.
                   A qualified professional must direct the proceeds method, $0 basis, and short-term assumption for only
                   the unsupported quantity.
                 </p>

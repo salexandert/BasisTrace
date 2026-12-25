@@ -52,7 +52,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start">
           <div>
             <h2 class="gainz-section-title">{% if request.args.get('guided') %}Step 4.1: {% endif %}Readiness Review</h2>
-            <p class="card-category">What Crypto Gains App found, what still needs review, and where to go next.</p>
+            <p class="card-category">What BasisTrace found, what still needs review, and where to go next.</p>
           </div>
           <span class="gainz-status-badge {{ audit_readiness.status_class }}">{{ audit_readiness.status }}</span>
         </div>
@@ -155,7 +155,7 @@
             </div>
           </div>
           <div class="alert alert-info mt-3" role="status">
-            <strong>Recommended:</strong> Start with the guided queue. It shows what Crypto Gains App knows, what remains unknown, safe decisions, notes, and CPA questions one item at a time.
+            <strong>Recommended:</strong> Start with the guided queue. It shows what BasisTrace knows, what remains unknown, safe decisions, notes, and CPA questions one item at a time.
           </div>
           <details class="gainz-advanced-details">
             <summary>Show full work order table</summary>
@@ -269,7 +269,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start">
           <div>
             <h2 class="gainz-section-title">Current Holdings Estimate</h2>
-            <p class="card-category">What your declared holdings may be worth now, minus the acquisition cost Crypto Gains App can support.</p>
+            <p class="card-category">What your declared holdings may be worth now, minus the acquisition cost BasisTrace can support.</p>
           </div>
           <span class="gainz-status-badge status-advisory">Informational estimate</span>
         </div>
@@ -295,14 +295,14 @@
         {% if not holdings_performance.has_declared_holdings %}
         <div class="audit-next-action mt-3">
           <strong>Current holdings are needed first.</strong>
-          <p class="mb-2">Declare the assets and quantities you own now so Crypto Gains App can estimate current value and compare that value with supported remaining basis.</p>
+          <p class="mb-2">Declare the assets and quantities you own now so BasisTrace can estimate current value and compare that value with supported remaining basis.</p>
           <a class="btn btn-sm btn-primary" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Declare current holdings</a>
         </div>
         {% else %}
         <div class="gainz-holdings-estimate-note" role="note">
           <strong>How to read this estimate</strong>
           <p>
-            Crypto Gains App multiplies each declared quantity by the price shown below. It subtracts only cost basis supported by remaining imported Buy lots, including preserved USD acquisition fees.
+            BasisTrace multiplies each declared quantity by the price shown below. It subtracts only cost basis supported by remaining imported Buy lots, including preserved USD acquisition fees.
             Any unsupported quantity is shown separately; the conservative estimate treats only that unsupported basis as $0.
           </p>
           <p class="mb-0"><strong>This is an unrealized performance estimate, not a sale or a tax calculation. It does not change Form 8949, FIFO links, or packet tax totals.</strong></p>
@@ -381,7 +381,7 @@
               <form method="POST" action="{{ url_for('export_blueprint.holdings_prices') }}">
                 <input type="hidden" name="guided" value="{{ '1' if request.args.get('guided') else '0' }}">
                 <h3>Enter prices manually</h3>
-                <p>Manual entry keeps Crypto Gains App fully offline. Enter the USD price you want used for this status estimate.</p>
+                <p>Manual entry keeps BasisTrace fully offline. Enter the USD price you want used for this status estimate.</p>
                 {% for row in holdings_performance.rows %}
                 <div class="form-group">
                   <label for="price_{{ row.asset }}">{{ row.asset }} price in USD</label>
@@ -395,7 +395,7 @@
                 <input type="hidden" name="guided" value="{{ '1' if request.args.get('guided') else '0' }}">
                 <h3>Optional public-price refresh</h3>
                 <p>
-                  When you confirm, Crypto Gains App requests public {{ "ticker" if holdings_performance.declared_asset_count == 1 else "tickers" }} from Coinbase Exchange.
+                  When you confirm, BasisTrace requests public {{ "ticker" if holdings_performance.declared_asset_count == 1 else "tickers" }} from Coinbase Exchange.
                   It sends asset symbols such as BTC-USD only. It does not send quantities, source files, transactions, holdings, or tax data.
                 </p>
                 <div class="form-check gainz-network-confirmation">
@@ -420,7 +420,7 @@
     <div class="card">
       <div class="card-body">
         <h2 class="gainz-section-title">Output Location</h2>
-        <p class="card-category">Choose one of Crypto Gains App's local output locations for the Excel workbook or audit packet.</p>
+        <p class="card-category">Choose one of BasisTrace's local output locations for the Excel workbook or audit packet.</p>
 
         <div class="form-group">
           <label for="export_output_location">Folder</label>
@@ -477,7 +477,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start">
           <div>
             <h2 class="gainz-section-title">Audit Packet Preview</h2>
-            <p class="card-category">Review what Crypto Gains App will copy, reference, and mark before generating an audit packet.</p>
+            <p class="card-category">Review what BasisTrace will copy, reference, and mark before generating an audit packet.</p>
           </div>
           <span class="gainz-status-badge {{ packet_preview.status_class }}">{{ packet_preview.status }}</span>
         </div>
@@ -758,8 +758,8 @@
                         <tr>
                           <th>Year</th>
                           <th>Status</th>
-                          <th>What Crypto Gains App Found</th>
-                          <th>What Crypto Gains App Needs</th>
+                          <th>What BasisTrace Found</th>
+                          <th>What BasisTrace Needs</th>
                         </tr>
                       </thead>
                       <tbody>

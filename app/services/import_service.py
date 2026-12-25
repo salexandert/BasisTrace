@@ -48,7 +48,7 @@ class ImportService:
         file_path = os.path.join(self.upload_folder, filename)
 
         if not filename.lower().endswith(".csv"):
-            warning = "Crypto Gains App currently imports CSV files. Export or save this file as CSV and try again."
+            warning = "BasisTrace currently imports CSV files. Export or save this file as CSV and try again."
             clear_import_warnings_for_source(transactions, filename)
             transactions.last_import_result = {
                 "file_path": file_path,
@@ -86,7 +86,7 @@ class ImportService:
                 file_path,
                 analysis,
                 (
-                    "Column review needed. Crypto Gains App found transaction columns but not a "
+                    "Column review needed. BasisTrace found transaction columns but not a "
                     "USD spot price or total USD value column. Map a USD value column "
                     "before importing."
                 ),
@@ -118,7 +118,7 @@ class ImportService:
             except FileExistsError:
                 if _file_sha256(incoming) != _file_sha256(file_path):
                     raise SourceFilenameConflict(
-                        "Crypto Gains App already has a different CSV with this name. Nothing was imported or replaced. "
+                        "BasisTrace already has a different CSV with this name. Nothing was imported or replaced. "
                         "Give the new CSV a different filename, then review any overlapping rows before continuing."
                     ) from None
 
@@ -295,7 +295,7 @@ class ImportService:
             "skipped_count": 0,
             "warnings": [
                 message or (
-                    "Column review needed. Crypto Gains App could not confidently identify the "
+                    "Column review needed. BasisTrace could not confidently identify the "
                     "required import columns. Choose the header row and map the "
                     "columns below."
                 )
@@ -477,7 +477,7 @@ class ImportService:
     def _source_failure_result(file_path, expected_output_rows, detail):
         source_name = os.path.basename(str(file_path))
         warning = (
-            f"Crypto Gains App did not import {source_name}. {detail} No transactions, row warnings, "
+            f"BasisTrace did not import {source_name}. {detail} No transactions, row warnings, "
             "or revision were saved. Review the source format and retry."
         )
         return {

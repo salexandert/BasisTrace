@@ -644,7 +644,7 @@ def run_packaged_workflow_smoke(temp_path, expected_version):
     )
     with opener.open(f"{base_url}/holdings_accounting/?guided=1&mode=declare", timeout=30) as response:
         scope_html = response.read().decode("utf-8")
-    if "Crypto Gains App" not in scope_html:
+    if "BasisTrace" not in scope_html:
         raise AssertionError("Packaged guided interview is missing the current product name.")
     if "Save review scope and continue" not in scope_html or "Save 0 Holdings" in scope_html:
         raise AssertionError("Guided holdings must ask for dated balance evidence before offering zero.")

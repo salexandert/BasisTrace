@@ -6,17 +6,17 @@ description: Preserve transfer types, restore excluded source rows, and carry un
 
 # Review Source Records Before Reconciliation
 
-Start by checking whether Crypto Gains App preserved the events in the files you supplied. A missing taxpayer record and an incorrectly interpreted import need different repairs.
+Start by checking whether BasisTrace preserved the events in the files you supplied. A missing taxpayer record and an incorrectly interpreted import need different repairs.
 
-On Import, the receipt counts source rows as imported, intentionally excluded, confirmed duplicates, or unresolved. A conversion can create two transaction records from one source row. If either leg is unexplained, the row stays unresolved. Files Crypto Gains App could not check are listed separately.
+On Import, the receipt counts source rows as imported, intentionally excluded, confirmed duplicates, or unresolved. A conversion can create two transaction records from one source row. If either leg is unexplained, the row stays unresolved. Files BasisTrace could not check are listed separately.
 
-Retrying an identical CSV keeps the original file. If a corrected export has the same filename but different contents, Crypto Gains App stops before importing or replacing anything. Give the corrected copy a distinct filename. Review the earlier source and overlapping rows before counting activity from both exports.
+Retrying an identical CSV keeps the original file. If a corrected export has the same filename but different contents, BasisTrace stops before importing or replacing anything. Give the corrected copy a distinct filename. Review the earlier source and overlapping rows before counting activity from both exports.
 
 ## Transfers With USD Values
 
 A Coinbase Send or Withdrawal stays a transfer even when the source includes a USD value. That value is preserved as a source transfer value; it does not create sale proceeds. A supported sale or conversion uses its event type to identify the disposal.
 
-Crypto Gains App shows possible receiving-wallet records using asset, quantity, and timing. A nearby receipt is a candidate for confirmation. Confirm ownership before recording an own-account transfer. If the asset left your ownership, document the actual transaction and what was received.
+BasisTrace shows possible receiving-wallet records using asset, quantity, and timing. A nearby receipt is a candidate for confirmation. Confirm ownership before recording an own-account transfer. If the asset left your ownership, document the actual transaction and what was received.
 
 Incoming records ask where the asset came from and whether earlier acquisition records exist. A missing or zero USD field does not prove a zero acquisition cost.
 
@@ -26,7 +26,7 @@ Different source transaction IDs preserve distinct events, including purchases c
 
 Open **Import → Review data sources and revisions → Check earlier imports / restore source rows** to inspect supported corrections. The preview shows the original source row, asset, quantity, fees, gross value, net value, and proposed transaction type. Applying a correction saves a revision and rebuilds FIFO allocations. Prior revisions remain available through History. Recorded professional treatments are protected from this correction path.
 
-If the retained CSV no longer matches its saved import receipt, Crypto Gains App cannot verify that it is repairing the original event. Find the unchanged original and check again. If you have a corrected export instead, import it under a different filename and review possible overlaps; do not overwrite the earlier file.
+If the retained CSV no longer matches its saved import receipt, BasisTrace cannot verify that it is repairing the original event. Find the unchanged original and check again. If you have a corrected export instead, import it under a different filename and review possible overlaps; do not overwrite the earlier file.
 
 ## Research Without Inventing An Answer
 
@@ -34,7 +34,7 @@ Use **Check source coverage and duplicate events** from source review to reconci
 
 Related warnings for one source event are reviewed together. Saving a research decision records the question and keeps the uncertainty visible. Use **I cannot answer this yet** to continue gathering evidence or prepare a draft research packet while remaining in guided mode.
 
-Choose the target tax year and balance evidence date before entering holdings. If the balance cannot be verified, leave it unknown. Crypto Gains App records a task to retrieve dated evidence instead of entering zero. A dated holdings comparison uses imported movements through the selected cutoff. A current-price scenario for a historical balance does not establish that the assets are still owned today.
+Choose the target tax year and balance evidence date before entering holdings. If the balance cannot be verified, leave it unknown. BasisTrace records a task to retrieve dated evidence instead of entering zero. A dated holdings comparison uses imported movements through the selected cutoff. A current-price scenario for a historical balance does not establish that the assets are still owned today.
 
 ## Calculation Scope And Evidence
 

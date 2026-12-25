@@ -2,13 +2,13 @@
 {% set current_path = request.path %}
 {% set guided_mode = current_path.startswith('/home') or request.args.get('guided') in ['1', 'true', 'yes'] or current_path.startswith('/export/review_queue') %}
 <div class="logo">
-  <a href="{{ url_for('home_blueprint.index') }}" class="simple-text logo-mini" aria-label="Crypto Gains App dashboard">
+  <a href="{{ url_for('home_blueprint.index') }}" class="simple-text logo-mini" aria-label="BasisTrace dashboard">
     <div class="logo-image-small">
-      <img src="{{ url_for('static', filename='/assets/img/gainz_logo.jpg') }}" alt="Crypto Gains App logo">
+      <img src="{{ url_for('static', filename='/assets/img/gainz_logo.jpg') }}" alt="BasisTrace logo">
     </div>
   </a>
   <a href="{{ url_for('home_blueprint.index') }}" class="simple-text logo-normal">
-    Crypto Gains App
+    BasisTrace
   </a>
 </div>
 <div class="sidebar-wrapper">

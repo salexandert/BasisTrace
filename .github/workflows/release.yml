@@ -149,9 +149,9 @@ jobs:
         shell: bash
         run: |
           cat > release_notes.md <<EOF
-          # Gainz ${{ needs.validate.outputs.version }}
+          # BasisTrace ${{ needs.validate.outputs.version }}
 
-          Gainz is a private offline crypto tax audit packet and reconciliation tool.
+          Private, offline crypto tax reconciliation. Bring your exchange and wallet records together, investigate missing history, and prepare a draft for your tax professional.
 
           ## Downloads
 
@@ -166,7 +166,7 @@ jobs:
 
           ## Important
 
-          Gainz is documentation support. It is not tax, legal, or financial advice. Review outputs with a qualified tax professional before filing.
+          BasisTrace is documentation support. It is not tax, legal, or financial advice. Review outputs with a qualified tax professional before filing.
           EOF
 
       - name: Publish GitHub release
@@ -185,7 +185,7 @@ jobs:
             release-artifacts/Gainz-macOS.zip.sha256 \
             "release-artifacts/Gainz-macOS-v${{ needs.validate.outputs.version }}.zip" \
             "release-artifacts/Gainz-macOS-v${{ needs.validate.outputs.version }}.zip.sha256" \
-            --title "Gainz ${{ needs.validate.outputs.version }}" \
+            --title "BasisTrace ${{ needs.validate.outputs.version }}" \
             --notes-file release_notes.md \
             --latest
 

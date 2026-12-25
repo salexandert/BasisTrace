@@ -119,8 +119,8 @@ def test_synthetic_sample_packet_brief_checksums_and_private_paths():
         [report] = [name for name in archive.namelist() if name.endswith('.xlsx')]
         with zipfile.ZipFile(io.BytesIO(archive.read(report))) as workbook:
             core = ElementTree.fromstring(workbook.read('docProps/core.xml'))
-            assert core.findtext('{*}creator') == 'Crypto Gains App'
-            assert core.findtext('{*}lastModifiedBy') == 'Crypto Gains App'
+            assert core.findtext('{*}creator') == 'BasisTrace'
+            assert core.findtext('{*}lastModifiedBy') == 'BasisTrace'
             for part in workbook.namelist():
                 if part.endswith(('.xml', '.rels')):
                     assert not any(marker in workbook.read(part).decode() for marker in SENSITIVE_TEXT_MARKERS)
@@ -161,14 +161,14 @@ def test_generated_wiki_pages_use_public_docs(tmp_path):
     combined_text = "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(output_dir.glob("*.md"))
     )
-    assert "[Download Crypto Gains App](https://cryptogainz.store/download/)" in combined_text
+    assert "[Download BasisTrace](https://cryptogainz.store/download/)" in combined_text
     assert "https://cryptogainz.store/user-walkthrough/" in combined_text
     assert (
         "https://raw.githubusercontent.com/salexandert/Gainz/main/docs/assets/screenshots/gainz-manual-batch-entry.jpg"
         in combined_text
     )
     assert "https://cryptogainz.store/assets/screenshots/" not in combined_text
-    assert "Using Crypto Gains App From Import To Audit Packet" in combined_text
+    assert "Using BasisTrace From Import To Audit Packet" in combined_text
     assert "Crypto Tax Reconciliation Guides" in combined_text
     assert "generated from docs/" in combined_text
     assert "gainz-home.jpg" in combined_text

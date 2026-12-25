@@ -136,7 +136,7 @@ class AutoLinkService:
 
         if rebuild:
             receipts = list(getattr(transactions, 'import_receipts', []) or [])
-            receipts.append({'source': 'Crypto Gains App basis linking', 'outcome': 'Recalculated',
+            receipts.append({'source': 'BasisTrace basis linking', 'outcome': 'Recalculated',
                              'reason': 'Full allocation rebuild', 'affects_calculations': True,
                              'repair_receipt': json.dumps({'algorithm': algo, 'year': year or 'All Time',
                                                           'links_before': original_link_count,

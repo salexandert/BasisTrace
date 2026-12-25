@@ -154,7 +154,7 @@ def _cpa_resolution_details(source):
         "reviewer_role": str(source.get("reviewer_role") or "").strip(),
         "direction_date": str(source.get("direction_date") or datetime.date.today().isoformat()).strip(),
         "direction_entered_by": str(
-            source.get("direction_entered_by") or entered_by or "Local Crypto Gains App user"
+            source.get("direction_entered_by") or entered_by or "Local BasisTrace user"
         ).strip(),
         "reviewer_credential": str(source.get("reviewer_credential") or "").strip(),
         "reviewer_jurisdiction": str(source.get("reviewer_jurisdiction") or "").strip(),
@@ -267,7 +267,7 @@ def _validate_cpa_resolution(item, decision, details, note="", for_preview=False
         except ValueError:
             return "Enter a valid professional direction date."
         if not details["direction_entered_by"]:
-            return "Record who entered the professional direction into Crypto Gains App."
+            return "Record who entered the professional direction into BasisTrace."
         if not details["evidence_reference"]:
             return "Cite the evidence or workpaper supporting the filing position."
         if details["event_classification"] in {"", "unknown"}:
@@ -322,7 +322,7 @@ def _validate_cpa_resolution(item, decision, details, note="", for_preview=False
             except ValueError:
                 return "Enter a valid acquisition date."
         if not item.get("target_transaction_uid"):
-            return "Crypto Gains App cannot identify the exact sale row. Refresh the review queue before applying the resolution."
+            return "BasisTrace cannot identify the exact sale row. Refresh the review queue before applying the resolution."
 
     return ""
 
@@ -406,7 +406,7 @@ def _resolution_impact_preview(transactions, item, decision, details):
         "reviewer_credential": details.get("reviewer_credential", ""),
         "reviewer_jurisdiction": details.get("reviewer_jurisdiction", ""),
         "credential_notice": (
-            "Professional name, role, credential, jurisdiction, and direction are entered by the user. Crypto Gains App does not verify them."
+            "Professional name, role, credential, jurisdiction, and direction are entered by the user. BasisTrace does not verify them."
         ),
     }
 
@@ -483,7 +483,7 @@ def _apply_cpa_calculation_resolution(transactions, item, item_id, decision, det
     except (TypeError, ValueError):
         current_app.logger.exception("CPA calculation resolution could not be applied")
         return (
-            "Crypto Gains App could not apply this professional resolution. Check the selected sale, "
+            "BasisTrace could not apply this professional resolution. Check the selected sale, "
             "unresolved quantity, acquisition date, and USD values, then try again."
         )
 
@@ -522,7 +522,7 @@ def _draft_ack_error(transactions, output_label):
 
     return jsonify({
         "message": (
-            f"{output_label} is draft-only because Crypto Gains App still has unresolved review items. "
+            f"{output_label} is draft-only because BasisTrace still has unresolved review items. "
             "Check the draft acknowledgement before generating files."
         ),
         "status": readiness["status"],
@@ -587,7 +587,7 @@ def _work_order_why_it_matters(row):
     blocker_type = row.get("blocker_type")
     return {
         "Missing acquisition basis": (
-            "Crypto Gains App cannot fully support gain/loss for this disposal until earlier acquisition "
+            "BasisTrace cannot fully support gain/loss for this disposal until earlier acquisition "
             "records are found, documented, or intentionally left for professional review."
         ),
         "Reviewed import warning blocker": (
@@ -597,7 +597,7 @@ def _work_order_why_it_matters(row):
             "Skipped rows or imported rows with missing values can change holdings, proceeds, basis, or evidence review."
         ),
         "Current holdings missing": (
-            "Declared holdings let Crypto Gains App compare imported activity against what the user actually holds today."
+            "Declared holdings let BasisTrace compare imported activity against what the user actually holds today."
         ),
         "Holdings explanation needed": (
             "A holdings gap usually means missing transfers, disposals, losses, source files, or classification decisions."
@@ -715,15 +715,15 @@ def _professional_review_options(row):
                 "Correct source classification",
                 (
                     "If this row is not actually a taxable disposal, correct the import or add source-backed manual rows "
-                    "so Crypto Gains App is not treating the wrong activity as a sale."
+                    "so BasisTrace is not treating the wrong activity as a sale."
                 ),
             ),
             (
                 "Apply a professionally directed basis adjustment",
                 (
                     "When records cannot be reconstructed, the CPA can document a supported acquisition date, proceeds, "
-                    "basis treatment, and workpaper. Crypto Gains App can then apply that exact resolution to the sale and Form 8949 output. "
-                    "The user records the direction; Crypto Gains App does not verify the professional's identity or credentials."
+                    "basis treatment, and workpaper. BasisTrace can then apply that exact resolution to the sale and Form 8949 output. "
+                    "The user records the direction; BasisTrace does not verify the professional's identity or credentials."
                 ),
             ),
             (
@@ -751,7 +751,7 @@ def _professional_review_options(row):
         "Tax evidence review": [
             (
                 "Confirm filed totals",
-                f"Compare Crypto Gains App totals with filed return, Form 8949, Schedule D, payment evidence, or CPA workpapers for {year}.",
+                f"Compare BasisTrace totals with filed return, Form 8949, Schedule D, payment evidence, or CPA workpapers for {year}.",
             ),
             (
                 "Mark zero or not applicable",
@@ -785,7 +785,7 @@ def _tax_cross_check_for_item(transactions, row):
     if has_filed_totals:
         headline = f"{year} filed evidence is recorded"
         guidance = (
-            "Use this as a cross-check while reviewing the gap. If a source-backed classification moves Crypto Gains App closer "
+            "Use this as a cross-check while reviewing the gap. If a source-backed classification moves BasisTrace closer "
             "to filed Form 8949/Schedule D totals, that can support the review trail. If it moves farther away, review "
             "source records before relying on the classification."
         )
@@ -793,7 +793,7 @@ def _tax_cross_check_for_item(transactions, row):
         headline = f"No filed totals recorded for {year}"
         guidance = (
             "You can still review this gap from source records. Add filed Form 8949/Schedule D totals later to compare "
-            "whether Crypto Gains App's calculated totals align with what was originally filed."
+            "whether BasisTrace's calculated totals align with what was originally filed."
         )
 
     return {
@@ -978,7 +978,7 @@ def _review_queue_context(transactions, item_id="", guided_scope=False, include_
             current["direction_date"] = current.get("direction_date") or datetime.date.today().isoformat()
             entered_by = str(getattr(current_user, "username", "") or "").strip()
             current["direction_entered_by"] = (
-                current.get("direction_entered_by") or entered_by or "Local Crypto Gains App user"
+                current.get("direction_entered_by") or entered_by or "Local BasisTrace user"
             )
         if current.get("blocker_type") == "Missing acquisition basis":
             target_sell = next(
@@ -1188,7 +1188,7 @@ def _packet_success_context(packet_path):
         "material_assumptions": summary.get("material_assumptions") or [],
         "review_first": review_first,
         "cpa_summary": (
-            f"Crypto Gains App audit packet: {packet_review_status(is_ready).lower()}. "
+            f"BasisTrace audit packet: {packet_review_status(is_ready).lower()}. "
             f"Packet path: {packet_path}. "
             f"Summary: {summary.get('readiness_summary', 'Open PACKET_STATUS.md for details.')}. "
             f"Copied files: {counts['copied_files']}. "
@@ -1229,8 +1229,8 @@ def index():
             "value": value,
             "label": {
                 "detected_taxes": "Detected Taxes folder",
-                "audit_packets": "Crypto Gains App audit packet folder",
-                "exports": "Crypto Gains App workbook export folder",
+                "audit_packets": "BasisTrace audit packet folder",
+                "exports": "BasisTrace workbook export folder",
             }.get(value, value),
             "path": _path_for_display(path),
             "selected": value == _output_location_key(),
@@ -1603,7 +1603,7 @@ def review_queue_reverse():
     except ValueError:
         context = _review_queue_context(transactions, guided_scope=_guided_requested())
         context["save_error"] = (
-            "Crypto Gains App could not reverse that resolution. Refresh the queue and confirm the applied resolution still exists."
+            "BasisTrace could not reverse that resolution. Refresh the queue and confirm the applied resolution still exists."
         )
         return render_template("review_queue_guided.html" if _guided_requested() else "review_queue.html", **context), 400
     return redirect(url_for('export_blueprint.review_queue', guided=1, reversed=1))
@@ -1616,7 +1616,7 @@ def packet_preview_json():
     try:
         output_dir = _output_dir_for_location(_default_packet_output_folder())
     except ValueError:
-        return jsonify({"message": "Choose an available local Crypto Gains App output folder."}), 400
+        return jsonify({"message": "Choose an available local BasisTrace output folder."}), 400
 
     readiness = get_audit_readiness_summary(transactions)
     return jsonify({
@@ -1644,7 +1644,7 @@ def save():
     try:
         output_dir = _output_dir_for_location(_default_packet_output_folder(), create=True)
     except ValueError:
-        return jsonify({"message": "Choose an available local Crypto Gains App output folder."}), 400
+        return jsonify({"message": "Choose an available local BasisTrace output folder."}), 400
 
     readiness = get_audit_readiness_summary(transactions)
     save_as_filename = ExportService(str(output_dir)).export_to_excel(
@@ -1673,7 +1673,7 @@ def audit_packet():
     try:
         output_dir = _output_dir_for_location(_default_packet_output_folder(), create=True)
     except ValueError:
-        return jsonify({"message": "Choose an available local Crypto Gains App output folder."}), 400
+        return jsonify({"message": "Choose an available local BasisTrace output folder."}), 400
 
     packet_path = AuditPacketService(
         str(output_dir),
@@ -1699,7 +1699,7 @@ def workbook_and_audit_packet():
     try:
         output_dir = _output_dir_for_location(_default_packet_output_folder(), create=True)
     except ValueError:
-        return jsonify({"message": "Choose an available local Crypto Gains App output folder."}), 400
+        return jsonify({"message": "Choose an available local BasisTrace output folder."}), 400
 
     readiness = get_audit_readiness_summary(transactions)
     packet_path = AuditPacketService(str(output_dir), str(output_dir)).create_packet(transactions)

@@ -1,11 +1,11 @@
 ---
-title: Support Crypto Gains App
-description: Optional ways to support Crypto Gains App, a free private offline crypto tax documentation tool.
+title: Support BasisTrace
+description: Optional ways to support BasisTrace, a free private offline crypto tax documentation tool.
 ---
 
-# Support Crypto Gains App
+# Support BasisTrace
 
-Crypto Gains App is free to run locally. Donations are optional and help support parser fixes, packaging, documentation, and continued development.
+BasisTrace is free to run locally. Donations are optional and help support parser fixes, packaging, documentation, and continued development.
 
 ## Donation Links
 

@@ -1,38 +1,40 @@
-# Crypto Gains App
+# BasisTrace
 
-Crypto Gains App is a local, offline crypto accounting workbench for people who want to reconcile exchange CSVs without uploading financial history to a cloud tax service.
+**Private, offline crypto tax reconciliation.**
+
+Trace missing cost basis. Reconcile uncertain transactions. Prepare an evidence-backed packet for your CPA.
 
 It helps import transactions, link dispositions to acquisition lots, review unresolved sends/receives, record and apply professional-directed treatments to exact sales, and export Excel reports and workpapers for professional review.
 
-Crypto Gains App is best understood as **private offline crypto tax reconciliation**. It does not try to be a hosted tax service. It helps you turn messy exchange exports into traceable basis links, Form 8949-style rows, current holdings reconciliation, and a documentation packet you can review with a qualified tax professional without uploading your transaction history.
+BasisTrace is best understood as **private offline crypto tax reconciliation**. It does not try to be a hosted tax service. It helps you turn messy exchange exports into traceable basis links, Form 8949-style rows, current holdings reconciliation, and a documentation packet you can review with a qualified tax professional without uploading your transaction history.
 
 ## Five-Minute Missing-Basis Demo
 
-1. Download and launch the current packaged build from the [Crypto Gains App download page](https://cryptogainz.store/download/).
+1. Download and launch the current packaged build from the [BasisTrace download page](https://cryptogainz.store/download/).
 2. Open **Import** and click **Try Missing-Basis Demo**.
 3. Continue to **Declare Holdings**, enter `0` BCH, and save the remaining synthetic holdings as zero.
-4. Open **Reconcile**. Crypto Gains App shows a `0.5 BCH` sale with `0.2 BCH` supported by FIFO and `0.3 BCH` still missing acquisition basis.
+4. Open **Reconcile**. BasisTrace shows a `0.5 BCH` sale with `0.2 BCH` supported by FIFO and `0.3 BCH` still missing acquisition basis.
 5. Open the Guided Review Queue, choose a synthetic professional-directed treatment, review its exact calculation impact, and apply it.
 6. Open **Reports & Export**, preview the draft status and assumptions, then generate the synthetic audit packet.
 
 The missing-basis demo uses only the synthetic file [`demo_data/coinbase_partial_basis_fee_sample.csv`](demo_data/coinbase_partial_basis_fee_sample.csv). It contains no personal or production tax data.
 
-## What Crypto Gains App Is
+## What BasisTrace Is
 
 - Private offline workflow: runs locally on your machine without requiring a hosted account or transaction-history upload.
 - Privacy-oriented: imported files, saved revisions, reports, and audit packets stay on your machine unless you choose to share exports.
 - Reconciliation-focused: designed to help explain messy crypto history, not just produce a final number.
 - Declared-holdings estimate: Reports & Export shows the estimated current value of declared holdings, remaining Buy-lot cost and preserved USD acquisition fees, gain/loss for the supported quantity, and a separate conservative estimate that treats only unsupported basis as `$0`. A generic Receive is not proof of cost, and the estimate never changes Form 8949 or tax packet totals.
-- Professional-direction workflow: records proceeds and basis separately, requires evidence, named professional direction, a before/after preview, and explicit confirmation before an applied missing-basis treatment updates the exact sale, Form 8949 rows, readiness, and packet workpaper. Crypto Gains App does not verify professional identity or credentials.
-- No inferred disposals: Crypto Gains App does not convert sends based on age, holdings differences, or an assumed quantity. A specific send must be selected and supported before it can become a disposition.
+- Professional-direction workflow: records proceeds and basis separately, requires evidence, named professional direction, a before/after preview, and explicit confirmation before an applied missing-basis treatment updates the exact sale, Form 8949 rows, readiness, and packet workpaper. BasisTrace does not verify professional identity or credentials.
+- No inferred disposals: BasisTrace does not convert sends based on age, holdings differences, or an assumed quantity. A specific send must be selected and supported before it can become a disposition.
 - Spreadsheet-friendly: exports Excel reports, Form 8949-style sheets, transaction history, and audit packets.
 - CPA handoff brief: packet preview and `CPA_REVIEW_BRIEF.md` summarize year-specific calculation limits, filing evidence, and open record requests. Unavailable imported source files are listed explicitly and keep output draft-only; reference-only evidence still requires a separate secure handoff.
 
-## What Crypto Gains App Is Not
+## What BasisTrace Is Not
 
-- Crypto Gains App is not tax, legal, or financial advice.
-- Crypto Gains App does not guarantee IRS-ready results without review.
-- Crypto Gains App is not a hosted service and should not be exposed directly to the public internet.
+- BasisTrace is not tax, legal, or financial advice.
+- BasisTrace does not guarantee IRS-ready results without review.
+- BasisTrace is not a hosted service and should not be exposed directly to the public internet.
 
 Always review outputs with a qualified tax professional before filing.
 
@@ -49,7 +51,7 @@ The `docs/` folder is the public documentation source of truth for the app repos
 
 ## Supported Inputs
 
-Crypto Gains App currently includes parsers or workflows for:
+BasisTrace currently includes parsers or workflows for:
 
 - Cash App CSV exports
 - Coinbase CSV exports
@@ -63,11 +65,11 @@ See the [importer coverage and economic-fields matrix](docs/importer-coverage.md
 
 The Cash App, Coinbase, and generic CSV import path recognizes common header aliases such as `Transaction Date`, `Activity Type`, `Crypto Quantity`, `Token Symbol`, `Spot Price USD`, and `Transaction Value`, so small export format changes are less likely to break imports.
 
-If automatic detection cannot identify the needed columns, Crypto Gains App can pause for column review so the user can choose the header row and map the required fields.
+If automatic detection cannot identify the needed columns, BasisTrace can pause for column review so the user can choose the header row and map the required fields.
 
-Crypto Gains App preserves raw quantity text and checks source quantity, unit price, and USD totals for material disagreement. Cash App withdrawals are checked against the source net amount after fees, while Coinbase retail uses `Total (inclusive of fees and/or spread)` as the authoritative tax cost or proceeds value. A failed input-integrity check blocks every downstream gain-bearing sheet instead of allowing a suspicious row into a trusted-looking result. Imported, transformed, duplicate, unsupported, and skipped rows are retained in a durable import receipt.
+BasisTrace preserves raw quantity text and checks source quantity, unit price, and USD totals for material disagreement. Cash App withdrawals are checked against the source net amount after fees, while Coinbase retail uses `Total (inclusive of fees and/or spread)` as the authoritative tax cost or proceeds value. A failed input-integrity check blocks every downstream gain-bearing sheet instead of allowing a suspicious row into a trusted-looking result. Imported, transformed, duplicate, unsupported, and skipped rows are retained in a durable import receipt.
 
-Coinbase official raw and Ledger Live imports use the exact normalized rows shown in their confirmation preview. If confirmation cannot import those rows completely, Crypto Gains App rolls back the entire source: no partial transactions, warning flood, save revision, or trusted-looking calculation output is left behind.
+Coinbase official raw and Ledger Live imports use the exact normalized rows shown in their confirmation preview. If confirmation cannot import those rows completely, BasisTrace rolls back the entire source: no partial transactions, warning flood, save revision, or trusted-looking calculation output is left behind.
 
 See `demo_data/` for small sample files that are safe to use for testing.
 
@@ -87,17 +89,17 @@ Public desktop packages are linked from the website download page with version, 
 
 Unzip the package and open `Gainz.exe` on Windows or `Gainz.app` on macOS. The launcher starts the local server, shows the web interface link, and keeps your transaction data on your machine.
 
-On first run, Crypto Gains App asks you to create a local admin account in the browser. The password is hashed into the local database and is not written to a plaintext credentials file.
+On first run, BasisTrace asks you to create a local admin account in the browser. The password is hashed into the local database and is not written to a plaintext credentials file.
 
-If you forget the local password, click **Reset Password** in the launcher. Crypto Gains App removes only the local browser-login account and returns to the first-run setup screen, where you choose a new username and password. No temporary password is created.
+If you forget the local password, click **Reset Password** in the launcher. BasisTrace removes only the local browser-login account and returns to the first-run setup screen, where you choose a new username and password. No temporary password is created.
 
-The Crypto Gains App password gates the local browser UI. It does not encrypt imported CSVs, XLSX saves, exports, or audit packets, which remain normal local files. See [Reset your local Crypto Gains App login](docs/guides/local-password-reset.md).
+The BasisTrace password gates the local browser UI. It does not encrypt imported CSVs, XLSX saves, exports, or audit packets, which remain normal local files. See [Reset your local BasisTrace login](docs/guides/local-password-reset.md).
 
-Windows may show a Microsoft Defender SmartScreen warning. Before continuing, verify that you downloaded Crypto Gains App from the official website or GitHub Releases and compare the SHA-256 checksum. See [Windows SmartScreen Warning For Crypto Gains App](docs/guides/windows-smartscreen.md).
+Windows may show a Microsoft Defender SmartScreen warning. Before continuing, verify that you downloaded BasisTrace from the official website or GitHub Releases and compare the SHA-256 checksum. See [Windows SmartScreen Warning For BasisTrace](docs/guides/windows-smartscreen.md).
 
 ## Developer Start From Source
 
-Use source checkout commands only when developing or testing Crypto Gains App locally:
+Use source checkout commands only when developing or testing BasisTrace locally:
 
 ```powershell
 python -m venv .venv
@@ -120,15 +122,15 @@ From a source checkout, you can return to local account setup with `python .\scr
 2. Start on **Dashboard** and follow the six-stage Guided Reconciliation progress line. Detailed tools remain available in Expert mode.
 3. **Source Files:** try synthetic demo data or upload one CSV at a time. Review source counts, import warnings, and possible overlaps before trusting calculations. Use source-backed manual rows only when needed.
 4. **Current Holdings:** enter supported quantities and their date/cutoff. If a balance cannot be verified, leave it unknown and use the research path rather than inventing zero.
-5. **Resolve Gaps:** work through one missing-basis, transfer, or holdings question at a time. Crypto Gains App applies FIFO automatically; it does not infer a sale from a withdrawal's monetary value.
-6. If acquisition records cannot be found, use the Professional Resolution Worksheet: select a supported treatment, review its exact calculation impact, then explicitly apply it. A professional may direct a conservative `$0`-basis treatment for the unresolved quantity; Crypto Gains App records the assumptions and keeps the action reversible. It does not verify professional credentials.
+5. **Resolve Gaps:** work through one missing-basis, transfer, or holdings question at a time. BasisTrace applies FIFO automatically; it does not infer a sale from a withdrawal's monetary value.
+6. If acquisition records cannot be found, use the Professional Resolution Worksheet: select a supported treatment, review its exact calculation impact, then explicitly apply it. A professional may direct a conservative `$0`-basis treatment for the unresolved quantity; BasisTrace records the assumptions and keeps the action reversible. It does not verify professional credentials.
 7. **Tax Evidence:** review each year and distinguish filing proof, full-return detail, confirmed totals, and payment evidence. Uncertain suggestions remain research items, not confirmed filed numbers.
 8. **Results:** review calculation scope and Current Holdings Estimate. Enter current prices manually to remain offline, explicitly consent to a public-price request, or skip current valuation.
 9. **Export:** review readiness, choose the local destination and output type, and inspect packet contents before generation. Unresolved output requires explicit draft acknowledgement.
 10. Review **CPA_REVIEW_BRIEF.md** for each year's limitations and records to request. Missing original sources remain disclosed; reference-only evidence is not delivered to another computer with the packet.
 11. Use the packet success screen to copy the packet path or CPA summary and open the output folder. Review source files and assumptions before filing.
 
-For a complete click-by-click guide, see [Using Crypto Gains App from import to audit packet](docs/user-walkthrough.md).
+For a complete click-by-click guide, see [Using BasisTrace from import to audit packet](docs/user-walkthrough.md).
 
 ## Try The Demo Data
 
@@ -141,7 +143,7 @@ The `demo_data/` folder contains synthetic CSVs that are safe to use for testing
 
 A good demo run is:
 
-1. Start Crypto Gains App from the packaged app by unzipping `Gainz-Windows.zip` and opening `Gainz.exe` on Windows, or unzipping `Gainz-macOS.zip` and opening `Gainz.app` on macOS.
+1. Start BasisTrace from the packaged app by unzipping `Gainz-Windows.zip` and opening `Gainz.exe` on Windows, or unzipping `Gainz-macOS.zip` and opening `Gainz.app` on macOS.
 2. Open **Import** from Guided Reconciliation.
 3. Click **Try Demo Data**, or upload each demo CSV one file at a time.
 4. Click **Continue to Declare Holdings** after data loads.
@@ -154,7 +156,7 @@ A good demo run is:
 11. Review the audit packet preview, then generate the workbook or draft audit packet.
 12. Use the packet success screen to copy the packet path or CPA summary, open the packet folder, and review `README_FIRST.md`, `PACKET_STATUS.md`, and `FOR_CPAS.md`.
 
-To test Crypto Gains App's professional-resolution workflow directly, click **Try Missing-Basis Demo** instead. Declare BCH holdings as `0`, continue to Reconcile, and review the partially supported BCH sale in the Guided Review Queue.
+To test BasisTrace's professional-resolution workflow directly, click **Try Missing-Basis Demo** instead. Declare BCH holdings as `0`, continue to Reconcile, and review the partially supported BCH sale in the Guided Review Queue.
 
 The audit packet includes root `README_FIRST.md`, `PACKET_STATUS.md`, `FOR_CPAS.md`, `CPA_HANDOFF.md`, and `PRIVACY_AND_EVIDENCE_HANDLING.md` files, the Excel workbook with a visible packet status sheet, import economics, Form 8949 detail CSVs and totals, tax filing review, tax evidence inventory, suggested filed totals, reconciliation work order CSV/Markdown, professional resolution workpapers and reversible calculation receipts, unknown gap memo CSV/Markdown, holdings reconciliation, current holdings lots, active and preserved import-warning decisions, missing-basis review, source-overlap review, copied transaction source files when available, tax evidence references, explicitly selected tax evidence copies, hashes, and a methodology memo.
 
@@ -167,34 +169,34 @@ The audit packet includes root `README_FIRST.md`, `PACKET_STATUS.md`, `FOR_CPAS.
 - Sample audit packet: <https://cryptogainz.store/sample-packet/>
 - [Public site and guide hub](docs/index.md)
 - [Crypto cost basis learning path](docs/guides/crypto-cost-basis-learning.md)
-- [Using Crypto Gains App from import to audit packet](docs/user-walkthrough.md)
-- [How Crypto Gains App calculates basis](docs/how-gainz-calculates-basis.md)
+- [Using BasisTrace from import to audit packet](docs/user-walkthrough.md)
+- [How BasisTrace calculates basis](docs/how-gainz-calculates-basis.md)
 - [Importer coverage and economic fields](docs/importer-coverage.md)
 - [Offline privacy and evidence handling](docs/guides/offline-privacy-and-network-transparency.md)
 - [Synthetic crypto audit packet sample](docs/guides/sample-crypto-audit-packet.md)
 - [What to give your CPA checklist](docs/guides/crypto-cpa-checklist.md)
 - [Coinbase missing cost basis troubleshooting](docs/guides/coinbase-missing-cost-basis.md)
 - [Current holdings reconciliation explainer](docs/guides/current-holdings-reconciliation.md)
-- [Reset your local Crypto Gains App login](docs/guides/local-password-reset.md)
-- [Support Crypto Gains App](docs/donations.md)
+- [Reset your local BasisTrace login](docs/guides/local-password-reset.md)
+- [Support BasisTrace](docs/donations.md)
 
 ## Screenshots And Wiki
 
 The GitHub wiki is generated from `docs/` and includes an inline screenshot walkthrough, guide index, and docs publishing flow:
 
-- [Crypto Gains App wiki walkthrough](https://github.com/salexandert/Gainz/wiki)
+- [BasisTrace wiki walkthrough](https://github.com/salexandert/Gainz/wiki)
 
 Public screenshots are captured from synthetic demo data so they can show the first-run workflow without exposing private transaction history.
 
 Current public screenshots live under `docs/assets/screenshots/`, including Guided Reconciliation, fee-aware Import confirmation, Reconcile, the professional treatment preview, and Reports & Export. All release-facing screenshots use synthetic data.
 
-When a product change affects public documentation, update `docs/` first. Regenerate the GitHub Wiki from these docs, then sync selected public docs/screenshots into the separate Crypto Gains App website repository before Netlify deploys. The `Trigger Website Sync` workflow dispatches the separate website sync after relevant app/docs changes when the repository secret `WEBSITE_REPO_TOKEN` is configured.
+When a product change affects public documentation, update `docs/` first. Regenerate the GitHub Wiki from these docs, then sync selected public docs/screenshots into the separate BasisTrace website repository before Netlify deploys. The `Trigger Website Sync` workflow dispatches the separate website sync after relevant app/docs changes when the repository secret `WEBSITE_REPO_TOKEN` is configured.
 
-## Support Crypto Gains App
+## Support BasisTrace
 
-Crypto Gains App is free to run locally. If it saves you time, helps you organize a tax review, or gives you a clearer audit packet, donations help keep the project moving without requiring a hosted service.
+BasisTrace is free to run locally. If it saves you time, helps you organize a tax review, or gives you a clearer audit packet, donations help keep the project moving without requiring a hosted service.
 
-- [Support Crypto Gains App with an optional donation](https://cryptogainz.store/donations/). Crypto Gains App is free to download and use.
+- [Support BasisTrace with an optional donation](https://cryptogainz.store/donations/). BasisTrace is free to download and use.
 - BTC: `bc1q5ptf8aylwauthxr80x60k554c3xdv2lpe046t4`
 - Website: <https://cryptogainz.store>
 
@@ -202,15 +204,15 @@ Crypto Gains App is free to run locally. If it saves you time, helps you organiz
 
 Use GitHub issues for sanitized bug reports and parser requests:
 
-- Parser requests should include the source name, exact header row, synthetic sample rows, and the warning Crypto Gains App showed.
-- Bug reports should include the Crypto Gains App version, operating system, packaged-vs-source run mode, and redacted steps to reproduce.
+- Parser requests should include the source name, exact header row, synthetic sample rows, and the warning BasisTrace showed.
+- Bug reports should include the BasisTrace version, operating system, packaged-vs-source run mode, and redacted steps to reproduce.
 - Do not post real tax files, full exchange exports, wallet addresses, account IDs, legal names, or screenshots with private financial details.
 
 See [SUPPORT.md](SUPPORT.md) for the support checklist.
 
 ## Packaging
 
-Crypto Gains App is distributed as a local desktop-style build, not a hosted SaaS product. A hosted version would require a separate security and compliance model because it would handle sensitive tax data.
+BasisTrace is distributed as a local desktop-style build, not a hosted SaaS product. A hosted version would require a separate security and compliance model because it would handle sensitive tax data.
 
 ## Versioning
 
@@ -229,7 +231,7 @@ pip install pyinstaller
 .\scripts\build_windows_exe.ps1
 ```
 
-The script creates `dist\Gainz.exe`, a versioned zip such as `dist\Gainz-Windows-v0.2.0.zip`, a stable `dist\Gainz-Windows.zip`, and SHA-256 checksum files. `Gainz.exe` starts the local server in the background, shows a window confirming that Crypto Gains App is running, and provides a button to open the web interface.
+The script creates `dist\Gainz.exe`, a versioned zip such as `dist\Gainz-Windows-v0.2.0.zip`, a stable `dist\Gainz-Windows.zip`, and SHA-256 checksum files. `Gainz.exe` starts the local server in the background, shows a window confirming that BasisTrace is running, and provides a button to open the web interface.
 
 For a macOS build, run this on macOS:
 
@@ -256,7 +258,7 @@ To verify the public Windows ZIP after a release publishes:
 python scripts/test_downloaded_release_zip.py --version 0.2.0 --tag v0.2.0
 ```
 
-For a manual packaged-launch smoke test, first stop any local Crypto Gains App process on port 5000, then run:
+For a manual packaged-launch smoke test, first stop any local BasisTrace process on port 5000, then run:
 
 ```powershell
 python scripts/test_downloaded_release_zip.py --version 0.2.0 --tag v0.2.0 --launch

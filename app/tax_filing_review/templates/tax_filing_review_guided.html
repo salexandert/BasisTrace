@@ -10,19 +10,19 @@
     <p class="gainz-question-count">Year {{ guided_year_index }} of {{ guided_review_count }}</p>
     {% if guided_question == 'filing' %}
     <h1 id="tax-evidence-question">For {{ selected_year }}, did you file a federal return?</h1>
-    <p>This establishes whether Crypto Gains App should look for filed crypto totals or document a filing gap.</p>
+    <p>This establishes whether BasisTrace should look for filed crypto totals or document a filing gap.</p>
     {% elif guided_question == 'crypto' %}
     <h1 id="tax-evidence-question">Did the {{ selected_year }} return include crypto activity?</h1>
     <p>A filed return does not necessarily contain Form 8949 or Schedule D crypto totals.</p>
     {% elif guided_question == 'documents' %}
     <h1 id="tax-evidence-question">What {{ selected_year }} crypto tax documents do you have?</h1>
-    <p>Choose one evidence path. Crypto Gains App records local references by default and does not upload them.</p>
+    <p>Choose one evidence path. BasisTrace records local references by default and does not upload them.</p>
     {% elif guided_question == 'totals' %}
     <h1 id="tax-evidence-question">Can you confirm the filed crypto totals for {{ selected_year }}?</h1>
     <p>Enter numbers only from a filed return, Form 8949, Schedule D, tax-software summary, or professional workpaper.</p>
     {% elif guided_question == 'payment' %}
     <h1 id="tax-evidence-question">Do you have payment or refund evidence for {{ selected_year }}?</h1>
-    <p>This evidence is separate from crypto totals. Crypto Gains App will not attribute a general tax payment to crypto without support.</p>
+    <p>This evidence is separate from crypto totals. BasisTrace will not attribute a general tax payment to crypto without support.</p>
     {% else %}
     <h1 id="tax-evidence-question">Review the {{ selected_year }} evidence receipt</h1>
     <p>Confirm what was recorded. Uncertain or missing evidence remains a visible draft limitation.</p>
@@ -41,12 +41,12 @@
   {% elif request.args.get('saved_question') %}
   <div class="gainz-inline-success" role="status">Answer saved locally. Continue with the next {{ selected_year }} question.</div>
   {% elif saved_evidence %}
-  <div class="gainz-inline-success" role="status">Folder scan complete. Crypto Gains App added {{ saved_evidence }} matching evidence item{% if saved_evidence|string != '1' %}s{% endif %} by reference.</div>
+  <div class="gainz-inline-success" role="status">Folder scan complete. BasisTrace added {{ saved_evidence }} matching evidence item{% if saved_evidence|string != '1' %}s{% endif %} by reference.</div>
   {% endif %}
 
   {% if selected_year_row %}
   <details class="gainz-interview-details">
-    <summary>What Crypto Gains App currently knows about {{ selected_year }}</summary>
+    <summary>What BasisTrace currently knows about {{ selected_year }}</summary>
     <div class="gainz-details-body">
       <dl class="gainz-definition-list">
         <div><dt>Calculated activity</dt><dd>{{ selected_year_row.calculated_totals }}</dd></div>
@@ -68,7 +68,7 @@
   <form class="gainz-question-panel" method="POST" action="{{ url_for('tax_filing_review_blueprint.save_guided_tax_question') }}">
     <input type="hidden" name="guided" value="1"><input type="hidden" name="year" value="{{ selected_year }}"><input type="hidden" name="question" value="filing">
     <fieldset class="gainz-choice-list"><legend class="sr-only">Federal return filing status</legend>
-      <label class="gainz-choice-option"><input type="radio" name="answer" value="filed" {% if guided_year_state.filing == 'filed' %}checked{% endif %} required><span><strong>Yes, a federal return was filed</strong><small>Crypto Gains App will next ask whether it included crypto activity.</small></span></label>
+      <label class="gainz-choice-option"><input type="radio" name="answer" value="filed" {% if guided_year_state.filing == 'filed' %}checked{% endif %} required><span><strong>Yes, a federal return was filed</strong><small>BasisTrace will next ask whether it included crypto activity.</small></span></label>
       <label class="gainz-choice-option"><input type="radio" name="answer" value="not_filed" {% if guided_year_state.filing == 'not_filed' %}checked{% endif %}><span><strong>No return was filed</strong><small>Keep this as a filing gap for review.</small></span></label>
       <label class="gainz-choice-option"><input type="radio" name="answer" value="unknown" {% if guided_year_state.filing == 'unknown' %}checked{% endif %}><span><strong>I do not know yet</strong><small>Record uncertainty without inventing filing facts.</small></span></label>
     </fieldset>
@@ -80,7 +80,7 @@
     <input type="hidden" name="guided" value="1"><input type="hidden" name="year" value="{{ selected_year }}"><input type="hidden" name="question" value="crypto">
     <fieldset class="gainz-choice-list"><legend class="sr-only">Crypto included on filed return</legend>
       <label class="gainz-choice-option"><input type="radio" name="answer" value="included" {% if guided_year_state.crypto == 'included' %}checked{% endif %} required><span><strong>Yes, crypto activity was included</strong><small>Next, identify Form 8949, Schedule D, tax software, or a professional workpaper.</small></span></label>
-      <label class="gainz-choice-option"><input type="radio" name="answer" value="not_included" {% if guided_year_state.crypto == 'not_included' %}checked{% endif %}><span><strong>No crypto activity was included</strong><small>Crypto Gains App will keep calculated activity separate from the filed return.</small></span></label>
+      <label class="gainz-choice-option"><input type="radio" name="answer" value="not_included" {% if guided_year_state.crypto == 'not_included' %}checked{% endif %}><span><strong>No crypto activity was included</strong><small>BasisTrace will keep calculated activity separate from the filed return.</small></span></label>
       <label class="gainz-choice-option"><input type="radio" name="answer" value="unknown" {% if guided_year_state.crypto == 'unknown' %}checked{% endif %}><span><strong>I do not know yet</strong><small>Look for supporting documents without claiming filed totals.</small></span></label>
     </fieldset>
     <div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('tax_filing_review_blueprint.index', guided=1, year=selected_year, question='filing') }}">Back</a><button class="btn btn-primary" type="submit">Save and continue</button></div>
@@ -100,7 +100,7 @@
   <form class="gainz-question-panel" method="POST" action="{{ url_for('tax_filing_review_blueprint.save_guided_tax_question') }}" enctype="multipart/form-data" data-conditional-form data-document-preview="{{ url_for('tax_filing_review_blueprint.preview_guided_document') }}">
     <input type="hidden" name="guided" value="1"><input type="hidden" name="year" value="{{ selected_year }}"><input type="hidden" name="question" value="documents">
     <fieldset class="gainz-choice-list"><legend class="sr-only">Tax document evidence path</legend>
-      <label class="gainz-choice-option"><input type="radio" name="answer" value="choose_file" required><span><strong>Choose a file</strong><small>Add one selected document to Crypto Gains App's local evidence folder.</small></span></label>
+      <label class="gainz-choice-option"><input type="radio" name="answer" value="choose_file" required><span><strong>Choose a file</strong><small>Add one selected document to BasisTrace's local evidence folder.</small></span></label>
       <label class="gainz-choice-option"><input type="radio" name="answer" value="paste_text"><span><strong>Paste document text</strong><small>Saving keeps a local text copy. Use the original document when available.</small></span></label>
       <label class="gainz-choice-option"><input type="radio" name="answer" value="reference_path"><span><strong>Reference a local path</strong><small>Keep the file where it is and record its path.</small></span></label>
       <label class="gainz-choice-option"><input type="radio" name="answer" value="scan_folder"><span><strong>Scan a folder</strong><small>Use the recommended reference-only crypto evidence preset.</small></span></label>
@@ -160,7 +160,7 @@
     <input type="hidden" name="guided" value="1"><input type="hidden" name="year" value="{{ selected_year }}"><input type="hidden" name="question" value="payment">
     <fieldset class="gainz-choice-list"><legend class="sr-only">Payment evidence answer</legend>
       <label class="gainz-choice-option"><input type="radio" name="answer" value="have_payment_evidence" {% if guided_year_state.payment == 'have_payment_evidence' %}checked{% endif %} required><span><strong>Yes, I have payment or refund evidence</strong><small>Reference or choose the receipt, transcript, or confirmation.</small></span></label>
-      <label class="gainz-choice-option"><input type="radio" name="answer" value="no_separate_payment" {% if guided_year_state.payment == 'no_separate_payment' %}checked{% endif %}><span><strong>No separate payment evidence applies</strong><small>This does not mean Crypto Gains App assigns $0 of tax to crypto.</small></span></label>
+      <label class="gainz-choice-option"><input type="radio" name="answer" value="no_separate_payment" {% if guided_year_state.payment == 'no_separate_payment' %}checked{% endif %}><span><strong>No separate payment evidence applies</strong><small>This does not mean BasisTrace assigns $0 of tax to crypto.</small></span></label>
       <label class="gainz-choice-option"><input type="radio" name="answer" value="unknown" {% if guided_year_state.payment == 'unknown' %}checked{% endif %}><span><strong>I do not know yet</strong><small>Keep the payment question visible for research or professional review.</small></span></label>
     </fieldset>
     <div class="gainz-conditional-fields" data-show-for="have_payment_evidence" hidden><div class="form-group"><label for="guided_payment_file">Choose payment evidence</label><input id="guided_payment_file" name="payment_file" type="file" class="form-control-file" accept="{{ evidence_upload_accept }}"></div><div class="form-group"><label for="guided_payment_reference">Or enter a local reference</label><input id="guided_payment_reference" name="payment_reference" type="text" class="form-control" placeholder="Example: 2023 IRS payment confirmation"></div><label class="gainz-copy-choice"><input type="checkbox" name="copy_to_packet" value="1"> Copy this selected file into the packet instead of reference-only</label></div>

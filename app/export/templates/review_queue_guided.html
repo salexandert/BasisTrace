@@ -12,7 +12,7 @@
 {% block content %}
 <section class="gainz-interview" aria-labelledby="gap-question">
   {% if request.args.get('saved') == '1' %}<div class="gainz-inline-success" role="status">Decision saved locally.{% if item %} Review the next question below.{% else %} All guided items now have a recorded outcome; draft limitations remain visible.{% endif %}</div>{% endif %}
-  {% if request.args.get('prerequisite') == 'records_unknown' %}<div class="gainz-inline-note" role="status">First choose <strong>I do not know yet</strong> or send the gap to your tax professional. Crypto Gains App reveals conservative treatment only after the missing records are explicitly documented.</div>{% endif %}
+  {% if request.args.get('prerequisite') == 'records_unknown' %}<div class="gainz-inline-note" role="status">First choose <strong>I do not know yet</strong> or send the gap to your tax professional. BasisTrace reveals conservative treatment only after the missing records are explicitly documented.</div>{% endif %}
   {% if save_error %}<div class="gainz-inline-error" role="alert" tabindex="-1" data-focus-on-load><strong>Decision not saved.</strong> {{ save_error }}</div>{% endif %}
 
   {% if item %}
@@ -48,7 +48,7 @@
       <h3>{{ item.tax_cross_check.headline }}</h3>
       <p>{{ item.tax_cross_check.guidance }}</p>
       <dl class="gainz-definition-list">
-        <div><dt>Crypto Gains App calculated proceeds</dt><dd>{{ item.tax_cross_check.calculated_proceeds_display }}</dd></div>
+        <div><dt>BasisTrace calculated proceeds</dt><dd>{{ item.tax_cross_check.calculated_proceeds_display }}</dd></div>
         <div><dt>Filed proceeds</dt><dd>{{ item.tax_cross_check.reported_proceeds_display }}</dd></div>
         <div><dt>Filed tax/payment evidence</dt><dd>{{ item.tax_cross_check.tax_paid_display }}</dd></div>
       </dl>
@@ -79,8 +79,8 @@
     <div data-impact-step="8" hidden>
       <p class="gainz-question-count">Professional direction 8 of 8</p>
       <h2>Confirm the recorded direction</h2>
-      <p>Crypto Gains App will apply the reviewed calculation change and preserve a reversible before-and-after receipt in the work order and packet.</p>
-      <label class="gainz-network-consent" for="guided_preview_confirmed"><input id="guided_preview_confirmed" class="gainz-native-checkbox" type="checkbox" name="preview_confirmed" value="yes" required><span>I reviewed the before-and-after receipt and want Crypto Gains App to apply the recorded professional direction.</span></label>
+      <p>BasisTrace will apply the reviewed calculation change and preserve a reversible before-and-after receipt in the work order and packet.</p>
+      <label class="gainz-network-consent" for="guided_preview_confirmed"><input id="guided_preview_confirmed" class="gainz-native-checkbox" type="checkbox" name="preview_confirmed" value="yes" required><span>I reviewed the before-and-after receipt and want BasisTrace to apply the recorded professional direction.</span></label>
       <div class="gainz-sticky-actions"><button class="btn btn-link" type="button" data-impact-back>Back</button><button class="btn btn-primary" type="submit" name="workflow_action" value="apply">Apply confirmed treatment</button></div>
     </div>
   </form>
@@ -88,7 +88,7 @@
   {% elif selected_decision in ['resolved', 'conservative_max_gain', 'classify_documented_disposal', 'keep_owner_transfer', 'zero_basis_cpa_review'] %}
   <form class="gainz-question-panel gainz-professional-interview" method="POST" action="{{ url_for('export_blueprint.review_queue_save') }}" data-professional-interview data-choice-url="{{ url_for('export_blueprint.review_queue', guided=1, item_id=item.item_id) }}">
     <input type="hidden" name="guided" value="1"><input type="hidden" name="item_id" value="{{ item.item_id }}"><input type="hidden" name="decision" value="{{ selected_decision }}">
-    <p class="gainz-question-why"><strong>Selected treatment:</strong> {{ selected_decision_label }}. Crypto Gains App will not change calculations until every required fact is recorded and you review the exact impact.</p>
+    <p class="gainz-question-why"><strong>Selected treatment:</strong> {{ selected_decision_label }}. BasisTrace will not change calculations until every required fact is recorded and you review the exact impact.</p>
 
     <div data-professional-step="1">
       <p class="gainz-question-count">Professional direction 1 of 6</p><h2>What happened in this event?</h2>
@@ -119,7 +119,7 @@
       <input type="hidden" name="resolution_status" value="cpa_reviewed_position"><input type="hidden" name="assumption_disclosure" value="{{ item.assumption_disclosure }}">
       <div class="gainz-inline-form-grid"><div class="form-group"><label for="guided_reviewer_name">Professional name</label><input id="guided_reviewer_name" name="reviewer_name" type="text" class="form-control" value="{{ item.reviewer_name }}" required></div><div class="form-group"><label for="guided_reviewer_role">Role</label><select id="guided_reviewer_role" name="reviewer_role" class="form-control" required>{% for option in cpa_resolution_choices.reviewer_roles %}<option value="{{ option.value }}" {% if item.reviewer_role == option.value %}selected{% endif %}>{{ option.label }}</option>{% endfor %}</select></div><div class="form-group"><label for="guided_direction_date">Direction date</label><input id="guided_direction_date" name="direction_date" type="date" class="form-control" value="{{ item.direction_date }}" required></div><div class="form-group"><label for="guided_entered_by">Entered by</label><input id="guided_entered_by" name="direction_entered_by" type="text" class="form-control" value="{{ item.direction_entered_by }}" required></div></div>
       <details class="gainz-interview-details"><summary>Optional credential details</summary><div class="gainz-details-body gainz-inline-form-grid"><div class="form-group"><label for="guided_credential">Credential stated by user</label><input id="guided_credential" name="reviewer_credential" type="text" class="form-control" value="{{ item.reviewer_credential }}"></div><div class="form-group"><label for="guided_jurisdiction">Jurisdiction stated by user</label><input id="guided_jurisdiction" name="reviewer_jurisdiction" type="text" class="form-control" value="{{ item.reviewer_jurisdiction }}"></div></div></details>
-      <label class="gainz-network-consent" for="guided_professional_attestation"><input id="guided_professional_attestation" class="gainz-native-checkbox" type="checkbox" name="professional_attestation" value="yes" {% if item.professional_attestation %}checked{% endif %} required><span>I am recording the named professional's direction. Crypto Gains App does not verify identity or credentials, and any conservative assumption may overstate tax.</span></label>
+      <label class="gainz-network-consent" for="guided_professional_attestation"><input id="guided_professional_attestation" class="gainz-native-checkbox" type="checkbox" name="professional_attestation" value="yes" {% if item.professional_attestation %}checked{% endif %} required><span>I am recording the named professional's direction. BasisTrace does not verify identity or credentials, and any conservative assumption may overstate tax.</span></label>
     </div>
     <p class="gainz-inline-error" role="alert" data-professional-error hidden></p>
     <div class="gainz-sticky-actions"><button class="btn btn-link" type="button" data-professional-back>Back</button><button class="btn btn-primary" type="button" data-professional-next>Continue</button><button class="btn btn-primary" type="submit" name="workflow_action" value="preview" data-professional-preview hidden>Review calculation impact</button></div>
@@ -131,7 +131,7 @@
     <h2>Record this outcome?</h2><p><strong>{{ selected_decision_label }}</strong> will be saved in the work order and packet status. It does not silently create basis, proceeds, or a filing-ready result.</p>
     {% if selected_decision in ['fork_airdrop_basis', 'already_in_filed_totals'] %}<div class="form-group"><label for="guided_support_reference">Supporting evidence reference</label><input id="guided_support_reference" name="evidence_reference" type="text" class="form-control" value="{{ item.evidence_reference }}" required></div>{% endif %}
     <div class="form-group"><label for="guided_gap_note">Optional note</label><textarea id="guided_gap_note" name="note" class="form-control" rows="3">{{ item.review_note }}</textarea></div>
-    {% if selected_decision == 'needs_research' and item.blocker_type == 'Missing acquisition basis' %}<details class="gainz-interview-details"><summary>Records truly cannot be found</summary><div class="gainz-details-body"><p>A conservative $0-basis scenario is available only after a tax professional directs the treatment. Crypto Gains App will show the exact before-and-after calculation before applying it.</p><a class="btn btn-outline-warning" href="{{ url_for('export_blueprint.review_queue', guided=1, item_id=item.item_id, decision='conservative_max_gain') }}">Record professional direction</a></div></details>{% endif %}
+    {% if selected_decision == 'needs_research' and item.blocker_type == 'Missing acquisition basis' %}<details class="gainz-interview-details"><summary>Records truly cannot be found</summary><div class="gainz-details-body"><p>A conservative $0-basis scenario is available only after a tax professional directs the treatment. BasisTrace will show the exact before-and-after calculation before applying it.</p><a class="btn btn-outline-warning" href="{{ url_for('export_blueprint.review_queue', guided=1, item_id=item.item_id, decision='conservative_max_gain') }}">Record professional direction</a></div></details>{% endif %}
     <div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('export_blueprint.review_queue', guided=1, item_id=item.item_id) }}">Back</a><button class="btn btn-primary" type="submit" name="workflow_action" value="apply">Record outcome and continue</button></div>
   </form>
 
@@ -140,7 +140,7 @@
     <input type="hidden" name="guided" value="1"><input type="hidden" name="item_id" value="{{ item.item_id }}">
     <h2>{{ item.review_question }}</h2>
     <fieldset class="gainz-choice-list"><legend class="sr-only">Choose a supported outcome</legend>{% for choice in choices %}{% if choice.value not in ['conservative_max_gain', 'resolved', 'zero_basis_cpa_review'] %}<label class="gainz-choice-option"><input type="radio" name="decision" value="{{ choice.value }}" required><span><strong>{{ choice.label }}</strong></span></label>{% endif %}{% endfor %}</fieldset>
-    <details class="gainz-interview-details"><summary>Why Crypto Gains App is asking</summary><div class="gainz-details-body"><p>{{ item.why_it_matters }}</p>{% if item.professional_review_options %}<ul>{% for option in item.professional_review_options %}<li><strong>{{ option[0] }}</strong>: {{ option[1] }}</li>{% endfor %}</ul>{% endif %}</div></details>
+    <details class="gainz-interview-details"><summary>Why BasisTrace is asking</summary><div class="gainz-details-body"><p>{{ item.why_it_matters }}</p>{% if item.professional_review_options %}<ul>{% for option in item.professional_review_options %}<li><strong>{{ option[0] }}</strong>: {{ option[1] }}</li>{% endfor %}</ul>{% endif %}</div></details>
     <div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Back</a><button class="btn btn-primary" type="submit" name="workflow_action" value="configure">Save and continue</button></div>
   </form>
   {% endif %}

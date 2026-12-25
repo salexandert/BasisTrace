@@ -1,41 +1,41 @@
 # Importer Coverage And Economic Fields
 
-Crypto Gains App treats source economics as accounting data, not display-only metadata. Every imported buy or disposition should retain the source quantity, gross USD value, fee amount and currency, total cost or net proceeds, timestamp, source row, and source transaction ID when the file provides them.
+BasisTrace treats source economics as accounting data, not display-only metadata. Every imported buy or disposition should retain the source quantity, gross USD value, fee amount and currency, total cost or net proceeds, timestamp, source row, and source transaction ID when the file provides them.
 
-The **Import > Confirm Imported Values** step shows what Crypto Gains App understood. The same rows are exported to `01_reports/import_economics.csv` in an audit packet and to the `Import Economics` workbook sheet.
+The **Import > Confirm Imported Values** step shows what BasisTrace understood. The same rows are exported to `01_reports/import_economics.csv` in an audit packet and to the `Import Economics` workbook sheet.
 
 ## Coverage Matrix
 
 | Source workflow | Detection | Quantity | Gross USD | Fee | Net tax value | Source trace | Important limits |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Cash App | Native | Yes | `Amount` | `Fee` and currency | `Net Amount`; buy fees increase total cost and sale fees reduce proceeds | Source row and transaction ID | For withdrawals/sends, Crypto Gains App compares quantity times asset price with the source net amount after fees and preserves gross, fee, and net separately. Review zero-dollar withdrawals as transfer/classification questions. |
+| Cash App | Native | Yes | `Amount` | `Fee` and currency | `Net Amount`; buy fees increase total cost and sale fees reduce proceeds | Source row and transaction ID | For withdrawals/sends, BasisTrace compares quantity times asset price with the source net amount after fees and preserves gross, fee, and net separately. Review zero-dollar withdrawals as transfer/classification questions. |
 | Coinbase retail | Native | Yes | `Subtotal` | `Fees and/or Spread` and price currency | `Total (inclusive of fees and/or spread)` is authoritative for tax cost or proceeds | Source row, ID, and notes | Subtotal, fee/spread, and total provenance are preserved. Sign or spread presentation alone does not create a false repair warning. |
-| Coinbase official raw dual-leg export | Native with required preview | Both acquired and disposed quantities | Disposed-leg `Proceeds (excl. fees and/or spread) (USD)` | Included in the source-reported basis/proceeds fields when Coinbase does not provide a separate fee column | Acquired-leg `Cost Basis (incl. fees and/or spread) (USD)` and disposed-leg proceeds remain separate | Source row, transaction ID, notes, and acquired/disposed leg | Crypto Gains App shows source-row count, resulting legs, per-asset/type quantities, basis, proceeds, warnings, and skipped rows before commit. Fiat-only or unsupported rows remain unimported with a receipt. |
-| Coinbase Convert | Native split into disposal and acquisition rows | Yes, both assets | Conversion subtotal | Preserved on the disposal side | Disposal net is preserved | Both rows retain the source row, ID, and note | When a fee exists, the acquired side remains an economic warning because Crypto Gains App will not silently choose how that fee affects acquired-asset basis. |
+| Coinbase official raw dual-leg export | Native with required preview | Both acquired and disposed quantities | Disposed-leg `Proceeds (excl. fees and/or spread) (USD)` | Included in the source-reported basis/proceeds fields when Coinbase does not provide a separate fee column | Acquired-leg `Cost Basis (incl. fees and/or spread) (USD)` and disposed-leg proceeds remain separate | Source row, transaction ID, notes, and acquired/disposed leg | BasisTrace shows source-row count, resulting legs, per-asset/type quantities, basis, proceeds, warnings, and skipped rows before commit. Fiat-only or unsupported rows remain unimported with a receipt. |
+| Coinbase Convert | Native split into disposal and acquisition rows | Yes, both assets | Conversion subtotal | Preserved on the disposal side | Disposal net is preserved | Both rows retain the source row, ID, and note | When a fee exists, the acquired side remains an economic warning because BasisTrace will not silently choose how that fee affects acquired-asset basis. |
 | Coinbase Pro / GDAX fills | Native | `size` | `total`, with price fallback | `fee` and `price/fee/total unit` | Buy fee increases cost; sale fee reduces proceeds | Source row and trade ID | A non-USD fee is preserved but blocks readiness until a supported USD value is supplied. |
-| Ledger Live operations | Native with required preview | `Operation Amount` | Not inferred | `Operation Fees` in the crypto asset named by `Currency Ticker` | Not inferred | Source row, operation hash, account name, and account xpub | `IN` becomes Receive and `OUT` becomes Send. Crypto Gains App preserves the crypto-denominated fee and does not invent USD cost, proceeds, or fee value. |
+| Ledger Live operations | Native with required preview | `Operation Amount` | Not inferred | `Operation Fees` in the crypto asset named by `Currency Ticker` | Not inferred | Source row, operation hash, account name, and account xpub | `IN` becomes Receive and `OUT` becomes Send. BasisTrace preserves the crypto-denominated fee and does not invent USD cost, proceeds, or fee value. |
 | Kraken trade export | Advanced Import / Column Mapping | Map `vol` | Map `cost` | Map `fee` and quote currency | Derived from mapped gross and fee | Source row; map `txid` as transaction ID | Kraken is a tested mapping template, not a native auto-detected parser. Confirm the header and every mapped economic field. |
-| Other CSVs | Advanced Import / Column Mapping | Required mapping | Map subtotal, gross value, or spot price | Optional fee and fee-currency mapping | Map net/total when available; otherwise Crypto Gains App derives it only when gross and a USD fee are supported | Source row and optional transaction ID/notes | If a fee is crypto-denominated or gross, fee, and net do not reconcile, Crypto Gains App preserves the source value and blocks readiness rather than guessing. |
+| Other CSVs | Advanced Import / Column Mapping | Required mapping | Map subtotal, gross value, or spot price | Optional fee and fee-currency mapping | Map net/total when available; otherwise BasisTrace derives it only when gross and a USD fee are supported | Source row and optional transaction ID/notes | If a fee is crypto-denominated or gross, fee, and net do not reconcile, BasisTrace preserves the source value and blocks readiness rather than guessing. |
 
 ## Sign And Fee Rules
 
-- Crypto Gains App normalizes source signs by transaction type and stores asset quantity as a positive magnitude.
+- BasisTrace normalizes source signs by transaction type and stores asset quantity as a positive magnitude.
 - A USD acquisition fee increases total cost.
 - A USD disposition fee reduces net proceeds.
 - Fees are included exactly once in Form 8949-style calculations.
-- A crypto-denominated fee is retained with its source currency. Crypto Gains App does not invent a USD conversion; the row remains a review blocker.
-- A derived value is labeled as calculated. Crypto Gains App does not describe a proportional allocation as directly source-reported.
+- A crypto-denominated fee is retained with its source currency. BasisTrace does not invent a USD conversion; the row remains a review blocker.
+- A derived value is labeled as calculated. BasisTrace does not describe a proportional allocation as directly source-reported.
 
 ## Input Integrity Gate
 
-- Crypto Gains App reads CSV cells as source text before converting quantities or money. Small decimal quantities and scientific notation must resolve to the same value.
-- When a source provides quantity, unit price, and total USD value, Crypto Gains App compares `quantity x price` with the source total using a documented tolerance.
-- A material disagreement is an **input reliability blocker**, not an ordinary warning. Crypto Gains App suppresses Form 8949 and year-level calculated comparisons until the source is corrected or re-imported.
-- When input reliability is blocked, Crypto Gains App also withholds populated Gains and Sales workbook sheets. A `Calculations Suppressed` sheet explains why; unresolved rows never appear as implicit `$0`-basis gains.
+- BasisTrace reads CSV cells as source text before converting quantities or money. Small decimal quantities and scientific notation must resolve to the same value.
+- When a source provides quantity, unit price, and total USD value, BasisTrace compares `quantity x price` with the source total using a documented tolerance.
+- A material disagreement is an **input reliability blocker**, not an ordinary warning. BasisTrace suppresses Form 8949 and year-level calculated comparisons until the source is corrected or re-imported.
+- When input reliability is blocked, BasisTrace also withholds populated Gains and Sales workbook sheets. A `Calculations Suppressed` sheet explains why; unresolved rows never appear as implicit `$0`-basis gains.
 - Every imported, transformed, duplicate, unsupported, or skipped row receives a source-row receipt with file hash, row number, source transaction ID, interpreted quantity, outcome, and reason. The receipt is saved in revisions and exported as `01_reports/import_row_receipts.csv`.
-- For Coinbase dual-leg rows, Crypto Gains App preserves the common source transaction ID and labels each resulting transaction as the acquired or disposed leg.
-- Coinbase official raw and Ledger Live confirmation commits the exact normalized row payload shown in preview. Crypto Gains App verifies the source hash and expected result count before saving.
-- A failed native confirmation or a mapped import that produces zero valid transactions is transactional: Crypto Gains App restores transactions, warnings, receipts, review decisions, and revision state, then reports one source-level failure.
+- For Coinbase dual-leg rows, BasisTrace preserves the common source transaction ID and labels each resulting transaction as the acquired or disposed leg.
+- Coinbase official raw and Ledger Live confirmation commits the exact normalized row payload shown in preview. BasisTrace verifies the source hash and expected result count before saving.
+- A failed native confirmation or a mapped import that produces zero valid transactions is transactional: BasisTrace restores transactions, warnings, receipts, review decisions, and revision state, then reports one source-level failure.
 
 ## Release-Gate Fixtures
 
@@ -54,4 +54,4 @@ The tests also verify the split between documented FIFO basis and an exact unsup
 3. Resolve every economic warning or leave it documented as a draft blocker.
 4. Review `import_economics.csv` with the source files and a qualified tax professional before filing.
 
-Crypto Gains App provides reconciliation workpapers, not tax, legal, accounting, or filing advice.
+BasisTrace provides reconciliation workpapers, not tax, legal, accounting, or filing advice.

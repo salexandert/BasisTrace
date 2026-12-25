@@ -370,7 +370,7 @@ def get_pdf_totals_review(record):
         return withhold('No clearly labeled amounts were found beneath an explicit tax year on the same page. Review the source manually.')
     fields = {field: value for field, (value, _) in blocks[0].items()}
     if any(fields != {field: value for field, (value, _) in block.items()} for block in blocks[1:]):
-        return withhold('The PDF contains separate or conflicting amounts. Crypto Gains App did not combine them into one set of totals.')
+        return withhold('The PDF contains separate or conflicting amounts. BasisTrace did not combine them into one set of totals.')
     if {'reported_proceeds', 'reported_cost_basis', 'reported_gain_loss'} <= fields.keys():
         if (Decimal(str(fields['reported_proceeds'])) - Decimal(str(fields['reported_cost_basis']))
                 != Decimal(str(fields['reported_gain_loss']))):

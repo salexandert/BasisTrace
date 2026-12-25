@@ -119,7 +119,7 @@ def guided_sources_signature(transactions):
         documented_prefix = "Gainz professional documented disposition from "
         if source.startswith(documented_prefix):
             source = source[len(documented_prefix):].strip()
-        source = source or "Crypto Gains App manual entry"
+        source = source or "BasisTrace manual entry"
         source_counts[source] = source_counts.get(source, 0) + 1
 
     source_rows = [
@@ -316,7 +316,7 @@ def _stage_prompt(number, facts, audit_readiness):
     if number == 2:
         return {
             "question": "What crypto assets do you hold today?",
-            "why": "Crypto Gains App compares your declared quantities with imported activity to find missing transfers or disposals.",
+            "why": "BasisTrace compares your declared quantities with imported activity to find missing transfers or disposals.",
             "action": "Enter current holdings",
         }
     if number == 3:
@@ -332,7 +332,7 @@ def _stage_prompt(number, facts, audit_readiness):
         year = facts["open_tax_years"][0] if facts["open_tax_years"] else "the next year"
         return {
             "question": f"What tax evidence do you have for {year}?",
-            "why": "Crypto Gains App keeps calculated totals, filed-return evidence, and payment evidence separate.",
+            "why": "BasisTrace keeps calculated totals, filed-return evidence, and payment evidence separate.",
             "action": "Review tax evidence",
         }
     if number == 5:
@@ -342,7 +342,7 @@ def _stage_prompt(number, facts, audit_readiness):
             "action": "Review results",
         }
     return {
-        "question": "What should Crypto Gains App generate for this review?",
+        "question": "What should BasisTrace generate for this review?",
         "why": audit_readiness.get("summary") or "Review readiness and packet contents before generating files.",
         "action": "Review export options",
     }

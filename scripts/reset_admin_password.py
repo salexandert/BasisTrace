@@ -15,19 +15,19 @@ def main():
     try:
         result = reset_local_login()
     except Exception as exc:
-        print(f"Could not reset the Crypto Gains App local login: {exc}")
-        print("Close Crypto Gains App first if the local database is busy, then try again.")
+        print(f"Could not reset the BasisTrace local login: {exc}")
+        print("Close BasisTrace first if the local database is busy, then try again.")
         return 1
 
-    print("Crypto Gains App local login reset.")
+    print("BasisTrace local login reset.")
     print(f"Local login accounts removed: {result.accounts_removed}")
     print("")
-    print("Start or reload Crypto Gains App and open the login page.")
-    print("Crypto Gains App will ask you to choose a new local username and password.")
+    print("Start or reload BasisTrace and open the login page.")
+    print("BasisTrace will ask you to choose a new local username and password.")
     print("No temporary or default password was created.")
     print("")
     print(
-        "This only resets the Crypto Gains App browser login. It does not delete, encrypt, or "
+        "This only resets the BasisTrace browser login. It does not delete, encrypt, or "
         "protect local CSV, XLSX, save, export, or audit packet files."
     )
     return 0

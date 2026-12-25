@@ -7,18 +7,18 @@
   <header class="gainz-interview-heading">
     <p class="gainz-question-count">Stage 5: Results</p>
     {% if question == 'price' %}
-    <h1 id="results-title">How should Crypto Gains App value your declared holdings?</h1>
+    <h1 id="results-title">How should BasisTrace value your declared holdings?</h1>
     <p>Choose whether to enter prices offline, request public market prices, or review the results without a current-value estimate.</p>
     {% else %}
     <h1 id="results-title">What do your declared holdings show{% if holdings_performance.balance_cutoff %} for {{ holdings_performance.balance_cutoff }}{% endif %}?</h1>
-    <p>This is Crypto Gains App's best documented estimate using your declared quantities, saved prices, and supported remaining acquisition lots.</p>
+    <p>This is BasisTrace's best documented estimate using your declared quantities, saved prices, and supported remaining acquisition lots.</p>
     {% endif %}
   </header>
   {% if holdings_performance.balance_scope_note %}<p class="gainz-inline-note">{{ holdings_performance.balance_scope_note }}</p>{% endif %}
 
   {% if price_status == 'network_acknowledgement_required' %}
   <div class="gainz-inline-error" role="alert" tabindex="-1" data-focus-on-load>
-    Confirm the public-price request before Crypto Gains App connects to Coinbase Exchange.
+    Confirm the public-price request before BasisTrace connects to Coinbase Exchange.
   </div>
   {% elif price_status == 'invalid' %}
   <div class="gainz-inline-error" role="alert" tabindex="-1" data-focus-on-load>
@@ -28,7 +28,7 @@
   <div class="gainz-inline-error" role="alert" tabindex="-1" data-focus-on-load>Enter at least one USD price, or choose another valuation option.</div>
   {% elif price_status == 'refresh_failed' %}
   <div class="gainz-inline-error" role="alert" tabindex="-1" data-focus-on-load>
-    Crypto Gains App could not retrieve public prices. Your saved data was not changed. Enter prices manually or continue without a current estimate.
+    BasisTrace could not retrieve public prices. Your saved data was not changed. Enter prices manually or continue without a current estimate.
   </div>
   {% elif price_status == 'saved' %}
   <div class="gainz-inline-success" role="status">Saved {{ updated }} manual price{% if updated != '1' %}s{% endif %} locally.</div>
@@ -38,7 +38,7 @@
     {% for row in public_price_rows %}<small class="gainz-price-receipt">{{ row.asset }}: {{ row.current_price_display }} from {{ row.price_source }}, {{ row.price_as_of }}</small>{% endfor %}
   </div>
   {% elif price_status == 'skipped' %}
-  <div class="gainz-inline-note" role="status">Current-price estimation was skipped. Crypto Gains App will not label an old imported price as today's value.</div>
+  <div class="gainz-inline-note" role="status">Current-price estimation was skipped. BasisTrace will not label an old imported price as today's value.</div>
   {% endif %}
 
   {% if not holdings_performance.has_holdings_declaration %}
@@ -67,7 +67,7 @@
   </div>
   {% elif question == 'price' %}
   <div class="gainz-question-panel" data-price-choice-panel>
-    <p class="gainz-question-why"><strong>Why Crypto Gains App asks:</strong> a current price is needed to estimate what your declared holdings may be worth now. It does not change filed gains or losses.</p>
+    <p class="gainz-question-why"><strong>Why BasisTrace asks:</strong> a current price is needed to estimate what your declared holdings may be worth now. It does not change filed gains or losses.</p>
     <fieldset class="gainz-choice-list">
       <legend class="sr-only">Choose a current price method</legend>
       <label class="gainz-choice-option">
@@ -76,7 +76,7 @@
       </label>
       <label class="gainz-choice-option">
         <input type="radio" name="price_method" value="public">
-        <span><strong>Request public prices</strong><small>Crypto Gains App will contact Coinbase Exchange only after you confirm.</small></span>
+        <span><strong>Request public prices</strong><small>BasisTrace will contact Coinbase Exchange only after you confirm.</small></span>
       </label>
       <label class="gainz-choice-option">
         <input type="radio" name="price_method" value="skip">
@@ -110,7 +110,7 @@
         <input id="results_network_acknowledged" class="gainz-native-checkbox" type="checkbox" name="network_acknowledged" value="1">
         <label for="results_network_acknowledged">Allow this one public price request to Coinbase Exchange</label>
       </div>
-      <p class="text-muted">Crypto Gains App sends public asset symbols such as BTC-USD. It does not send quantities, transactions, holdings, tax records, or evidence files.</p>
+      <p class="text-muted">BasisTrace sends public asset symbols such as BTC-USD. It does not send quantities, transactions, holdings, tax records, or evidence files.</p>
       <div class="gainz-sticky-actions">
         <a class="btn btn-link" href="{{ url_for('tax_filing_review_blueprint.index', guided=1) }}">Back</a>
         <button class="btn btn-primary" type="submit" data-network-submit disabled>Request prices and review results</button>
@@ -118,7 +118,7 @@
     </form>
 
     <form class="gainz-price-method" data-price-method="skip" method="POST" action="{{ url_for('results_blueprint.skip_prices') }}" hidden>
-      <p>Crypto Gains App will continue without presenting an old transaction price as today's value.</p>
+      <p>BasisTrace will continue without presenting an old transaction price as today's value.</p>
       <div class="gainz-sticky-actions">
         <a class="btn btn-link" href="{{ url_for('tax_filing_review_blueprint.index', guided=1) }}">Back</a>
         <button class="btn btn-primary" type="submit">Continue without a current estimate</button>
@@ -218,7 +218,7 @@
   <details class="gainz-interview-details gainz-conservative-scenario">
     <summary>Review an optional conservative unknown-basis scenario</summary>
     <p>If unsupported declared holdings were treated as having $0 documented basis, the estimated value minus supported cost would be {{ holdings_performance.conservative_gain_estimate_display }}.</p>
-    <p><strong>This is not a filing position, a resolved basis claim, or Crypto Gains App's recommended default.</strong> Use it only as a clearly labeled review scenario when source history cannot be supported and professional direction is still needed.</p>
+    <p><strong>This is not a filing position, a resolved basis claim, or BasisTrace's recommended default.</strong> Use it only as a clearly labeled review scenario when source history cannot be supported and professional direction is still needed.</p>
   </details>
   {% endif %}
 
