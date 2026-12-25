@@ -539,7 +539,15 @@
           <button type="button" class="btn btn-primary" id="folder-confirm" disabled>Import selected files</button>
           <button type="button" class="btn btn-link" id="folder-cancel">Cancel</button>
           <div hidden id="folder-saved">
+            {% if guided_import %}
+            <form id="folder-finish" hidden method="POST" action="{{ url_for('import_transactions_blueprint.complete_guided_sources') }}">
+              <button class="btn btn-primary" type="submit">That's all I have for now</button>
+            </form>
+            <a class="btn btn-link" href="{{ url_for('import_transactions_blueprint.import_wizard', guided=1, add=1) }}">Add another file</a>
+            <a class="btn btn-link" href="{{ import_form_url }}">Review sources</a>
+            {% else %}
             <a class="btn btn-primary" href="{{ import_form_url }}">Review sources and continue</a>
+            {% endif %}
             <a class="btn btn-link" href="{{ url_for('history_blueprint.index') }}">Review or restore a revision</a>
           </div>
         </section>

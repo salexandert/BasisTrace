@@ -84,7 +84,13 @@
                 batch.forEach(e => { e.review.status = "Saved"; });
                 entries.forEach(e => { if (e.review?.token) e.review.status = "Excluded"; });
                 status.textContent = "Saved " + result.imported_count + " transactions from " + batch.length +
-                    " files in revision " + result.revision + ". Previous revision: " + (result.previous_revision ?? "none") + ".";
+                    " files in revision " + result.revision + ". Previous revision: " + (result.previous_revision ?? "none") +
+                    ". Files excluded: " + (entries.length - batch.length) + ".";
+                const finish = get("folder-finish");
+                if (finish) {
+                    finish.hidden = !result.can_confirm_sources;
+                    if (finish.hidden) status.textContent += " Review sources before continuing.";
+                }
                 saved.hidden = false;
                 cancel.hidden = confirm.hidden = true;
                 render(true);

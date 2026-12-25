@@ -750,6 +750,15 @@ def folder_import():
         if tokens:
             _ensure_fifo_after_data_change(case, result, 'folder import')
             result['revision'] = case.revision_num
+            # A receipt failure must not imply that the committed batch needs retrying.
+            result['can_confirm_sources'] = False
+            try:
+                summary = _data_source_summary(case)
+                result['can_confirm_sources'] = bool(
+                    summary['transaction_count'] and not summary['input_reliability_failure_count']
+                )
+            except Exception:
+                current_app.logger.warning('Folder saved; source review required before continuing.')
         return jsonify(result)
     except BatchChanged as exc:
         return jsonify(error=str(exc)), 409

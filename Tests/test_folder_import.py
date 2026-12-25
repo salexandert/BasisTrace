@@ -32,11 +32,24 @@ def test_folder_review(client):
     saved = batch(client, sources, tokens)
     assert saved.status_code == 200, saved.json
     assert saved.json['imported_count'] == 2
+    assert saved.json['can_confirm_sources'] is True
     assert len({r['retained_name'] for r in saved.json['files']}) == 2
     assert all('token' not in r for r in saved.json['files'])
     assert len(case.transactions) == before + 2
     assert batch(client, sources, tokens).status_code == 409
     assert len(case.transactions) == before + 2
+
+
+def test_folder_receipt_requires_reliable_sources(client):
+    sources = [ledger(1)]
+    token = batch(client, sources).json['files'][0]['token']
+    with patch('app.import_transactions.routes._data_source_summary', return_value={
+            'transaction_count': 1, 'input_reliability_failure_count': 1}):
+        saved = batch(client, sources, [token]).json
+        assert saved['imported_count'] == 1
+        assert saved['can_confirm_sources'] is False
+        response = client.post('/import_transactions/guided/complete_sources')
+        assert 'source_status=review_required' in response.location
 
 
 def test_folder_preview_does_not_retain_files_or_allow_stale_case(client):

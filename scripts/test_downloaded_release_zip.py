@@ -620,6 +620,8 @@ def check_folder_review(opener, base_url, temp_path):
     names = [r["retained_name"] for r in saved["files"]]
     if saved["imported_count"] != 4 or len(set(names)) != 3:
         raise AssertionError("Folder import lost distinct transactions or same-named sources.")
+    if saved.get("can_confirm_sources") is not True:
+        raise AssertionError("The valid synthetic folder receipt did not offer source confirmation.")
     for name, path in zip(names, paths):
         if sha256(temp_path / "uploads" / name) != sha256(path):
             raise AssertionError("Folder import changed the retained source bytes.")
