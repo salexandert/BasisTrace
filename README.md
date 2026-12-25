@@ -8,7 +8,7 @@ A sale appears in your exchange CSV, but the original purchase is missing. Basis
 
 [Download](https://basistrace.app/download/) | [View a sample CPA packet](https://basistrace.app/sample-packet/) | [Read the guides](https://basistrace.app/guides/)
 
-**Previously called Gainz.** The [stable release](https://github.com/salexandert/Gainz/releases/tag/v0.2.51) and [CPA pilot](https://github.com/salexandert/Gainz/releases/tag/pilot-v0.2.52) retain their original filenames. Check Coinbase withdrawals against sales and Cash App buys against skipped duplicates before relying on stable release totals.
+**Previously called Gainz.** The [stable release](https://github.com/salexandert/BasisTrace/releases/tag/v0.2.51) and [CPA pilot](https://github.com/salexandert/BasisTrace/releases/tag/pilot-v0.2.52) retain their original filenames. Check Coinbase withdrawals against sales and Cash App buys against skipped duplicates before relying on stable release totals.
 
 ![BasisTrace preview showing a synthetic gap review](docs/assets/screenshots/gainz-gap.jpg)
 
@@ -45,7 +45,7 @@ Always review outputs with a qualified tax professional before filing.
 ## Where To Start
 
 - Website: <https://basistrace.app>
-- GitHub Wiki walkthrough: <https://github.com/salexandert/Gainz/wiki>
+- GitHub Wiki walkthrough: <https://github.com/salexandert/BasisTrace/wiki>
 - Repo docs and guides: [docs/](docs/)
 - Click-by-click app walkthrough: [docs/user-walkthrough.md](docs/user-walkthrough.md)
 - Crypto cost basis learning guide: [docs/guides/crypto-cost-basis-learning.md](docs/guides/crypto-cost-basis-learning.md)
@@ -86,10 +86,10 @@ Source development and packaging require Python 3.10 or newer. Install the curre
 Public desktop packages are linked from the website download page with version, checksum, and SmartScreen notes:
 
 - Download page: <https://basistrace.app/download/>
-- Windows download: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-Windows.zip>
-- Windows checksum: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-Windows.zip.sha256>
-- macOS download: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-macOS.zip>
-- macOS checksum: <https://github.com/salexandert/Gainz/releases/latest/download/Gainz-macOS.zip.sha256>
+- Windows download: <https://github.com/salexandert/BasisTrace/releases/latest/download/Gainz-Windows.zip>
+- Windows checksum: <https://github.com/salexandert/BasisTrace/releases/latest/download/Gainz-Windows.zip.sha256>
+- macOS download: <https://github.com/salexandert/BasisTrace/releases/latest/download/Gainz-macOS.zip>
+- macOS checksum: <https://github.com/salexandert/BasisTrace/releases/latest/download/Gainz-macOS.zip.sha256>
 
 Extract the ZIP and open the included desktop app. The launcher starts the local server, shows the web interface link, and keeps your transaction data on your machine.
 
@@ -186,7 +186,7 @@ The audit packet includes root `README_FIRST.md`, `PACKET_STATUS.md`, `FOR_CPAS.
 
 ## Walkthrough and support
 
-[Explore the synthetic walkthrough](https://github.com/salexandert/Gainz/wiki). The screenshots preview the new branding and may differ from published packages.
+[Explore the synthetic walkthrough](https://github.com/salexandert/BasisTrace/wiki). The screenshots preview the new branding and may differ from published packages.
 
 BasisTrace is free to use. [Donations are optional](https://basistrace.app/donations/).
 

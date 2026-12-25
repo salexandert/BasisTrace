@@ -6,8 +6,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DOCS_ROOT = REPO_ROOT / "docs"
 DEFAULT_SITE_URL = "https://basistrace.app"
-REPO_URL = "https://github.com/salexandert/Gainz"
-RAW_REPO_URL = "https://raw.githubusercontent.com/salexandert/Gainz/main"
+REPO_URL = "https://github.com/salexandert/BasisTrace"
+RAW_REPO_URL = "https://raw.githubusercontent.com/salexandert/BasisTrace/main"
 WEBSITE_ROUTES = {
     "/",
     "/download/",

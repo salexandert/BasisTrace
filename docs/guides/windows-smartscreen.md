@@ -27,7 +27,7 @@ Microsoft references:
 Only proceed if you intentionally downloaded BasisTrace from an official source:
 
 - [basistrace.app download page]({{ '/download/' | relative_url }})
-- [BasisTrace GitHub Releases](https://github.com/salexandert/Gainz/releases)
+- [BasisTrace GitHub Releases](https://github.com/salexandert/BasisTrace/releases)
 
 Do not run a BasisTrace executable sent by email, chat, an ad, or an unrelated download site.
 

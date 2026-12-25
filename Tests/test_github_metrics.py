@@ -10,14 +10,14 @@ def test_release_download_snapshot_writes_daily_and_latest_json(tmp_path):
             "asset": "Gainz-Windows.zip",
             "downloads": 12,
             "updated_at": "2026-06-20T12:00:00Z",
-            "url": "https://github.com/salexandert/Gainz/releases/download/v0.2.16/Gainz-Windows.zip",
+            "url": "https://github.com/salexandert/BasisTrace/releases/download/v0.2.16/Gainz-Windows.zip",
         },
         {
             "release": "v0.2.16",
             "asset": "Gainz-macOS.zip",
             "downloads": 3,
             "updated_at": "2026-06-20T12:00:00Z",
-            "url": "https://github.com/salexandert/Gainz/releases/download/v0.2.16/Gainz-macOS.zip",
+            "url": "https://github.com/salexandert/BasisTrace/releases/download/v0.2.16/Gainz-macOS.zip",
         },
     ]
 

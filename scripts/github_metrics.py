@@ -16,7 +16,7 @@ import urllib.error
 import urllib.request
 
 
-DEFAULT_REPO = "salexandert/Gainz"
+DEFAULT_REPO = "salexandert/BasisTrace"
 API_ROOT = "https://api.github.com"
 DEFAULT_SNAPSHOT_DIR = "metrics/github-release-downloads"
 

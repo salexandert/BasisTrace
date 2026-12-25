@@ -27,4 +27,4 @@ Focused guides:
 
 Tax Evidence now includes a **Confirm Suggested Filed Totals** flow. BasisTrace can scan local CSV, XLSX, and readable PDF evidence for possible filed totals, then asks the user to confirm, edit, or mark the year as needs research before those numbers become recorded filed totals.
 
-For the visual screenshot walkthrough, start with [Using BasisTrace from import to audit packet](user-walkthrough.md). The [GitHub Wiki](https://github.com/salexandert/Gainz/wiki) is regenerated from these docs so the wiki, website, and repository stay aligned.
+For the visual screenshot walkthrough, start with [Using BasisTrace from import to audit packet](user-walkthrough.md). The [GitHub Wiki](https://github.com/salexandert/BasisTrace/wiki) is regenerated from these docs so the wiki, website, and repository stay aligned.

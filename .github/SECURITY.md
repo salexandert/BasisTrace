@@ -19,7 +19,7 @@ private transaction, tax, credential, or local-file data in a report.
 Use GitHub's private **Report a vulnerability** option on the BasisTrace Security
 page:
 
-https://github.com/salexandert/Gainz/security/advisories/new
+https://github.com/salexandert/BasisTrace/security/advisories/new
 
 Include only the minimum information needed to reproduce the issue:
 
