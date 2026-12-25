@@ -12,22 +12,62 @@
 {% block content %}
 <section class="gainz-interview" aria-labelledby="gap-question">
   {% if request.args.get('saved') == '1' %}<div class="gainz-inline-success" role="status">Decision saved locally.{% if item %} Review the next question below.{% else %} All guided items now have a recorded outcome; draft limitations remain visible.{% endif %}</div>{% endif %}
+  {% if request.args.get('lead_saved') == '1' %}<div class="gainz-inline-success" role="status">Evidence checklist status saved locally.</div>{% endif %}
   {% if request.args.get('prerequisite') == 'records_unknown' %}<div class="gainz-inline-note" role="status">First choose <strong>I do not know yet</strong> or send the gap to your tax professional. BasisTrace reveals conservative treatment only after the missing records are explicitly documented.</div>{% endif %}
   {% if save_error %}<div class="gainz-inline-error" role="alert" tabindex="-1" data-focus-on-load><strong>Decision not saved.</strong> {{ save_error }}</div>{% endif %}
+
+  {% if active_total > 1 or year_filter or impact_filter or quick_wins or sort_mode == 'original' %}
+  <form class="gainz-inline-note mb-3 d-flex flex-wrap align-items-end" method="GET" action="{{ url_for('export_blueprint.review_queue') }}" aria-label="Queue ranking and filters">
+    <input type="hidden" name="guided" value="1">
+    <div class="mr-3 mb-2">
+      <label for="queue-sort" class="d-block small font-weight-bold mb-1">Order</label>
+      <select id="queue-sort" name="sort" class="form-control form-control-sm">
+        <option value="leverage" {% if sort_mode != 'original' %}selected{% endif %}>Highest leverage first (recommended)</option>
+        <option value="original" {% if sort_mode == 'original' %}selected{% endif %}>Original order</option>
+      </select>
+    </div>
+    <div class="mr-3 mb-2">
+      <label for="queue-year" class="d-block small font-weight-bold mb-1">Tax year</label>
+      <select id="queue-year" name="year" class="form-control form-control-sm">
+        <option value="">All years</option>
+        {% for y in available_years %}<option value="{{ y }}" {% if year_filter == y %}selected{% endif %}>{{ y }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="mr-3 mb-2">
+      <label for="queue-impact" class="d-block small font-weight-bold mb-1">Estimated calculation impact</label>
+      <select id="queue-impact" name="impact" class="form-control form-control-sm">
+        <option value="" {% if not impact_filter %}selected{% endif %}>All (unknown kept visible)</option>
+        <option value="high" {% if impact_filter == 'high' %}selected{% endif %}>High ($1,000+)</option>
+        <option value="unknown" {% if impact_filter == 'unknown' %}selected{% endif %}>Unknown impact</option>
+        <option value="known" {% if impact_filter == 'known' %}selected{% endif %}>Known impact</option>
+      </select>
+    </div>
+    <div class="mr-3 mb-2">
+      <label class="small mb-0"><input type="checkbox" name="quick_wins" value="1" {% if quick_wins %}checked{% endif %}> Quick wins only</label>
+    </div>
+    <div class="mb-2">
+      <button type="submit" class="btn btn-outline-primary btn-sm">Apply</button>
+      {% if year_filter or impact_filter or quick_wins or sort_mode == 'original' %}
+      <a class="btn btn-link btn-sm" href="{{ url_for('export_blueprint.review_queue', guided=1) }}">Reset</a>
+      {% endif %}
+    </div>
+  </form>
+  {% endif %}
 
   {% if item %}
   <header class="gainz-interview-heading">
     <p class="gainz-question-count">{{ unreviewed_count }} item{% if unreviewed_count != 1 %}s{% endif %} awaiting a decision &middot; {{ deferred_count }} documented for follow-up</p>
     <h1 id="gap-question">{{ item.review_title }}</h1>
     <p>{{ item.why_it_matters }}</p>
+    {% if item.ranking_reason %}<p class="small text-muted"><strong>Why this item is next:</strong> {{ item.ranking_reason }}</p>{% endif %}
   </header>
 
   <div class="gainz-gap-evidence" aria-label="Minimum evidence for this gap">
     {% if item.asset %}<div><span>Asset</span><strong>{{ item.asset }}</strong></div>{% endif %}
     {% if item.date %}<div><span>Event date</span><strong>{{ item.date }}</strong></div>{% endif %}
-    {% if item.quantity %}<div><span>Unresolved quantity</span><strong>{{ item.quantity }} {{ item.asset }}</strong></div>{% endif %}
-    {% if item.sale_split %}<div><span>Supported quantity</span><strong>{{ '%.8f'|format(item.sale_split.supported_quantity) }} {{ item.asset }}</strong></div><div><span>Allocated net proceeds</span><strong>${{ '%.2f'|format(item.sale_split.unresolved_proceeds) }}</strong></div>{% endif %}
-    {% if item.source_file %}<div><span>Source</span><strong>{{ item.source_file }}</strong></div>{% endif %}
+    {% if item.quantity %}<div><span>Unsupported quantity</span><strong>{{ item.quantity }} {{ item.asset }}</strong></div>{% endif %}
+    {% if item.sale_split %}<div><span>Supported quantity</span><strong>{{ '%.8f'|format(item.sale_split.supported_quantity) }} {{ item.asset }}</strong></div><div><span>Transaction value (net)</span><strong>${{ '%.2f'|format(item.sale_split.full_net) }}</strong></div><div><span>Supported calc-change estimate (not tax owed)</span><strong>Up to ${{ '%.2f'|format(item.sale_split.unresolved_proceeds) }}</strong></div>{% elif not item.impact_known %}<div><span>Estimated calculation impact</span><strong>Unknown (never ranked as $0)</strong></div>{% endif %}
+    {% if item.source_file %}<div><span>Source</span><strong>{{ item.source_file }}{% if item.source_row %}, row {{ item.source_row }}{% endif %}</strong></div>{% endif %}
   </div>
 
   {% if item.holdings_comparison %}
@@ -54,6 +94,36 @@
       </dl>
       <p><small>This is comparison evidence only. Filed totals do not replace missing source records or prove acquisition basis.</small></p>
       {% endif %}
+    </div>
+  </details>
+  {% endif %}
+
+  {% if item.evidence_leads %}
+  <details class="gainz-interview-details" id="lot-evidence-checklist" open>
+    <summary>Lot-specific evidence checklist (mark each lead Found, Not available, or Ask my CPA)</summary>
+    <div class="gainz-details-body">
+      <p class="small text-muted">Check lot-level records first (trade confirmations, email receipts, legacy statements), then compare against prior Form 8949 detail and Schedule D summaries. Aggregate filed totals stay separate from lot-level evidence.</p>
+      <ol class="pl-3 mb-0">
+        {% for lead in item.evidence_leads %}
+        <li class="mb-2">
+          <div><strong>{{ lead.label }}</strong> <span class="badge badge-light border">{{ lead.status_label }}</span></div>
+          <div class="small text-muted">{{ lead.guidance }}</div>
+          <form method="POST" action="{{ url_for('export_blueprint.review_queue_lead') }}" class="mt-1 d-flex flex-wrap align-items-center">
+            <input type="hidden" name="guided" value="1">
+            <input type="hidden" name="item_id" value="{{ item.item_id }}">
+            <input type="hidden" name="lead_key" value="{{ lead.lead_key }}">
+            <input type="hidden" name="lead_label" value="{{ lead.label }}">
+            <input type="hidden" name="sort" value="{{ sort_mode }}">
+            <input type="hidden" name="year" value="{{ year_filter }}">
+            <input type="hidden" name="impact" value="{{ impact_filter }}">
+            {% if quick_wins %}<input type="hidden" name="quick_wins" value="1">{% endif %}
+            {% for code, label in [('found', 'Found'), ('not_available', 'Not available'), ('ask_cpa', 'Ask my CPA')] %}
+            <button type="submit" name="lead_status" value="{{ code }}" class="btn btn-sm mr-1 mb-1 {{ 'btn-primary' if lead.status == code else 'btn-outline-primary' }}">{{ label }}</button>
+            {% endfor %}
+          </form>
+        </li>
+        {% endfor %}
+      </ol>
     </div>
   </details>
   {% endif %}
@@ -139,9 +209,14 @@
   <form class="gainz-question-panel" method="POST" action="{{ url_for('export_blueprint.review_queue_save') }}">
     <input type="hidden" name="guided" value="1"><input type="hidden" name="item_id" value="{{ item.item_id }}">
     <h2>{{ item.review_question }}</h2>
-    <fieldset class="gainz-choice-list"><legend class="sr-only">Choose a supported outcome</legend>{% for choice in choices %}{% if choice.value not in ['conservative_max_gain', 'resolved', 'zero_basis_cpa_review'] %}<label class="gainz-choice-option"><input type="radio" name="decision" value="{{ choice.value }}" required><span><strong>{{ choice.label }}</strong></span></label>{% endif %}{% endfor %}</fieldset>
-    <details class="gainz-interview-details"><summary>Why BasisTrace is asking</summary><div class="gainz-details-body"><p>{{ item.why_it_matters }}</p>{% if item.professional_review_options %}<ul>{% for option in item.professional_review_options %}<li><strong>{{ option[0] }}</strong>: {{ option[1] }}</li>{% endfor %}</ul>{% endif %}</div></details>
-    <div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Back</a><button class="btn btn-primary" type="submit" name="workflow_action" value="configure">Save and continue</button></div>
+    <fieldset class="gainz-choice-list"><legend class="sr-only">Choose a supported outcome</legend>{% for choice in choices %}{% if choice.value not in ['conservative_max_gain', 'resolved', 'zero_basis_cpa_review', 'ignored_for_draft'] %}<label class="gainz-choice-option"><input type="radio" name="decision" value="{{ choice.value }}" required><span><strong>{{ choice.label }}</strong></span></label>{% endif %}{% endfor %}</fieldset>
+    <details class="gainz-interview-details"><summary>Why am I seeing this?</summary><div class="gainz-details-body"><p>{{ item.why_it_matters }}</p><p class="small text-muted">Source citation: {{ item.source_file or 'Case summary' }}{% if item.source_row %}, row {{ item.source_row }}{% endif %}{% if item.date %} &middot; Event date: {{ item.date }}{% endif %}.</p>{% if item.professional_review_options %}<ul>{% for option in item.professional_review_options %}<li><strong>{{ option[0] }}</strong>: {{ option[1] }}</li>{% endfor %}</ul>{% endif %}</div></details>
+    <details class="gainz-interview-details"><summary>What record would help?</summary><div class="gainz-details-body"><p>{{ item.next_action }}</p><p>Use the lot-specific evidence checklist above to mark each lead Found, Not available, or Ask my CPA.</p></div></details>
+    <div class="gainz-sticky-actions">
+      <a class="btn btn-link" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Back</a>
+      <button class="btn btn-outline-primary" type="submit" name="workflow_action" value="quick_unknown" formnovalidate>I don't know yet — save retrieval task &amp; move on</button>
+      <button class="btn btn-primary" type="submit" name="workflow_action" value="configure">Save and continue</button>
+    </div>
   </form>
   {% endif %}
 

@@ -131,6 +131,32 @@
     color: #fff !important;
 }
 
+.btn-outline-primary,
+.btn-outline-primary:focus {
+    background-color: #fff !important;
+    border: 2px solid #18538e !important;
+    color: #18538e !important;
+}
+
+.btn-outline-primary:hover {
+    background-color: #18538e !important;
+    border-color: #18538e !important;
+    color: #fff !important;
+}
+
+.btn-outline-info,
+.btn-outline-info:focus {
+    background-color: #fff !important;
+    border: 2px solid #0b5f59 !important;
+    color: #0b5f59 !important;
+}
+
+.btn-outline-info:hover {
+    background-color: #0b5f59 !important;
+    border-color: #0b5f59 !important;
+    color: #fff !important;
+}
+
 .alert-warning {
     background-color: #fff3cd !important;
     border-color: #d39e00 !important;
@@ -1411,6 +1437,7 @@
   font-size: 20px;
   font-weight: 700;
   gap: 10px;
+  white-space: nowrap;
 }
 
 .gainz-guided-brand:hover,
@@ -1436,6 +1463,7 @@
   color: #42534a;
   font-size: 14px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .gainz-local-status i {
@@ -4019,9 +4047,17 @@
     outline-offset: 3px;
 }
 dialog#movement-help {
-    margin: 0 0 0 auto;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: auto;
+    margin: 0;
     height: 100%;
     max-height: 100%;
+    z-index: 1050;
+    background: #fff;
+    box-shadow: -8px 0 24px rgba(10, 36, 31, .18);
     overflow-wrap: anywhere;
 }
 #movement-help #movement-citation {

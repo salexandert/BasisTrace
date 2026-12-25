@@ -43,7 +43,7 @@ class Config(object):
     STORE_URL = os.environ.get('GAINZ_STORE_URL', 'https://basistrace.app')
     SUPPORT_URL = os.environ.get(
         'GAINZ_SUPPORT_URL',
-        'https://cash.app/$SAl3xander'
+        'https://basistrace.app/donations/'
     )
     BTC_RECEIVE_ADDRESS = os.environ.get(
         'GAINZ_BTC_RECEIVE_ADDRESS',

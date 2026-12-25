@@ -1,3 +1,4 @@
+from decimal import Decimal, InvalidOperation
 import csv
 import datetime
 import os
@@ -151,7 +152,7 @@ def _read_csv_row_details(source_name, row_number, transactions=None):
             or get_row_value(row, lookup, "subtotal", "")
         )
         asset = normalize_asset_symbol(raw_asset)
-        quantity = str(parse_quantity_value(raw_quantity)) if raw_quantity != "" else ""
+        quantity = _format_exact_quantity(raw_quantity) if raw_quantity != "" else ""
         # Dual-leg native exports do not have the generic asset/quantity columns.
         if analysis.get('detected_format') == 'coinbase_raw':
             leg = next((item for item in analysis.get('_normalized_rows', []) if item.get('Source Row') == row_number), None)
@@ -289,11 +290,50 @@ def _quantities_match(left_quantity, right_quantity):
     return absolute_delta / larger <= 0.001
 
 
-def _format_quantity(value):
+def _format_exact_quantity(value):
+    if value in (None, ""):
+        return ""
+    text = str(value).strip().replace(",", "")
+    if not text:
+        return ""
     try:
-        return f"{float(value):.12f}".rstrip("0").rstrip(".")
-    except (TypeError, ValueError):
-        return str(value or "")
+        dec = abs(Decimal(text))
+        formatted = format(dec.normalize(), "f")
+        if "." in formatted:
+            formatted = formatted.rstrip("0").rstrip(".")
+        return formatted or "0"
+    except (InvalidOperation, ValueError):
+        return _format_quantity(value)
+
+
+def _format_display_usd(value):
+    if value in (None, ""):
+        return ""
+    text = str(value).strip().replace("$", "").replace(",", "")
+    if not text:
+        return ""
+    try:
+        dec = Decimal(text)
+        sign = "-" if dec < 0 else ""
+        return f"{sign}${abs(dec):,.2f}"
+    except (InvalidOperation, ValueError):
+        return ""
+
+
+def _format_quantity(value):
+    if value in (None, ""):
+        return ""
+    try:
+        dec = Decimal(str(value).strip().replace(",", ""))
+        formatted = format(dec.normalize(), "f")
+        if "." in formatted:
+            formatted = formatted.rstrip("0").rstrip(".")
+        return formatted or "0"
+    except (InvalidOperation, ValueError):
+        try:
+            return f"{float(value):.12f}".rstrip("0").rstrip(".")
+        except (TypeError, ValueError):
+            return str(value or "")
 
 
 def _matching_receive_context(transactions, row_details, confirmed_uid=""):
@@ -306,32 +346,36 @@ def _matching_receive_context(transactions, row_details, confirmed_uid=""):
 
     row_type = str(row_details.get("row_type", "") or "")
     raw_type = str(row_details.get("raw_row_type", "") or "").lower()
-    if row_type != "Send" and "withdraw" not in raw_type:
+    is_outgoing = row_type == "Send" or "withdraw" in raw_type
+    is_incoming = row_type == "Receive" and not is_outgoing
+    if not is_outgoing and not is_incoming:
         return context
 
     asset = str(row_details.get("asset", "") or "").upper()
     quantity = row_details.get("quantity")
-    withdrawal_date = _comparable_datetime(row_details.get("row_date"))
-    if not asset or not quantity or withdrawal_date is None:
+    event_date = _comparable_datetime(row_details.get("row_date"))
+    if not asset or not quantity or event_date is None:
         return context
 
     context["searched"] = True
+    target_trans_type = "receive" if is_outgoing else "send"
+    direction = "outgoing_to_receive" if is_outgoing else "incoming_from_send"
 
     # One confirmed incoming row cannot explain a second withdrawal.
     active = set(getattr(transactions, 'import_warnings', []) or [])
     reserved = {str(review['confirmed_receive_uid'])
                 for review in getattr(transactions, 'import_warning_reviews', []) or []
                 if review.get('warning') in active and review.get('confirmed_receive_uid')
-                and review.get('decision') == 'true_zero_value_transfer'}
+                and review.get('decision') == 'true_zero_value_transfer'} if is_outgoing else set()
 
     best_match = None
     best_seconds = None
     candidate_count = 0
     for transaction in getattr(transactions, "transactions", []) or []:
-        if str(getattr(transaction, "trans_type", "") or "").lower() != "receive":
+        if str(getattr(transaction, "trans_type", "") or "").lower() != target_trans_type:
             continue
         uid = str(getattr(transaction, 'uid', ''))
-        if (confirmed_uid and uid != confirmed_uid) or (not confirmed_uid and uid in reserved):
+        if is_outgoing and ((confirmed_uid and uid != confirmed_uid) or (not confirmed_uid and uid in reserved)):
             continue
         if str(getattr(transaction, "symbol", "") or "").upper() != asset:
             continue
@@ -340,10 +384,10 @@ def _matching_receive_context(transactions, row_details, confirmed_uid=""):
         if not _quantities_match(quantity, getattr(transaction, "quantity", None)):
             continue
 
-        receive_date = _comparable_datetime(getattr(transaction, "time_stamp", None))
-        if receive_date is None:
+        counterpart_date = _comparable_datetime(getattr(transaction, "time_stamp", None))
+        if counterpart_date is None:
             continue
-        seconds_apart = abs((receive_date - withdrawal_date).total_seconds())
+        seconds_apart = abs((counterpart_date - event_date).total_seconds())
         if seconds_apart > TRANSFER_MATCH_WINDOW_DAYS * 24 * 60 * 60:
             continue
         candidate_count += 1
@@ -352,19 +396,21 @@ def _matching_receive_context(transactions, row_details, confirmed_uid=""):
             best_seconds = seconds_apart
 
     if best_match is None:
+        context["direction"] = direction
         return context
 
-    receive_date = _comparable_datetime(getattr(best_match, "time_stamp", None))
+    counterpart_date = _comparable_datetime(getattr(best_match, "time_stamp", None))
     days_apart = int(best_seconds // (24 * 60 * 60)) if best_seconds is not None else None
     return {
         "searched": True,
         "match_found": True,
+        "direction": direction,
         "candidate_count": candidate_count,
         "source_row": getattr(best_match, "source_row", None),
         "window_days": TRANSFER_MATCH_WINDOW_DAYS,
         "asset": asset,
         "quantity": _format_quantity(getattr(best_match, "quantity", quantity)),
-        "date": receive_date.strftime("%Y-%m-%d %H:%M:%S") if receive_date else "",
+        "date": counterpart_date.strftime("%Y-%m-%d %H:%M:%S") if counterpart_date else "",
         "source": _source_name(getattr(best_match, "source", "")),
         "days_apart": days_apart,
         "seconds_apart": best_seconds,
@@ -773,7 +819,7 @@ def classify_import_warning(message, transactions=None):
                   if _source_name(item.source) == source and str(getattr(item, 'source_row', '')) == str(row_number)), None)
     if saved:
         row_details['imported_type'] = saved.trans_type
-        for key, value in {'asset': saved.symbol, 'quantity': str(saved.quantity),
+        for key, value in {'asset': saved.symbol, 'quantity': _format_exact_quantity(saved.quantity),
                            'row_date': str(saved.time_stamp), 'raw_row_type': getattr(saved, 'source_event_type', ''),
                            'row_type': saved.trans_type.title(), 'notes': getattr(saved, 'source_notes', '')}.items():
             if not row_details.get(key):
@@ -814,6 +860,7 @@ def classify_import_warning(message, transactions=None):
         "asset": row_details.get("asset", ""),
         "quantity": row_details.get("quantity", ""),
         "raw_usd_amount": row_details.get("raw_usd_amount", ""),
+        "display_usd_amount": _format_display_usd(row_details.get("raw_usd_amount", "")),
         "notes": row_details.get("notes", ""),
         "source_path": row_details.get("source_path", ""),
         "nearby_row": row_details.get("nearby_row"),

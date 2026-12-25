@@ -158,7 +158,7 @@ jobs:
           - Windows: download \`BasisTrace-Windows.zip\`, unzip it, and double-click \`BasisTrace.exe\`.
           - macOS: download \`BasisTrace-macOS.zip\`, unzip it, and open \`BasisTrace.app\`.
 
-          Windows may show a SmartScreen warning and macOS may show an operating-system trust prompt. Only run releases downloaded from this repository or cryptogainz.store, and verify the attached SHA-256 checksum first.
+          Windows may show a SmartScreen warning and macOS may show an operating-system trust prompt. Only run releases downloaded from this repository or basistrace.app, and verify the attached SHA-256 checksum first.
 
           ## Verification
 

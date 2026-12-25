@@ -41,7 +41,16 @@ def _save_rows(transactions):
     return rows
 
 
-def _find_known_save(transactions, filename):
+def _find_known_save(transactions, filename=None, revision=None):
+    if revision is not None and str(revision).strip():
+        try:
+            target_rev = int(str(revision).strip())
+        except ValueError:
+            return None
+        for save in reversed(transactions.load_saves()):
+            if save.get("revision_num") == target_rev:
+                return save
+        return None
     requested = os.path.abspath(str(filename or ""))
     for save in transactions.load_saves():
         if os.path.abspath(save["value"]) == requested:
@@ -455,10 +464,11 @@ def revert():
 
     data = request.get_json(silent=True) or {}
     filename = request.form.get("file")
+    revision_arg = request.form.get("revision") or data.get("revision")
     if not filename and data.get("data"):
         filename = data["data"][0]
 
-    save = _find_known_save(transactions, filename)
+    save = _find_known_save(transactions, filename=filename, revision=revision_arg)
     if not save:
         message = "Choose a valid saved revision to restore."
         if request.is_json:

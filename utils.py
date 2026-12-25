@@ -760,6 +760,7 @@ def get_missing_basis_review_rows(transactions):
             "quantity": format_quantity(transaction.quantity),
             "unlinked_quantity": format_quantity(unlinked_quantity),
             "source": os.path.basename(str(getattr(transaction, "source", "") or "")) or "Unknown source",
+            "source_row": getattr(transaction, "source_row", None) or "",
             "status": _basis_review_status_label(transactions, asset),
             "note": note_text,
             "message": (
@@ -1143,12 +1144,12 @@ def _audit_readiness_groups(
         warning_state = _import_warning_state_summary(unresolved_warning_rows)
         groups.append(_readiness_group(
             "import_warnings",
-            "Import warning decisions",
+            "Movement & source checks",
             len(unresolved_warning_rows),
             warning_state["status"],
             "status-unlinked-sales",
             warning_state["detail"],
-            "Review warnings",
+            "Review checks",
             "/import_transactions/?guided=1#import_warning_workflow",
             severity="warning",
         ))
@@ -1351,15 +1352,26 @@ def _import_warning_state_summary(unresolved_warning_rows):
         }
 
     count = len(not_reviewed)
+    outgoing_count = sum(1 for row in not_reviewed if str(row.get("row_type") or "").lower() == "send")
+    incoming_count = sum(1 for row in not_reviewed if str(row.get("row_type") or "").lower() == "receive")
+    parsing_count = count - outgoing_count - incoming_count
+    parts = []
+    if outgoing_count:
+        parts.append(f"{outgoing_count} outgoing movement{'s' if outgoing_count != 1 else ''}")
+    if incoming_count:
+        parts.append(f"{incoming_count} incoming movement{'s' if incoming_count != 1 else ''}")
+    if parsing_count:
+        parts.append(f"{parsing_count} source/parsing check{'s' if parsing_count != 1 else ''}")
+    breakdown = f" ({', '.join(parts)})" if parts else ""
     return {
         "status": "Needs decisions",
         "detail": (
-            f"{_count_label(count, 'import warning')} "
-            f"{'needs' if count == 1 else 'need'} review before generated reports are reliable."
+            f"{_count_label(count, 'source or movement question')}{breakdown} "
+            f"{'needs' if count == 1 else 'need'} review against other files. A movement is not automatically a taxable event."
         ),
         "warning": (
             f"Choose review decisions for {count} import warning"
-            f"{'s' if count != 1 else ''}."
+            f"{'s' if count != 1 else ''}{breakdown}."
         ),
     }
 

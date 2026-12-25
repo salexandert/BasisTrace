@@ -5,6 +5,8 @@ description: Learn what crypto cost basis is, why missing basis happens, and how
 
 # Crypto Cost Basis Learning Path
 
+[Back to the overview]({{ '/guides/' | relative_url }})
+
 Cost basis is the record of what you paid to acquire crypto, including supported acquisition costs. When crypto is sold, exchanged, or otherwise disposed of, basis is compared with proceeds to calculate a gain or loss.
 
 BasisTrace does not decide your filing position. It helps organize the records behind the question: **can every reported sale be explained by earlier acquisition records and current holdings?**

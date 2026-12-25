@@ -16,11 +16,11 @@ from single_instance import SingleInstanceLock
 APP_NAME = "BasisTrace"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 5000
-DEFAULT_SUPPORT_URL = "https://cash.app/$SAl3xander"
+DEFAULT_SUPPORT_URL = "https://basistrace.app/donations/"
 STARTUP_CHECK_INTERVAL_MS = 500
 GAINZ_ICON_FILE = "gainz_logo.ico"
 GAINZ_PNG_ICON_FILE = "gainz_logo.png"
-WINDOWS_APP_USER_MODEL_ID = "Gainz.LocalFirstCryptoAccounting"
+WINDOWS_APP_USER_MODEL_ID = "BasisTrace.LocalFirstCryptoAccounting"
 
 
 def app_base_dir():

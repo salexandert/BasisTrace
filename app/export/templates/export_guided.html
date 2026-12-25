@@ -92,7 +92,15 @@
   <div class="gainz-question-panel">
     <label for="export_output_location" class="sr-only">Output folder</label><select id="export_output_location" class="form-control gainz-hidden-control" aria-hidden="true" tabindex="-1">{% for location in output_location_choices %}<option value="{{ location.value }}" data-folder="{{ location.path }}" {% if location.value == selected_output_location %}selected{% endif %}>{{ location.label }}</option>{% endfor %}</select>
     {% if not audit_readiness.is_ready %}
-    <div id="draft_export_ack_panel" class="gainz-draft-acknowledgment" data-ready="0"><input id="draft_export_ack" class="gainz-native-checkbox" type="checkbox"><label for="draft_export_ack"><strong>I understand this output is a draft.</strong><span>Unresolved review items and assumptions remain included. This output is not filing-ready.</span></label><p id="draft_export_ack_message" class="text-danger" role="alert" style="display: none;">Confirm the draft limitation before generating files.</p></div>
+    <div id="draft_export_ack_panel" class="gainz-draft-acknowledgment" data-ready="0">
+      <div class="mb-2">
+        <input id="include_open_questions_in_draft" class="gainz-native-checkbox" type="checkbox" checked>
+        <label for="include_open_questions_in_draft"><strong>Include open questions and retrieval tasks in this draft packet.</strong><span>Export choice — separate from recording "I don't know" on individual rows.</span></label>
+      </div>
+      <input id="draft_export_ack" class="gainz-native-checkbox" type="checkbox">
+      <label for="draft_export_ack"><strong>I understand this output is a draft.</strong><span>Unresolved review items and assumptions remain included. This output is not filing-ready.</span></label>
+      <p id="draft_export_ack_message" class="text-danger" role="alert" style="display: none;">Confirm the draft limitation before generating files.</p>
+    </div>
     {% else %}<div id="draft_export_ack_panel" data-ready="1" hidden></div>{% endif %}
     <p id="export_button_text" class="gainz-export-status" role="status"></p>
     <div class="gainz-sticky-actions">

@@ -102,19 +102,19 @@
 
       <dialog id="local-help" aria-labelledby="local-help-title">
         <form method="dialog"><button class="btn btn-link float-right" autofocus>Close</button></form>
-        <h2 id="local-help-title">Import help</h2>
-        <h3>Why did a clean preview produce so many questions?</h3>
-        <p>Reading a row and knowing who owned an account are separate checks. A file can have no parsing problems and still contain withdrawals or deposits that need an explanation. A movement alone does not prove a sale.</p>
-        <p>Add the other wallet or exchange files first. Confirm a match only if you recognize both sides. Choose Unsure to keep a research task without guessing.</p>
-        {% if data_summary and data_summary.support_preview %}
+        <h2 id="local-help-title">Import &amp; reconciliation help</h2>
+        <h3>Why did a clean preview produce hundreds of questions?</h3>
+        <p>Reading a row and knowing who owned an account are separate checks. A file can have zero parsing problems and still contain withdrawals or deposits that need an explanation against other files. A movement alone does not prove a sale or taxable event.</p>
+        <p>Add your other wallet or exchange files first. Confirm a match only if you recognize both sides. Choose Unsure to save a retrieval task without guessing.</p>
+        {% set active_support_preview = (data_summary.support_preview if (data_summary and data_summary.support_preview) else global_support_preview) %}
+        {% if active_support_preview %}
         <h3>Redacted diagnostic preview</h3>
-        <p>Only the text below will be copied. Nothing is sent or attached automatically.</p>
-        <pre id="support-preview">{{ data_summary.support_preview }}</pre>
+        <p>Only the text below will be copied (app version, parser, counts, and error code). No logs, paths, balances, IDs, wallet details, or source rows are included. Nothing is sent or attached automatically.</p>
+        <pre id="support-preview">{{ active_support_preview }}</pre>
         <button type="button" class="btn btn-primary" id="copy-support-preview">Copy summary</button>
         <p role="status" id="support-copy-status"></p>
-        {% else %}
-        <p>Open Get help on the Import page for a copyable diagnostic summary.</p>
         {% endif %}
+        <p><a href="{{ url_for('privacy_blueprint.index') }}#synthetic-support-fixture">Create a safe synthetic CSV fixture locally (no real financial data)</a></p>
         <p><a href="https://basistrace.app/start-here/#get-help" target="_blank" rel="noopener noreferrer">Installation and workflow help (website)</a></p>
         <p><a href="https://github.com/salexandert/BasisTrace/issues/new?template=parser_request.yml" target="_blank" rel="noopener noreferrer">Report an import problem (public GitHub issue)</a>. Use invented examples only. Never attach real records or logs.</p>
       </dialog>

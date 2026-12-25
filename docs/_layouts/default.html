@@ -3,70 +3,100 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    {% assign page_title = page.title | default: site.title %}
+    {% assign page_title = page.title | default: "Private, offline crypto tax reconciliation" %}
     {% assign page_description = page.description | default: site.description %}
-    <title>{{ page_title }}{% unless page_title contains site.title %} | {{ site.title }}{% endunless %}</title>
+    <title>{{ page_title }}{% unless page_title contains "BasisTrace" %} | BasisTrace.app — Offline Crypto Tax Reconciliation{% endunless %}</title>
     <meta name="description" content="{{ page_description | escape }}">
     <link rel="canonical" href="{{ page.url | absolute_url }}">
     <link rel="icon" href="{{ '/assets/gainz_logo.png' | relative_url }}">
     <meta property="og:type" content="website">
-    <meta property="og:site_name" content="{{ site.title }}">
-    <meta property="og:title" content="{{ page_title | escape }}">
+    <meta property="og:site_name" content="BasisTrace.app">
+    <meta property="og:title" content="{{ page_title | escape }} | BasisTrace.app">
     <meta property="og:description" content="{{ page_description | escape }}">
     <meta property="og:url" content="{{ page.url | absolute_url }}">
     <meta property="og:image" content="{{ page.image | default: '/assets/gainz_logo.png' | absolute_url }}">
     <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="{{ page_title | escape }}">
+    <meta name="twitter:title" content="{{ page_title | escape }} | BasisTrace.app">
     <meta name="twitter:description" content="{{ page_description | escape }}">
     <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "{{ page.schema_type | default: 'WebPage' }}",
-      "name": {{ page_title | jsonify }},
-      "description": {{ page_description | jsonify }},
-      "url": {{ page.url | absolute_url | jsonify }},
-      {% if page.schema_type == 'SoftwareApplication' %}
-      "softwareVersion": {{ site.version | jsonify }},
-      "applicationCategory": "FinanceApplication",
-      "operatingSystem": "Windows, macOS, Linux",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      },
-      {% endif %}
-      "publisher": {
-        "@type": "Organization",
-        "name": "BasisTrace",
-        "url": {{ site.url | jsonify }}
-      }
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://basistrace.app/#organization",
+          "name": "BasisTrace",
+          "alternateName": "BasisTrace.app",
+          "description": "Private, offline crypto tax reconciliation and CPA audit packet software.",
+          "url": "https://basistrace.app",
+          "logo": {{ '/assets/gainz_logo.png' | absolute_url | jsonify }}
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://basistrace.app/#software",
+          "name": "BasisTrace",
+          "alternateName": "BasisTrace Crypto Tax Reconciliation",
+          "description": {{ site.description | jsonify }},
+          "url": "https://basistrace.app",
+          "downloadUrl": "https://basistrace.app/download/",
+          "softwareVersion": {{ site.version | jsonify }},
+          "applicationCategory": "FinanceApplication",
+          "operatingSystem": "Windows, macOS",
+          "publisher": { "@id": "https://basistrace.app/#organization" },
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          }
+        },
+        {
+          "@type": "WebPage",
+          "@id": {{ page.url | absolute_url | jsonify }},
+          "name": {{ page_title | jsonify }},
+          "description": {{ page_description | jsonify }},
+          "url": {{ page.url | absolute_url | jsonify }},
+          "about": { "@id": "https://basistrace.app/#software" },
+          "publisher": { "@id": "https://basistrace.app/#organization" }
+        }
+      ]
     }
     </script>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
-      <a class="brand" href="{{ '/' | relative_url }}" aria-label="BasisTrace home">
-        <img src="{{ '/assets/gainz_logo.png' | relative_url }}" alt="" width="40" height="40">
-        <span>BasisTrace</span>
+      <a class="brand" href="{{ '/' | relative_url }}" aria-label="BasisTrace.app — Private, offline crypto tax reconciliation">
+        <img src="{{ '/assets/gainz_logo.png' | relative_url }}" alt="" width="36" height="36">
+        <span class="brand-copy">
+          <strong>BasisTrace</strong>
+          <small>Offline crypto tax reconciliation</small>
+        </span>
       </a>
-      <nav aria-label="Primary">
-        <a href="{{ '/download/' | relative_url }}">Download</a>
-        <a href="{{ '/guides/' | relative_url }}">Docs</a>
-        <a href="{{ '/guides/crypto-cost-basis-learning/' | relative_url }}">Learn</a>
-        <a href="{{ '/guides/local-crypto-tax-software/' | relative_url }}">Why Local</a>
-        <a href="{{ '/how-gainz-calculates-basis/' | relative_url }}">Basis</a>
-        <a href="{{ '/user-walkthrough/' | relative_url }}">Walkthrough</a>
-        <a href="{{ site.github_url }}">GitHub</a>
+      <nav class="primary-nav" aria-label="Primary">
+        <a href="{{ '/start-here/' | relative_url }}">Start Here</a>
+        <a href="{{ '/demo/' | relative_url }}">Demo</a>
+        <a href="{{ '/guides/' | relative_url }}">Guides</a>
+        <a class="nav-cta" href="{{ '/download/' | relative_url }}">Download</a>
+        <details class="nav-more">
+          <summary>More</summary>
+          <div class="nav-more-menu">
+            <a href="{{ '/guides/crypto-cost-basis-learning/' | relative_url }}">Learn cost basis</a>
+            <a href="{{ '/guides/local-crypto-tax-software/' | relative_url }}">Why local</a>
+            <a href="{{ '/how-gainz-calculates-basis/' | relative_url }}">How basis is calculated</a>
+            <a href="{{ '/user-walkthrough/' | relative_url }}">Walkthrough</a>
+            <a href="{{ '/start-here/#get-help' | relative_url }}">Get help</a>
+            <a href="{{ site.github_url }}" rel="noopener noreferrer">GitHub (external)</a>
+          </div>
+        </details>
       </nav>
     </header>
     <main id="main" class="page-shell">
       {{ content }}
     </main>
     <footer class="site-footer">
-      <p>BasisTrace is documentation support for crypto tax review. It is not tax, legal, or financial advice.</p>
-      <p><a href="{{ '/donations/' | relative_url }}">Support BasisTrace</a></p>
+      <p><strong>BasisTrace.app</strong> — Private, offline crypto tax reconciliation. BasisTrace is documentation support for crypto tax review and is not tax, legal, or financial advice.</p>
+      <p><a href="{{ '/start-here/#get-help' | relative_url }}">Get help</a> &middot; <a href="{{ '/guides/offline-privacy-and-network-transparency/' | relative_url }}">Privacy</a> &middot; <a href="{{ '/donations/' | relative_url }}">Support BasisTrace</a></p>
     </footer>
   </body>
 </html>

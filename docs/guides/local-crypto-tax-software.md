@@ -7,6 +7,8 @@ description: Learn why BasisTrace runs offline and focuses on crypto cost-basis 
 
 # Offline Crypto Tax Software For Private Tax Data
 
+[Back to the overview]({{ '/guides/' | relative_url }})
+
 Crypto tax files can reveal exchange accounts, wallet movements, balances, gains, losses, and years of financial history. BasisTrace is built around a private offline model because many users need help reconciling that data without uploading it to a hosted tax service.
 
 ## Offline And Private Means

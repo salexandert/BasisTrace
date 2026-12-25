@@ -180,22 +180,23 @@ class ImportService:
 
         payload = json.loads(payload_path.read_text(encoding="utf-8"))
         source_path = Path(payload.get("source_path") or "")
-        try:
-            if not source_path.is_file():
-                raise ValueError("The reviewed source file is no longer available. Upload it again.")
-            if _file_sha256(source_path) != payload.get("source_sha256"):
-                raise ValueError("The source CSV changed after preview. Upload and review it again.")
-            return self._transactional_import(
-                str(source_path),
-                transactions,
-                header_row=payload.get("header_row", 1),
-                data_start_row=payload.get("data_start_row", 2),
-                prepared_rows=payload.get("rows") or [],
-                prepared_format=payload.get("detected_format"),
-                expected_output_rows=payload.get("expected_output_rows"),
-            )
-        finally:
+        if not source_path.is_file():
             payload_path.unlink(missing_ok=True)
+            raise ValueError("The reviewed source file is no longer available. Upload it again.")
+        if _file_sha256(source_path) != payload.get("source_sha256"):
+            payload_path.unlink(missing_ok=True)
+            raise ValueError("The source CSV changed after preview. Upload and review it again.")
+        result = self._transactional_import(
+            str(source_path),
+            transactions,
+            header_row=payload.get("header_row", 1),
+            data_start_row=payload.get("data_start_row", 2),
+            prepared_rows=payload.get("rows") or [],
+            prepared_format=payload.get("detected_format"),
+            expected_output_rows=payload.get("expected_output_rows"),
+        )
+        payload_path.unlink(missing_ok=True)
+        return result
 
     def analyze_import_file(self, file_path, header_row=None, column_mapping=None, data_start_row=None):
         if not str(file_path).lower().endswith(".csv"):

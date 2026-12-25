@@ -513,6 +513,17 @@
           <p class="mb-0"><strong>Copied:</strong> file will be included inside the audit packet and listed with hashes.</p>
         </div>
 
+        {% if packet_preview.open_questions %}
+        <details class="mt-2 mb-3">
+          <summary><strong>Open questions included in the packet ({{ packet_preview.open_questions|length }})</strong></summary>
+          <ol class="mt-2 mb-0">
+            {% for question in packet_preview.open_questions %}
+            <li><strong>{{ question.asset }} {{ question.blocker_type }}</strong> — {{ question.next_action }}{% if question.cpa_question %} <em>({{ question.cpa_question }})</em>{% endif %}</li>
+            {% endfor %}
+          </ol>
+        </details>
+        {% endif %}
+
         {% if packet_preview.unresolved_blockers %}
         <div class="alert alert-warning" role="alert">
           <strong>Unresolved output will be marked draft:</strong>

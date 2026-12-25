@@ -1,0 +1,234 @@
+---
+layout: default
+title: Interactive Browser Demo (Synthetic Data Only)
+description: Try BasisTrace in your browser using 100% fictional crypto records. Inspect an unmatched withdrawal, add a simulated wallet export, see a confirmed transfer clearly explained, and preview the one-page CPA packet cover.
+---
+
+<section class="hero" style="padding:1.5rem 0 1rem;grid-template-columns:1fr;">
+  <div>
+    <p class="eyebrow">Zero-install preview &middot; 100% synthetic data &middot; No uploads or login</p>
+    <h1 style="max-width:22ch;font-size:clamp(1.9rem,4.5vw,3rem);">See how messy CSVs become one clear CPA question</h1>
+    <p>This interactive demo runs completely inside your browser using fictional records. No real file picker, no account, and no network requests. For your own records, <a href="{{ '/download/' | relative_url }}">download BasisTrace locally</a>.</p>
+  </div>
+</section>
+
+<div id="demo-app" class="card" style="padding:1.4rem;">
+  <nav aria-label="Demo steps" style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between;padding-bottom:1rem;border-bottom:1px solid var(--line);">
+    <div style="display:flex;flex-wrap:wrap;gap:.45rem;" role="tablist" aria-label="Jump between demo stages">
+      <button type="button" class="filter-chip" data-demo-jump="unmatched" aria-pressed="true">1. Unmatched withdrawal</button>
+      <button type="button" class="filter-chip" data-demo-jump="candidate" aria-pressed="false">2. Wallet export added</button>
+      <button type="button" class="filter-chip" data-demo-jump="confirmed" aria-pressed="false">3. Transfer confirmed</button>
+      <button type="button" class="filter-chip" data-demo-jump="packet" aria-pressed="false">4. CPA packet cover</button>
+    </div>
+    <button type="button" id="demo-reset" class="button-secondary" style="min-height:auto;padding:.35rem .75rem;">Start over</button>
+  </nav>
+  <p id="demo-step-indicator" role="status" style="margin:.75rem 0 0;font-weight:700;color:var(--accent-dark);">Step 1 of 4: Inspect an unmatched withdrawal</p>
+
+  <!-- Step 1: #unmatched -->
+  <section id="demo-step-unmatched" style="margin-top:1rem;">
+    <h2>1. Your CSV was readable — why is BasisTrace still asking a question?</h2>
+    <p>You imported <strong>synthetic_coinbase_2024.csv</strong>: <strong>400 rows recognized, 0 parsing problems.</strong> BasisTrace separates file readability from ownership questions — 1 outgoing withdrawal and 1 older sale without purchase history still need review.</p>
+    <div class="note-box">
+      <strong>Where did this withdrawal go?</strong><br>
+      <strong>0.45000000 BTC</strong> &middot; 2024-03-14 &middot; File 1 (synthetic_coinbase_2024.csv, row 118)<br>
+      <small>Status: <strong>Unmatched movement</strong> — No matching deposit is loaded yet. BasisTrace does <strong>not</strong> guess that a withdrawal is a taxable sale.</small>
+    </div>
+    <p style="margin-top:1rem;">Before answering, add your second export so BasisTrace can check whether the other side is already in your records.</p>
+    <button type="button" id="demo-add-wallet" class="button">Add simulated Ledger wallet export</button>
+  </section>
+
+  <!-- Step 2: #candidate -->
+  <section id="demo-step-candidate" hidden style="margin-top:1rem;">
+    <h2>2. Second file added — compare the possible match before confirming</h2>
+    <p>Added <strong>synthetic_ledger_2024.csv</strong> (99 rows recognized, 0 parsing problems). BasisTrace found a deposit with a matching date and amount, but <strong>matching amounts are a clue, not proof</strong>. Ownership is never decided automatically.</p>
+    <table class="path-table">
+      <thead>
+        <tr>
+          <th>Side</th>
+          <th>Source &amp; Row</th>
+          <th>Date (UTC)</th>
+          <th>Asset &amp; Exact Quantity</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Sent from</strong></td>
+          <td>File 1 (synthetic_coinbase_2024.csv), row 118</td>
+          <td>2024-03-14 15:10:02 UTC</td>
+          <td>0.45000000 BTC</td>
+          <td>Possible match (needs your check)</td>
+        </tr>
+        <tr>
+          <td><strong>Received in</strong></td>
+          <td>File 2 (synthetic_ledger_2024.csv), row 14</td>
+          <td>2024-03-14 15:14:29 UTC</td>
+          <td>0.44985000 BTC (after 0.00015 BTC network fee)</td>
+          <td>Possible match (needs your check)</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="advisory-box" style="margin:.75rem 0;">
+      <strong>Coverage note:</strong> File 2 starts on 2024-01-10, after an older 2021 acquisition. Look for an earlier exchange or GDAX statement for pre-2024 lots.
+    </p>
+    <fieldset style="border:1px solid var(--line);border-radius:8px;padding:1rem;margin:1rem 0;">
+      <legend><strong>Who owned the receiving wallet for this 0.45 BTC withdrawal?</strong></legend>
+      <label style="display:block;margin:.45rem 0;"><input type="radio" name="demo_owner" value="self"> <strong>My account</strong> — I recognize File 2, row 14 as my own wallet (not a sale)</label>
+      <label style="display:block;margin:.45rem 0;"><input type="radio" name="demo_owner" value="other"> <strong>Someone else</strong> — payment, gift, or disposal (requires documented proceeds)</label>
+      <label style="display:block;margin:.45rem 0;"><input type="radio" name="demo_owner" value="unsure"> <strong>Unsure</strong> — save a retrieval task and keep the question open in the draft</label>
+    </fieldset>
+    <div class="button-row">
+      <button type="button" class="button-secondary" data-demo-jump="unmatched">Back to Step 1</button>
+      <button type="button" id="demo-save-decision" class="button" disabled>Save decision and see what changed</button>
+    </div>
+  </section>
+
+  <!-- Step 3: #confirmed (Crystal-clear standalone view for direct #confirmed visitors) -->
+  <section id="demo-step-confirmed" hidden style="margin-top:1rem;">
+    <h2>3. Confirmed: 0.45 BTC moved between your own accounts (not a sale)</h2>
+    <p id="demo-confirmed-summary" class="note-box">
+      <strong>What just happened:</strong> You confirmed that the <code>0.45000000 BTC</code> withdrawal from Coinbase (row 118) went to your own Ledger wallet (row 14) on <code>2024-03-14</code>. Because you kept ownership of the BTC, BasisTrace records this as an <strong>own-account transfer</strong> — not a taxable sale — and saves a reversible entry in your revision history.
+    </p>
+
+    <div class="grid" style="margin:1rem 0;">
+      <div class="card">
+        <h3>Before confirming</h3>
+        <p style="margin-bottom:0;"><strong>2 open questions</strong><br>1 unexplained <code>0.45 BTC</code> withdrawal + 1 older <code>0.12 BTC</code> sale missing purchase cost.</p>
+      </div>
+      <div class="card" style="border-color:var(--accent);">
+        <h3>Resolved now</h3>
+        <p style="margin-bottom:0;"><strong>1 confirmed transfer</strong><br><code>0.45 BTC</code> Coinbase &rarr; Ledger matched by your confirmation (not guessed automatically). Reversible anytime.</p>
+      </div>
+      <div class="card">
+        <h3>Still open for your CPA</h3>
+        <p style="margin-bottom:0;"><strong>1 remaining question</strong><br><code>0.12 BTC</code> sold on <code>2024-06-18</code> still lacks earlier purchase history. Kept honest — never set to <code>$0</code>.</p>
+      </div>
+    </div>
+
+    <div class="advisory-box" style="margin:.75rem 0;">
+      <strong>Why one question still remains:</strong> Confirming your 2024 wallet transfer explains where the <code>0.45 BTC</code> went, but neither 2024 CSV shows when or for how much you originally acquired an earlier <code>0.12 BTC</code> lot. Instead of guessing, BasisTrace puts that single open question on page 1 of your CPA draft packet.
+    </div>
+
+    <div class="button-row">
+      <button type="button" class="button" data-demo-jump="packet">Next: View the one-page CPA packet cover</button>
+      <button type="button" class="button-secondary" data-demo-jump="candidate">Undo / compare the two rows again</button>
+    </div>
+  </section>
+
+  <!-- Step 4: #packet -->
+  <section id="demo-step-packet" hidden style="margin-top:1rem;">
+    <h2>4. One-page "What Still Needs Judgment" CPA Packet Cover</h2>
+    <p>This is what your CPA opens first — readable without installing BasisTrace, with every remaining question linked to its exact CSV row and evidence status.</p>
+    <div style="border:1px solid var(--line);border-radius:8px;padding:1.1rem;background:#fbfcfd;">
+      <h3 style="margin-top:0;">Read This First — What Still Needs Judgment (DRAFT — NOT FILING READY)</h3>
+      <p><strong>Years covered:</strong> 2024 &middot; <strong>Active local revision:</strong> 4 &middot; <strong>Holdings reconciliation:</strong> Dated balance for ETH; Unknown (retrieval task open, not zero) for legacy BTC wallet.</p>
+      <table class="path-table">
+        <thead>
+          <tr>
+            <th>Ranked Question</th>
+            <th>Source &amp; Evidence Status</th>
+            <th>Impact Framing (Not Tax Owed)</th>
+            <th>Lot Checklist Status</th>
+          </tr>
+        </thead>
+        <tbody id="demo-packet-rows">
+          <tr>
+            <td><strong>Missing acquisition basis (0.12000000 BTC sale on 2024-06-18)</strong> — Earlier purchase history not found in loaded 2024 exports.</td>
+            <td>synthetic_coinbase_2024.csv, row 204<br><code>COPIED: 02_source_files/synthetic_coinbase_2024.csv</code></td>
+            <td>Transaction value: $7,800.00. Supported calculation-change estimate: up to $7,800.00. Basis kept unknown (never silently set to $0).</td>
+            <td>Trade confirmations: <em>Not available</em><br>Legacy GDAX statement: <em>Ask my CPA</em></td>
+          </tr>
+        </tbody>
+      </table>
+      <p style="margin-bottom:0;color:var(--muted);font-size:.92rem;">Your CPA can spot the single unresolved lot immediately, trace it to source row 204, verify which files are copied vs. reference-only, and inspect the revision log without opening the app.</p>
+    </div>
+    <div class="button-row">
+      <a class="button" href="{{ '/download/' | relative_url }}">Download BasisTrace for your own records</a>
+      <a class="button-secondary" href="{{ '/guides/sample-crypto-audit-packet/' | relative_url }}">Download the full synthetic sample ZIP</a>
+      <button type="button" class="button-secondary" data-demo-jump="confirmed">Back to Step 3 (Confirmed transfer)</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const stages = {
+    unmatched: { el: document.getElementById("demo-step-unmatched"), label: "Step 1 of 4: Inspect an unmatched withdrawal" },
+    candidate: { el: document.getElementById("demo-step-candidate"), label: "Step 2 of 4: Compare the candidate transfer and choose neutrally" },
+    confirmed: { el: document.getElementById("demo-step-confirmed"), label: "Step 3 of 4: Transfer confirmed — see what changed and what remains" },
+    packet: { el: document.getElementById("demo-step-packet"), label: "Step 4 of 4: Inspect the one-page CPA packet cover" }
+  };
+  const indicator = document.getElementById("demo-step-indicator");
+  const addWallet = document.getElementById("demo-add-wallet");
+  const saveDecision = document.getElementById("demo-save-decision");
+  const confirmedSummary = document.getElementById("demo-confirmed-summary");
+  const packetRows = document.getElementById("demo-packet-rows");
+  const resetBtn = document.getElementById("demo-reset");
+  const radios = Array.from(document.querySelectorAll("input[name='demo_owner']"));
+  let extraRow = null;
+  let pickedDecision = "self";
+
+  function showStage(key, updateHash = true) {
+    const target = stages[key] ? key : "unmatched";
+    Object.entries(stages).forEach(([k, info]) => { info.el.hidden = (k !== target); });
+    indicator.textContent = stages[target].label;
+    document.querySelectorAll("[data-demo-jump]").forEach(btn => {
+      if (btn.classList.contains("filter-chip")) {
+        btn.setAttribute("aria-pressed", String(btn.dataset.demoJump === target));
+      }
+    });
+    if (updateHash && window.location.hash !== "#" + target) {
+      history.replaceState(null, "", "#" + target);
+    }
+  }
+
+  function applyDecision(picked) {
+    pickedDecision = picked;
+    if (extraRow) { extraRow.remove(); extraRow = null; }
+    if (picked === "self") {
+      confirmedSummary.innerHTML = "<strong>What just happened:</strong> You confirmed that the <code>0.45000000 BTC</code> withdrawal from Coinbase (row 118) went to your own Ledger wallet (row 14) on <code>2024-03-14</code>. Because you kept ownership of the BTC, BasisTrace records this as an <strong>own-account transfer</strong> — not a taxable sale — and saves a reversible entry in your revision history.";
+    } else if (picked === "other") {
+      confirmedSummary.innerHTML = "<strong>What just happened:</strong> You marked that the <code>0.45000000 BTC</code> withdrawal left your ownership. BasisTrace keeps USD proceeds blank until documented (never guessing a sale amount) and carries it forward onto page 1 of your CPA draft packet.";
+      extraRow = document.createElement("tr");
+      extraRow.innerHTML = "<td><strong>Documented disposal proceeds needed (0.45 BTC on 2024-03-14)</strong></td><td>synthetic_coinbase_2024.csv, row 118<br><code>COPIED</code></td><td>Unknown dollar impact (never ranked as $0).</td><td>Destination confirmed: someone else; invoice/proceeds needed.</td>";
+      packetRows.appendChild(extraRow);
+    } else {
+      confirmedSummary.innerHTML = "<strong>What just happened:</strong> You marked this withdrawal as <strong>Unsure</strong>. BasisTrace saved a dated retrieval task without guessing and carried it forward onto page 1 of your CPA draft packet.";
+      extraRow = document.createElement("tr");
+      extraRow.innerHTML = "<td><strong>Open withdrawal retrieval task (0.45 BTC on 2024-03-14)</strong></td><td>synthetic_coinbase_2024.csv, row 118<br><code>COPIED</code></td><td>Unknown dollar impact (never ranked as $0).</td><td>Retrieval task open: check receiving wallet statement for 2024-03-14.</td>";
+      packetRows.appendChild(extraRow);
+    }
+  }
+
+  document.querySelectorAll("[data-demo-jump]").forEach(btn => {
+    btn.addEventListener("click", () => showStage(btn.dataset.demoJump));
+  });
+  addWallet.addEventListener("click", () => showStage("candidate"));
+  radios.forEach(r => { r.addEventListener("change", () => { saveDecision.disabled = false; }); });
+  saveDecision.addEventListener("click", () => {
+    const picked = radios.find(r => r.checked)?.value || "self";
+    applyDecision(picked);
+    showStage("confirmed");
+  });
+  resetBtn.addEventListener("click", () => {
+    radios.forEach(r => { r.checked = false; });
+    saveDecision.disabled = true;
+    applyDecision("self");
+    showStage("unmatched");
+  });
+  window.addEventListener("hashchange", () => {
+    const h = window.location.hash.replace(/^#/, "");
+    if (stages[h]) showStage(h, false);
+  });
+
+  const initialHash = window.location.hash.replace(/^#/, "");
+  if (stages[initialHash]) {
+    if (initialHash === "confirmed" || initialHash === "packet") {
+      applyDecision("self");
+    }
+    showStage(initialHash, false);
+  } else {
+    showStage("unmatched", false);
+  }
+})();
+</script>

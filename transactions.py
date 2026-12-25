@@ -98,6 +98,14 @@ WORK_ORDER_REVIEW_COLUMNS = [
     "reversal_note",
     "updated_at",
 ]
+EVIDENCE_LEAD_COLUMNS = [
+    "item_id",
+    "lead_key",
+    "lead_label",
+    "status",
+    "note",
+    "updated_at",
+]
 IMPORT_RECEIPT_COLUMNS = [
     "source",
     "source_sha256",
@@ -256,6 +264,7 @@ class Transactions:
         self.tax_year_records = []
         self.tax_evidence_records = []
         self.work_order_reviews = []
+        self.evidence_lead_statuses = []
         self.import_receipts = []
 
         if view is not None:
@@ -428,6 +437,7 @@ class Transactions:
         self.tax_year_records = self._load_tax_year_records(workbook)
         self.tax_evidence_records = self._load_tax_evidence_records(workbook)
         self.work_order_reviews = self._load_work_order_reviews(workbook)
+        self.evidence_lead_statuses = self._load_evidence_lead_statuses(workbook)
         self.import_receipts = self._load_records_sheet(
             workbook,
             "Import Row Receipts",
@@ -757,6 +767,51 @@ class Transactions:
             "Work Order Reviews",
             WORK_ORDER_REVIEW_COLUMNS,
         )
+
+    def _load_evidence_lead_statuses(self, workbook):
+        return self._load_records_sheet(
+            workbook,
+            "Evidence Leads",
+            EVIDENCE_LEAD_COLUMNS,
+        )
+
+    def get_evidence_leads(self, item_id):
+        target = str(item_id or "").strip()
+        if not target:
+            return {}
+        return {
+            str(row.get("lead_key") or ""): dict(row)
+            for row in getattr(self, "evidence_lead_statuses", []) or []
+            if str(row.get("item_id") or "").strip() == target and row.get("lead_key")
+        }
+
+    def set_evidence_lead(self, item_id, lead_key, lead_label, status, note=""):
+        target_item = str(item_id or "").strip()
+        target_key = str(lead_key or "").strip()
+        allowed = {"", "found", "not_available", "ask_cpa"}
+        clean_status = str(status or "").strip().lower()
+        if not target_item or not target_key or clean_status not in allowed:
+            raise ValueError("Invalid evidence lead update.")
+        existing = list(getattr(self, "evidence_lead_statuses", []) or [])
+        updated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        record = {
+            "item_id": target_item,
+            "lead_key": target_key,
+            "lead_label": str(lead_label or target_key).strip(),
+            "status": clean_status,
+            "note": str(note or "").strip(),
+            "updated_at": updated_at,
+        }
+        replaced = False
+        for idx, row in enumerate(existing):
+            if str(row.get("item_id") or "").strip() == target_item and str(row.get("lead_key") or "").strip() == target_key:
+                existing[idx] = record
+                replaced = True
+                break
+        if not replaced:
+            existing.append(record)
+        self.evidence_lead_statuses = existing
+        return record
 
     def _load_tax_year_records(self, workbook):
         if 'Tax Year Records' not in workbook.sheetnames:
@@ -1237,6 +1292,12 @@ class Transactions:
                 tax_year_records_df.to_excel(writer, sheet_name="Tax Year Records", index=False)
                 tax_evidence_records_df.to_excel(writer, sheet_name="Tax Evidence Records", index=False)
                 work_order_reviews_df.to_excel(writer, sheet_name="Work Order Reviews", index=False)
+                if getattr(self, "evidence_lead_statuses", None):
+                    evidence_leads_df = pd.DataFrame(
+                        self.evidence_lead_statuses,
+                        columns=EVIDENCE_LEAD_COLUMNS,
+                    )
+                    evidence_leads_df.to_excel(writer, sheet_name="Evidence Leads", index=False)
                 import_receipts_df.to_excel(writer, sheet_name="Import Row Receipts", index=False)
 
             # Open file to add description and update revision number

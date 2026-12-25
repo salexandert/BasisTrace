@@ -43,9 +43,20 @@
 
   {% if not holdings_performance.has_holdings_declaration %}
   <div class="gainz-question-panel">
+    {% if guided_interview and guided_interview.facts.has_unknown_holdings %}
+    <h2>Current holdings recorded as unknown (not assumed zero)</h2>
+    <p>BasisTrace kept your current balances blank and created retrieval tasks. You can continue to Export to generate a draft packet with open questions, or return to Current Holdings whenever you have a dated balance.</p>
+    <form method="POST" action="{{ url_for('results_blueprint.continue_to_export') }}">
+      <div class="gainz-sticky-actions">
+        <a class="btn btn-link" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Enter current holdings</a>
+        <button class="btn btn-primary" type="submit">Continue to Export (Draft)</button>
+      </div>
+    </form>
+    {% else %}
     <h2>Current holdings are not available yet</h2>
-    <p>Return to Current Holdings and save the assets and quantities you hold now.</p>
+    <p>Return to Current Holdings and save the assets and quantities you hold now, or mark them as unknown to continue on a draft research path.</p>
     <a class="btn btn-primary" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Enter current holdings</a>
+    {% endif %}
   </div>
   {% elif not holdings_performance.has_declared_holdings %}
   <div class="gainz-question-panel">

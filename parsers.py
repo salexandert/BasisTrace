@@ -1835,7 +1835,7 @@ def import_transactions(
             except Exception:
                 warning = (
                     f"Skipped row {source_row_number if 'source_row_number' in locals() else row_number} from {os.path.basename(file_path)}: "
-                    "Gainz could not parse this row. Check date, transaction type, "
+                    "BasisTrace could not parse this row. Check date, transaction type, "
                     "asset quantity, and USD value."
                 )
                 parsers_logger.exception("Import row could not be parsed.")

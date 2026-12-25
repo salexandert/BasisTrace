@@ -5,9 +5,9 @@
     const answer = document.getElementById("movement-answer");
     const citation = document.getElementById("movement-citation");
     const topics = [
-        [/\b(dates?|periods?|months?|years?|coverage|late|starts?|ends?|range)\b/i, "coverage"],
-        [/\b(match(es|ing)?|rule|candidate|similar|paired|pairs?)\b/i, "evidence"],
-        [/\b(records?|evidence|documents?|receipts?|statements?|proof|look for|need)\b/i, "record"],
+        [/\b(dates?|periods?|months?|years?|coverage|late|starts?|ends?|range|earlier|later)\b/i, "coverage"],
+        [/\b(match(es|ing)?|rule|candidate|similar|paired|pairs?|conflict)\b/i, "evidence"],
+        [/\b(records?|evidence|documents?|receipts?|statements?|proof|look for|need|help)\b/i, "record"],
         [/\b(why|questions?|warnings?|preview|parsing)\b/i, "why"],
     ];
 
@@ -36,7 +36,14 @@
         };
     }
 
-    document.getElementById("ask-movement").onclick = () => dialog.showModal();
+    document.getElementById("ask-movement").onclick = () => {
+        if (typeof dialog.show === "function") {
+            if (!dialog.open) dialog.show();
+        } else if (typeof dialog.showModal === "function") {
+            dialog.showModal();
+        }
+        if (typeof query.focus === "function") query.focus();
+    };
     dialog.querySelector("[data-close-help]").onclick = () => dialog.close();
     document.getElementById("movement-answer-button").onclick = explain;
     query.onkeydown = event => {

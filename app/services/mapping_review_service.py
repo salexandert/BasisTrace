@@ -169,5 +169,15 @@ def review_rows(path, transactions, analysis, mapping, result, expected_count, c
                 break
     if by_number or digest != _file_sha256(path):
         raise MappingReviewError('The source changed. Upload it again before reviewing.')
-    return dict(preview_id=token, count=len(receipts), imported=result['imported_count'],
-                source_digest=digest, rows=preview)
+    outgoing_count = sum(1 for row in receipts if str(row.get('imported_type') or '').lower() == 'send')
+    incoming_count = sum(1 for row in receipts if str(row.get('imported_type') or '').lower() == 'receive')
+    return dict(
+        preview_id=token,
+        count=len(receipts),
+        imported=result['imported_count'],
+        parsing_problems=0,
+        outgoing=outgoing_count,
+        incoming=incoming_count,
+        source_digest=digest,
+        rows=preview,
+    )

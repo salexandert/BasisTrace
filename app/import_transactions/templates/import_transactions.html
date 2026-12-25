@@ -159,7 +159,7 @@
           {% endif %}
         </div>
         {% endif %}
-        {% if guided_import and not movement %}
+        {% if guided_import and not movement and not guided_add_source %}
         <p id="previous-receipt-label" hidden>Previously saved files, before this upload</p>
         <div id="gainz_source_receipt" class="gainz-source-receipt" role="status" aria-label="Saved source receipt" {% if not imported_count %}hidden{% endif %}>
           <div><span>Transaction legs</span><strong id="gainz_source_receipt_imported">{{ imported_count }}</strong></div>
@@ -168,14 +168,85 @@
           <div><span>Possible overlaps</span><strong id="gainz_source_receipt_overlaps">{{ source_overlap_count }}</strong></div>
         </div>
         {% if collecting %}
-        <section id="source-coverage" aria-label="Source date coverage" {% if not imported_count %}hidden{% endif %}>
+        {% set custody_map = data_summary.custody_map or {} %}
+        {% set map_counts = custody_map.get('status_counts', {}) %}
+        <section id="source-coverage" aria-label="Source date coverage and custody map" {% if not imported_count %}hidden{% endif %}>
           <strong>Dates in your files</strong>
           <p id="pending-questions">{{ data_summary.pending_questions }}</p>
           <ul id="coverage-lines">{% for line in data_summary.coverage_lines %}<li>{{ line }}</li>{% endfor %}</ul>
           <p>A quiet month may mean no activity. Check whether you have another export for that period.</p>
-          <details id="candidate-checks" {% if not data_summary.candidate_lines %}hidden{% endif %}>
+
+          <div id="custody-transfer-map" class="mt-3 p-3 border rounded bg-white" {% if not custody_map.get('account_year_rows') %}hidden{% endif %}>
+            <h4 class="h6 mb-1">Custody &amp; Transfer Map (preview)</h4>
+            <p class="text-muted small mb-2">
+              Readable rows are separated from unresolved ownership. Matching amounts across files are a clue, not proof of ownership.
+            </p>
+            <div class="d-flex flex-wrap mb-2" id="custody-map-status-badges" role="status">
+              <span class="badge badge-warning mr-2 mb-1">Unmatched movements: <strong id="custody-unmatched-count">{{ map_counts.get('unmatched', 0) }}</strong></span>
+              <span class="badge badge-info mr-2 mb-1">Possible matches (unconfirmed): <strong id="custody-possible-count">{{ map_counts.get('possible_matches', 0) }}</strong></span>
+              <span class="badge badge-success mr-2 mb-1">Confirmed transfers: <strong id="custody-confirmed-count">{{ map_counts.get('confirmed_transfers', 0) }}</strong></span>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered mb-2" aria-label="Inflows and outflows grouped by source and year">
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Year</th>
+                    <th>Outflows (Send)</th>
+                    <th>Inflows (Receive)</th>
+                  </tr>
+                </thead>
+                <tbody id="custody-account-year-rows">
+                  {% for row in custody_map.get('account_year_rows', []) %}
+                  <tr>
+                    <td>{{ row.source_alias }} ({{ row.source_name }})</td>
+                    <td>{{ row.year }}</td>
+                    <td>{{ row.outflow_count }} ({{ row.outflow_summary }})</td>
+                    <td>{{ row.inflow_count }} ({{ row.inflow_summary }})</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+
+            <div id="custody-coverage-gaps" {% if not custody_map.get('coverage_gaps') %}hidden{% endif %}>
+              <strong>Coverage gaps that may explain unmatched movements</strong>
+              <ul id="custody-coverage-gap-list" class="mb-2">
+                {% for gap in custody_map.get('coverage_gaps', []) %}
+                <li>{{ gap.message }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            <div id="question-summary-by-source" {% if not custody_map.get('question_summary') %}hidden{% endif %}>
+              <strong>Estimated questions by source, year, and type</strong>
+              <ul id="question-summary-list" class="mb-2">
+                {% for item in custody_map.get('question_summary', []) %}
+                <li>{{ item.source_name }} ({{ item.year }}) — {{ item.question }}: {{ item.count }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            <details id="custody-accessible-list">
+              <summary>Accessible movement status list (Unmatched / Possible matches / Confirmed transfers)</summary>
+              <ul id="custody-movement-status-list" class="mt-2 mb-0">
+                {% for item in custody_map.get('possible_matches', [])[:25] %}
+                <li><strong>{{ item.status_label }}:</strong> {{ item.direction }} {{ item.quantity }} {{ item.asset }} on {{ item.event_day }} ({{ item.source_alias }}, row {{ item.row }}) — {{ item.detail }}</li>
+                {% endfor %}
+                {% for item in custody_map.get('confirmed_transfers', [])[:25] %}
+                <li><strong>{{ item.status_label }}:</strong> {{ item.direction }} {{ item.quantity }} {{ item.asset }} on {{ item.event_day }} ({{ item.source_alias }}, row {{ item.row }}) — {{ item.detail }}</li>
+                {% endfor %}
+                {% for item in custody_map.get('unmatched_movements', [])[:25] %}
+                <li><strong>{{ item.status_label }}:</strong> {{ item.direction }} {{ item.quantity }} {{ item.asset }} on {{ item.event_day }} ({{ item.source_alias }}, row {{ item.row }}) — {{ item.detail }}</li>
+                {% endfor %}
+              </ul>
+            </details>
+          </div>
+
+          <details id="candidate-checks" class="mt-2" {% if not data_summary.candidate_lines %}hidden{% endif %}>
             <summary>Possible matches across files (<span id="candidate-count">{{ data_summary.candidate_lines|default([])|length }}</span>)</summary>
-            <p>These suggestions do not decide ownership.</p>
+            <p>These suggestions do not decide ownership. Matching amounts are a clue, not proof.</p>
             <ul id="candidate-lines">{% for line in data_summary.candidate_lines %}<li>{{ line }}</li>{% endfor %}</ul>
           </details>
           <p id="candidate-changes" role="status"></p>
@@ -481,6 +552,8 @@
               Continue when you have loaded the source files you want included in this review pass.
               {% elif input_reliability_failure_count %}
               Correct or re-import {{ input_reliability_failure_count }} source row{% if input_reliability_failure_count != 1 %}s{% endif %} with an unresolved interpretation, completeness, or value problem before relying on tax totals.
+              {% elif guided_import %}
+              Review {{ unreviewed_warning_count }} movement or source question{% if unreviewed_warning_count != 1 %}s{% endif %}{% if data_summary.pending_questions %} ({{ data_summary.pending_questions }}){% endif %} before moving to Current Holdings.
               {% else %}
               Review {{ unreviewed_warning_count }} import warning{% if unreviewed_warning_count != 1 %}s{% endif %} before moving to Current Holdings.
               {% endif %}
@@ -533,22 +606,33 @@
         </div>
         <section id="folder-review" hidden data-url="{{ url_for('import_transactions_blueprint.folder_import') }}">
           <h4>Review folder contents</h4>
+          <p id="folder-scope" class="mb-2" hidden></p>
           <label><input type="checkbox" id="folder-recursive" checked> Include subfolders</label>
           <p role="status" id="folder-status"></p>
           <ul id="folder-files" class="list-unstyled" style="overflow-wrap:anywhere;max-height:22rem;overflow:auto"></ul>
-          <button type="button" class="btn btn-primary" id="folder-confirm" disabled>Import selected files</button>
+          <details id="folder-exceptions-wrap" class="mt-2 mb-2" open hidden>
+            <summary><strong>Files excluded or needing separate review</strong></summary>
+            <ul id="folder-exceptions" class="list-unstyled mt-2" style="overflow-wrap:anywhere;max-height:14rem;overflow:auto"></ul>
+          </details>
+          <button type="button" class="btn btn-primary" id="folder-confirm" disabled>Import selected ready files</button>
           <button type="button" class="btn btn-link" id="folder-cancel">Cancel</button>
-          <div hidden id="folder-saved">
+          <div hidden id="folder-saved" class="mt-2">
             {% if guided_import %}
-            <form id="folder-finish" hidden method="POST" action="{{ url_for('import_transactions_blueprint.complete_guided_sources') }}">
+            <form id="folder-finish" hidden method="POST" action="{{ url_for('import_transactions_blueprint.complete_guided_sources') }}" class="d-inline">
               <button class="btn btn-primary" type="submit">That's all I have for now</button>
             </form>
+            <button type="button" class="btn btn-outline-primary" id="folder-add-another">Add another folder</button>
             <a class="btn btn-link" href="{{ url_for('import_transactions_blueprint.import_wizard', guided=1, add=1) }}">Add another file</a>
             <a class="btn btn-link" href="{{ import_form_url }}">Review sources</a>
             {% else %}
+            <button type="button" class="btn btn-outline-primary" id="folder-add-another">Add another folder</button>
             <a class="btn btn-primary" href="{{ import_form_url }}">Review sources and continue</a>
             {% endif %}
-            <a class="btn btn-link" href="{{ url_for('history_blueprint.index') }}">Review or restore a revision</a>
+            <form id="folder-rollback-form" hidden method="POST" action="{{ url_for('history_blueprint.revert') }}" class="d-inline">
+              <input type="hidden" name="revision" id="folder-rollback-revision" value="">
+              <button type="submit" class="btn btn-link" id="folder-rollback-button">Return to previous revision</button>
+            </form>
+            <a class="btn btn-link" href="{{ url_for('history_blueprint.index') }}">Revision history</a>
           </div>
         </section>
         <script defer src="{{ url_for('static', filename='assets/js/folder-import.js') }}"></script>

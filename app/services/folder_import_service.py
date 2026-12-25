@@ -10,8 +10,9 @@ from threading import Lock
 from itsdangerous import BadSignature, URLSafeSerializer
 from werkzeug.utils import secure_filename
 
+from app.services.document_preview_service import PreviewError, preview_document
 from app.services.import_service import ImportService
-from parsers import _file_sha256
+from parsers import FIAT_EXCLUSION_REASON, _file_sha256
 
 
 class BatchChanged(ValueError):
@@ -20,6 +21,14 @@ class BatchChanged(ValueError):
 
 _commit_lock = Lock()
 _fields = ('transactions', 'import_warnings', 'import_warning_reviews', 'import_receipts')
+_TAX_DOCUMENT_TYPES = {
+    'form_8949': 'Form 8949 summary',
+    'schedule_d': 'Schedule D summary',
+    'broker_form': 'Broker tax form (1099)',
+    'filed_return': 'Filed tax return',
+    'account_transcript': 'Tax account transcript',
+    'payment_receipt': 'Tax payment receipt',
+}
 
 
 def _stage(case):
@@ -30,7 +39,29 @@ def _stage(case):
     return staged
 
 
+def _classify_non_transaction_csv(path):
+    try:
+        with Path(path).open('rb') as stream:
+            doc_type, detail = preview_document(stream, Path(path).name)
+    except PreviewError:
+        return None
+    except Exception:
+        return None
+    if doc_type in _TAX_DOCUMENT_TYPES:
+        return dict(
+            status=f"Tax document ({_TAX_DOCUMENT_TYPES[doc_type]}), not a transaction history",
+            document_type=doc_type,
+            reason='Upload tax summaries, filed returns, or payment evidence in Tax Evidence rather than Import.',
+            detail=detail,
+        )
+    return None
+
+
 def _read(path, staged):
+    tax_doc = _classify_non_transaction_csv(path)
+    if tax_doc is not None:
+        return tax_doc
+
     service = ImportService(str(path.parent))
     analysis = service.analyze_import_file(str(path))
     fmt = analysis['detected_format']
@@ -43,22 +74,56 @@ def _read(path, staged):
         result = service._transactional_import(str(path), staged, **options)
     else:
         return dict(status='Needs mapping', source=fmt)
+
     count = result.get('imported_count', 0)
-    summary = dict(source=fmt, rows=count + result.get('skipped_count', 0))
+    skipped_rows = result.get('skipped_rows') or []
+    non_fiat_skipped = [
+        row for row in skipped_rows
+        if row.get('reason') != FIAT_EXCLUSION_REASON
+    ]
+    fiat_skipped_count = len(skipped_rows) - len(non_fiat_skipped)
+    summary = dict(source=fmt, rows=count + len(non_fiat_skipped))
     if result.get('source_failure') or result.get('input_reliability_failed'):
         return dict(summary, status='Check source values')
-    if result.get('skipped_count') or not count:
+    if not count:
         return dict(summary, status='Possible overlap or skipped rows' if result.get('skipped_count') else 'No usable rows')
+    if result.get('skipped_count', 0) and (non_fiat_skipped or fiat_skipped_count != result.get('skipped_count', 0)):
+        return dict(summary, status='Possible overlap or skipped rows')
+
     receipts = result.get('import_receipts') or []
-    if (len(receipts) != count or any(r.get('outcome') != 'Imported' or not r.get('source_row')
-                                     or r.get('source_sha256') != analysis['_source_sha256']
-                                     for r in receipts)):
+    imported_receipts = [r for r in receipts if r.get('outcome') == 'Imported']
+    fiat_receipts = [
+        r for r in receipts
+        if r.get('outcome') in ('Excluded', 'Skipped')
+        and r.get('reason') == FIAT_EXCLUSION_REASON
+        and not r.get('affects_calculations')
+    ]
+    if (
+        len(imported_receipts) != count
+        or len(imported_receipts) + len(fiat_receipts) != len(receipts)
+        or any(
+            not r.get('source_row') or r.get('source_sha256') != analysis['_source_sha256']
+            for r in receipts
+        )
+    ):
         return dict(summary, status='Check source row receipts')
-    kinds = Counter(str(r['imported_type']).lower() for r in receipts)
+
+    kinds = Counter(str(r['imported_type']).lower() for r in imported_receipts)
     dates = [t.time_stamp.date().isoformat() for t in staged.transactions if str(t.source) == str(path)]
-    return dict(summary, status='Ready', coverage=f'{min(dates)} to {max(dates)}' if dates else '',
-                source_rows=len({r['source_row'] for r in receipts}),
-                outgoing=kinds['send'], incoming=kinds['receive'])
+    ready = dict(
+        summary,
+        rows=count,
+        status='Ready',
+        coverage=f'{min(dates)} to {max(dates)}' if dates else '',
+        source_rows=len({r['source_row'] for r in imported_receipts}),
+        outgoing=kinds['send'],
+        incoming=kinds['receive'],
+        parsing_problems=0,
+    )
+    fiat_excluded_total = max(fiat_skipped_count, len(fiat_receipts))
+    if fiat_excluded_total:
+        ready['fiat_excluded'] = fiat_excluded_total
+    return ready
 
 
 def folder_review(files, tokens, case, destination, secret):
@@ -122,13 +187,22 @@ def folder_review(files, tokens, case, destination, secret):
             if getattr(case, 'revision_num', None) != revision:
                 raise BatchChanged('The active revision changed. Review the folder again.')
             prior = {key: getattr(case, key, None) for key in _fields}
+            prior_last = getattr(case, 'last_import_result', None)
             try:
                 for key in _fields:
                     setattr(case, key, getattr(staged, key))
+                last_parser = selected[-1][3].get('source') if selected else 'unknown'
+                case.last_import_result = {
+                    'parser': last_parser,
+                    'imported_count': sum(info['rows'] for info in inventory),
+                    'skipped_count': sum(info.get('fiat_excluded', 0) for info in inventory),
+                    'error_code': 'NONE',
+                }
                 case.save(description=f'Imported {len(files)} reviewed CSV files from folders')
             except Exception:
                 for key, value in prior.items():
                     setattr(case, key, value)
+                case.last_import_result = prior_last
                 raise
         except Exception:
             for target in created:
@@ -137,5 +211,12 @@ def folder_review(files, tokens, case, destination, secret):
         for entry, (_, target, _, _) in zip(inventory, selected):
             entry.pop('token', None)
             entry['retained_name'] = target.name
-        return dict(files=inventory, previous_revision=revision, revision=case.revision_num,
-                    imported_count=sum(info['rows'] for info in inventory))
+        return dict(
+            files=inventory,
+            previous_revision=revision,
+            revision=case.revision_num,
+            imported_count=sum(info['rows'] for info in inventory),
+            outgoing_count=sum(info.get('outgoing', 0) for info in inventory),
+            incoming_count=sum(info.get('incoming', 0) for info in inventory),
+            parsing_problems=0,
+        )

@@ -198,16 +198,30 @@ def _current_save_summary(transactions, refresh=False):
     }
 
 
-def _support_preview(parser, counts, questions, failures):
+def _support_preview(parser, counts, questions, failures, error_code=None):
     from app_version import APP_VERSION
 
     # Construct from constants and counts only. Never sanitize a raw response or exception for sharing.
     supported = {"cashapp", "coinbase", "coinbase_raw", "ledger_live", "gdax", "generic", "mapped"}
+    allowed_codes = {
+        "NONE",
+        "INPUT_REVIEW",
+        "MAPPING_REQUIRED",
+        "AMBIGUOUS_DATE",
+        "SOURCE_FAILURE",
+        "UNREADABLE_CSV",
+    }
     parser = parser if isinstance(parser, str) and parser in supported else "unknown"
     def count(value):
         return value if type(value) is int and value >= 0 else "unknown"
 
-    code = "INPUT_REVIEW" if failures else "NONE"
+    normalized_code = str(error_code or "").upper()
+    if normalized_code in allowed_codes and normalized_code != "NONE":
+        code = normalized_code
+    elif failures:
+        code = "INPUT_REVIEW"
+    else:
+        code = "NONE"
     return "\n".join([
         f"BasisTrace {APP_VERSION}", f"Last parser: {parser}",
         f"Imported source rows: {count(counts.get('imported'))}",
@@ -335,11 +349,14 @@ def _data_source_summary(transactions):
     for row in unreviewed_warning_rows:
         match = row.get("transfer_match") or {}
         if match.get("match_found"):
+            counterpart = "receive(s)" if str(row.get("row_type") or "") == "Send" else "withdrawal(s)"
             candidate_lines.append(
-                f"{row['source_alias']} row {row['row']}: {match['candidate_count']} possible "
-                f"receive(s) of similar quantity within {match['window_days']} days. "
-                f"Nearest: {aliases.get(match['source'], match['source'])}, {match['date']}."
+                f"{row['source_alias']} ({row['source']}) row {row['row']}: {match['candidate_count']} possible "
+                f"{counterpart} of similar quantity within {match['window_days']} days. "
+                f"Nearest: {aliases.get(match['source'], match['source'])} ({match['source']}), {match['date']}."
             )
+    from app.services.custody_map_service import build_custody_transfer_map
+    custody_map = build_custody_transfer_map(transactions, sources, warning_rows)
     all_economics_rows = get_import_economics_rows(transactions)
     economics_rows = []
     for row in reversed(all_economics_rows):
@@ -376,6 +393,7 @@ def _data_source_summary(transactions):
         "transaction_count": source_transaction_count,
         "coverage_lines": coverage_lines,
         "candidate_lines": candidate_lines,
+        "custody_map": custody_map,
         "asset_count": len(getattr(transactions, "assets", set())),
         "link_count": len(getattr(transactions, "links", set())),
         "source_count": len(sources),
@@ -412,7 +430,10 @@ def _data_source_summary(transactions):
         "row_accounting": row_accounting,
         "support_preview": _support_preview(
             (getattr(transactions, "last_import_result", None) or {}).get("parser"),
-            row_accounting, len(unreviewed_warning_rows), len(integrity_issues),
+            row_accounting,
+            len(unreviewed_warning_rows),
+            len(integrity_issues),
+            error_code=(getattr(transactions, "last_import_result", None) or {}).get("error_code"),
         ),
         "import_economics_rows": economics_rows,
     }
@@ -754,6 +775,7 @@ def folder_import():
             result['can_confirm_sources'] = False
             try:
                 summary = _data_source_summary(case)
+                result['data_summary'] = summary
                 result['can_confirm_sources'] = bool(
                     summary['transaction_count'] and not summary['input_reliability_failure_count']
                 )

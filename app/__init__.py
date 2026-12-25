@@ -95,6 +95,7 @@ def apply_themes(app):
         guided_shell = False
         guided_interview = None
         calculation_disclosure = None
+        global_support_preview = None
         guided_user_available = current_user.is_authenticated or app.config.get('LOGIN_DISABLED', False)
         if guided_user_available and app.config.get('transactions') is not None:
             if request.blueprint in {'auto_link_blueprint', 'stats_blueprint', 'model_blueprint',
@@ -108,11 +109,40 @@ def apply_themes(app):
             guided_shell = guided_shell_requested()
             if guided_shell:
                 guided_interview = build_guided_interview(app.config['transactions'])
+            try:
+                from app.import_transactions.routes import _support_preview
+                from app.services.input_integrity_service import input_integrity_issues
+                from app.services.import_warning_service import import_warning_review_rows
+                from app.services.source_controls_service import source_coverage
+
+                tx = app.config['transactions']
+                coverage = source_coverage(tx)
+                row_accounting = {
+                    key: sum(source.get("row_counts", {}).get(key, 0) for source in coverage)
+                    for key in ("imported", "intentional", "duplicate", "unresolved")
+                }
+                row_accounting["unavailable_sources"] = sum("row_counts" not in source for source in coverage)
+                unreviewed_count = sum(
+                    1
+                    for row in import_warning_review_rows(getattr(tx, "import_warnings", []) or [], transactions=tx)
+                    if not row.get("decision")
+                )
+                last_result = getattr(tx, "last_import_result", None) or {}
+                global_support_preview = _support_preview(
+                    last_result.get("parser"),
+                    row_accounting,
+                    unreviewed_count,
+                    len(input_integrity_issues(tx)),
+                    error_code=last_result.get("error_code"),
+                )
+            except Exception:
+                global_support_preview = None
         return dict(url_for = _generate_url_for_theme,
                     Is_admin = Is_admin,
                     guided_shell = guided_shell,
                     guided_interview = guided_interview,
                     calculation_disclosure = calculation_disclosure,
+                    global_support_preview = global_support_preview,
                     store_url = app.config.get('STORE_URL'),
                     support_url = app.config.get('SUPPORT_URL'),
                     btc_receive_address = app.config.get('BTC_RECEIVE_ADDRESS'))

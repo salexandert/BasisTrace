@@ -214,8 +214,12 @@ def _stage_facts(transactions):
     }
     open_tax_years = tax_years - _reviewed_tax_years(transactions)
 
+    from utils import get_review_balance_context
+    has_unknown_holdings = bool(get_review_balance_context(transactions).get("balance_unverified"))
+
     return {
         "transaction_count": transaction_count,
+        "has_unknown_holdings": has_unknown_holdings,
         "warning_rows": warning_rows,
         "unreviewed_warning_rows": unreviewed_warning_rows,
         "pending_questions": review_count_summary(unreviewed_warning_rows),
@@ -254,7 +258,8 @@ def _stage_statuses(transactions, facts):
         False,
     )
     first_incomplete = next((index + 1 for index, done in enumerate(completion) if not done), 6)
-    max_accessible = 6 if session.get('gainz_research_mode') and facts['transaction_count'] else min(first_incomplete, 6)
+    research_unlocked = bool(session.get('gainz_research_mode') or facts.get('has_unknown_holdings'))
+    max_accessible = 6 if research_unlocked and facts['transaction_count'] else min(first_incomplete, 6)
 
     audit_readiness = facts["audit_readiness"]
     statuses = []
@@ -272,7 +277,7 @@ def _stage_statuses(transactions, facts):
 
     if source_complete and facts["unresolved_warning_rows"]:
         statuses[0]["status"] = "Reviewed with draft limits"
-    if session.get('gainz_research_mode'):
+    if research_unlocked:
         for number, status in enumerate(statuses, start=1):
             if not status['complete'] and number <= max_accessible:
                 status.update(status='Research path' if number < 6 else 'Research packet', state='review')

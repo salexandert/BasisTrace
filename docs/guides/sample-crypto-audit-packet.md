@@ -5,6 +5,8 @@ description: Download a synthetic BasisTrace audit packet sample and see how For
 
 # Synthetic Crypto Audit Packet Sample
 
+[Back to the overview]({{ '/guides/' | relative_url }})
+
 This sample packet uses synthetic demo data only. It is meant to show the shape of a review packet without exposing anyone's real exchange exports, wallet history, tax return, or private holdings.
 
 <p><a class="button" href="https://basistrace.app/sample-packet/">View the public sample packet page</a></p>

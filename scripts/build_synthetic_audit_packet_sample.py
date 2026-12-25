@@ -217,12 +217,12 @@ def apply_synthetic_partial_basis_resolution(transactions):
 def _replacement_pairs(packet_path):
     home = Path.home()
     pairs = [
-        (str(packet_path), "gainz-synthetic-audit-packet-sample"),
-        (str(packet_path).replace("\\", "/"), "gainz-synthetic-audit-packet-sample"),
-        (str(packet_path.parent), "gainz-synthetic-audit-packet-build"),
-        (str(packet_path.parent).replace("\\", "/"), "gainz-synthetic-audit-packet-build"),
-        (str(REPO_ROOT), "gainz-demo-repo"),
-        (str(REPO_ROOT).replace("\\", "/"), "gainz-demo-repo"),
+        (str(packet_path), "basistrace-synthetic-audit-packet-sample"),
+        (str(packet_path).replace("\\", "/"), "basistrace-synthetic-audit-packet-sample"),
+        (str(packet_path.parent), "basistrace-synthetic-audit-packet-build"),
+        (str(packet_path.parent).replace("\\", "/"), "basistrace-synthetic-audit-packet-build"),
+        (str(REPO_ROOT), "basistrace-demo-repo"),
+        (str(REPO_ROOT).replace("\\", "/"), "basistrace-demo-repo"),
         (str(home), "<user-home>"),
         (str(home).replace("\\", "/"), "<user-home>"),
     ]

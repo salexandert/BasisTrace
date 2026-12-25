@@ -3,9 +3,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from flask import current_app, redirect, render_template, request, url_for
+from flask import Response, current_app, redirect, render_template, request, url_for
 from flask_login import login_required
 
+from app.services.synthetic_fixture_service import BLANK_TEMPLATE_CSV, build_synthetic_fixture
 from runtime_paths import data_dir
 
 from . import blueprint
@@ -77,3 +78,32 @@ def index():
 def open_data_folder():
     _open_folder(data_dir())
     return redirect(url_for('privacy_blueprint.index', opened=1))
+
+
+@blueprint.route('/synthetic_fixture/preview', methods=['POST'])
+@login_required
+def synthetic_fixture_preview():
+    upload = request.files.get('source_csv')
+    raw = upload.read(2 * 1024 * 1024 + 1) if upload else b""
+    fixture = build_synthetic_fixture(raw)
+    return render_template(
+        'privacy.html',
+        storage_rows=_local_storage_rows(),
+        opened=None,
+        synthetic_fixture=fixture,
+    )
+
+
+@blueprint.route('/synthetic_fixture/download', methods=['POST'])
+@login_required
+def synthetic_fixture_download():
+    csv_text = str(request.form.get('csv_text') or '').strip()
+    if not csv_text:
+        csv_text = BLANK_TEMPLATE_CSV
+    return Response(
+        csv_text + ("\n" if not csv_text.endswith("\n") else ""),
+        mimetype="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="basistrace-synthetic-support-fixture.csv"'
+        },
+    )

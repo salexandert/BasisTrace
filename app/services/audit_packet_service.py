@@ -199,9 +199,10 @@ class AuditPacketService:
         (packet_dir / '03_manifests' / 'evidence_field_provenance.json').write_text(json.dumps([
             fact for record in transactions.tax_evidence_records for fact in document_facts(record)
         ], indent=2), encoding='utf-8')
-        self._write_reconciliation_work_order(packet_dir, readiness, transactions)
+        self._write_reconciliation_work_order(packet_dir, readiness, transactions, manifest_rows=manifest_rows)
         self._write_cpa_resolution_workpapers(packet_dir, readiness, transactions)
-        self._write_unknown_gap_memos(packet_dir, readiness, transactions)
+        self._write_unknown_gap_memos(packet_dir, readiness, transactions, manifest_rows=manifest_rows)
+        self._write_revision_history(packet_dir, transactions)
         self._write_packet_status_files(packet_dir, readiness, manifest_rows, transactions)
         self._write_cpa_handoff(packet_dir, readiness, manifest_rows, transactions)
         self._write_for_cpas(packet_dir, readiness, manifest_rows, transactions)
@@ -482,7 +483,17 @@ class AuditPacketService:
             [f"- **{row['title']}** ({row['status']}): {row['detail']}" for row in assumptions]
             or ["- None recorded"]
         )
+        from app.services.cpa_review_service import cpa_review_brief
+        brief = cpa_review_brief(transactions, readiness)
+        years_label = ", ".join(str(y) for y in brief.get("years_covered") or []) or "None established yet"
+        top_questions = brief.get("taxpayer_requests") or []
+
         status_lines.extend([
+            "",
+            "## Revision History",
+            "",
+            f"- Active local revision: {getattr(transactions, 'revision_num', 0)}",
+            f"- Saved revisions recorded in `01_reports/revision_history.csv`: {len(self._revision_saves(transactions))}",
             "",
             "## Important",
             "",
@@ -491,43 +502,81 @@ class AuditPacketService:
             "",
         ])
         readme_lines = [
-            "# Read This First",
+            "# Read This First — What Still Needs Judgment",
             "",
-            "This folder is a BasisTrace audit packet generated from local transaction records and review decisions.",
+            "This one-page cover summarizes what a CPA or preparer can review without opening BasisTrace.",
             "",
-            f"Packet status: {status}",
-            f"Readiness summary: {readiness['summary']}",
+            f"- **Packet status:** {status}",
+            f"- **Years covered:** {years_label}",
+            f"- **Active local revision:** {getattr(transactions, 'revision_num', 0)} (full log in `01_reports/revision_history.csv`)",
+            f"- **Readiness summary:** {readiness['summary']}",
             "",
-            "## Start Here",
+            "## Highest-Impact Open Questions",
             "",
-            "1. Open `PACKET_STATUS.md` for the exact blocker, warning, and evidence counts.",
-            "2. Open `FOR_CPAS.md` for the CPA-facing review order.",
-            "   Open `CPA_REVIEW_BRIEF.md` for year-specific calculation limits and records to request.",
-            "3. Open `CPA_HANDOFF.md` for the generation notes.",
-            "4. Open `PRIVACY_AND_EVIDENCE_HANDLING.md` before sharing the packet.",
-            "5. Review `01_reports/reconciliation_work_order.csv` for the itemized work queue.",
-            "6. Review `01_reports/unknown_gap_memos.md` for unresolved items that are documented for research or CPA review.",
-            "7. Review `01_reports/import_economics.csv` for gross values, fees, and net tax amounts preserved from source files.",
+        ]
+        if top_questions:
+            for q in top_questions[:8]:
+                src = q.get("source") or "Case summary"
+                if q.get("source_row"):
+                    src += f", row {q['source_row']}"
+                delivery = q.get("evidence_delivery_status") or "NOT_ATTACHED"
+                if q.get("evidence_packet_path"):
+                    delivery = f"{delivery} (`{q['evidence_packet_path']}`)"
+                readme_lines.append(
+                    f"- **[{q['item_id']}] {q['category']} ({q['asset'] or 'Case'} {q['year'] or ''})** — {q['question']} "
+                    f"| Evidence: {src} [{delivery}] | {q.get('impact_explanation') or 'Unknown impact'}"
+                )
+            if len(top_questions) > 8:
+                readme_lines.append(f"- Plus {len(top_questions) - 8} additional item(s) in `CPA_REVIEW_BRIEF.md` and `01_reports/reconciliation_work_order.csv`.")
+        else:
+            readme_lines.append("- No open judgment questions were flagged. Review `CPA_REVIEW_BRIEF.md` and `01_reports/holdings_reconciliation.csv` before filing.")
+
+        readme_lines.extend([
+            "",
+            "## Executive Gap Summary",
+            "",
+        ])
+        if brief.get("executive_gap_summary"):
+            readme_lines.append("| Category | Open Items | Assets | Years | Known Calc-Change Estimate (Not Tax Owed) | Unknown Impact Items |")
+            readme_lines.append("|---|---:|---|---|---:|---:|")
+            for item in brief["executive_gap_summary"]:
+                est = f"${item['known_impact_usd']:,.2f}" if item["known_impact_usd"] > 0 else "N/A"
+                readme_lines.append(
+                    f"| {item['category']} | {item['count']} | {', '.join(item['assets']) or '—'} | "
+                    f"{', '.join(item['years']) or '—'} | {est} | {item['unknown_impact_count']} |"
+                )
+        else:
+            readme_lines.append("No open gap categories.")
+
+        readme_lines.extend([
+            "",
+            "## Quick Review Order (No App Needed)",
+            "",
+            "1. `CPA_REVIEW_BRIEF.md` — year-by-year scope, ranked questions, and evidence links.",
+            "2. `01_reports/holdings_reconciliation.csv` — dated, unknown, and confirmed-zero balances separated.",
+            "3. `01_reports/reconciliation_work_order.csv` & `01_reports/unknown_gap_memos.md` — exception log with source rows and open questions.",
+            "4. `01_reports/revision_history.csv` & `01_reports/import_economics.csv` — local save trail and preserved gross/fee/net amounts.",
+            "5. `PACKET_STATUS.md`, `FOR_CPAS.md`, `CPA_HANDOFF.md`, and `PRIVACY_AND_EVIDENCE_HANDLING.md` — full status and privacy manifests.",
             "",
             "## Folder Map",
             "",
-            "- `01_reports/`: generated workbook, Form 8949-style CSVs, holdings reconciliation, tax evidence inventory, and work order outputs.",
+            "- `01_reports/`: generated workbook, Form 8949-style CSVs, holdings reconciliation, revision history, tax evidence inventory, and work order outputs.",
             "- `02_source_files/`: copied transaction source files and explicitly copied tax evidence files.",
             "- `03_manifests/`: evidence manifest, packet inventory, hashes, and JSON summaries.",
             "- `00_memos/`: methodology and draft-status notes.",
             "",
-            "## Evidence Handling",
+            "## Evidence Handling (Included vs. Reference-Only)",
             "",
-            f"- Copied transaction source files: {counts['copied_transaction_sources']}",
-            f"- Copied tax evidence files: {counts['copied_tax_evidence']}",
-            f"- Reference-only tax evidence records: {counts['reference_only_evidence']}",
-            f"- Missing tax evidence file paths: {counts['missing_evidence']}",
+            f"- Copied transaction source files (`COPIED` in `02_source_files/`): {counts['copied_transaction_sources']}",
+            f"- Copied tax evidence files (`COPIED` in `02_source_files/`): {counts['copied_tax_evidence']}",
+            f"- Reference-only tax evidence records (`REFERENCE_ONLY`, listed but NOT copied): {counts['reference_only_evidence']}",
+            f"- Missing tax evidence file paths (`MISSING`): {counts['missing_evidence']}",
             "",
             "Reference-only evidence is listed for review but is not copied into this packet.",
             "",
             "## Material Inputs And Assumptions",
             "",
-        ]
+        ])
         readme_lines.extend(
             [f"- **{row['title']}** ({row['status']}): {row['detail']}" for row in assumptions]
             or ["- None recorded"]
@@ -1118,6 +1167,10 @@ class AuditPacketService:
                 })
 
     def _write_holdings_reports(self, packet_dir, transactions):
+        from utils import get_review_balance_context
+        balance_ctx = get_review_balance_context(transactions)
+        balance_cutoff = str(balance_ctx.get("balance_cutoff") or "")
+        balance_unverified = bool(balance_ctx.get("balance_unverified"))
         reconciliation_rows = get_multi_asset_holdings_reconciliation_table_data(transactions)
         with open(packet_dir / "01_reports" / "holdings_reconciliation.csv", "w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
@@ -1130,8 +1183,25 @@ class AuditPacketService:
                 "difference_vs_declared",
                 "status",
                 "next_action",
+                "balance_status",
+                "balance_as_of_date",
             ])
-            writer.writerows(reconciliation_rows)
+            for row in reconciliation_rows:
+                declared_str = str(row[1]).strip()
+                if balance_unverified and declared_str == "N/A":
+                    bal_status = "Unknown (retrieval task open)"
+                elif declared_str == "N/A":
+                    bal_status = "Not entered"
+                else:
+                    try:
+                        val = float(declared_str.replace(",", ""))
+                    except ValueError:
+                        val = None
+                    if val is not None and abs(val) <= 1e-12:
+                        bal_status = "Confirmed zero"
+                    else:
+                        bal_status = "Dated balance"
+                writer.writerow(list(row) + [bal_status, balance_cutoff if declared_str != "N/A" else ""])
 
         with open(packet_dir / "01_reports" / "current_holdings_lots.csv", "w", newline="", encoding="utf-8") as file:
             writer = csv.DictWriter(
@@ -1220,6 +1290,7 @@ class AuditPacketService:
                     "quantity",
                     "unlinked_quantity",
                     "source",
+                    "source_row",
                     "status",
                     "message",
                     "note",
@@ -1286,7 +1357,60 @@ class AuditPacketService:
                     "next_action": row["next_action"],
                 })
 
-    def _write_reconciliation_work_order(self, packet_dir, readiness, transactions):
+    def _manifest_evidence_link(self, row, manifest_rows):
+        source_file = str(row.get("source_file") or "").strip()
+        first_name = os.path.basename(source_file.split(",")[0].strip()) if source_file else ""
+        for entry in manifest_rows or []:
+            if entry.get("category") not in {"source_file", "tax_evidence"}:
+                continue
+            entry_base = os.path.basename(str(entry.get("source_path") or ""))
+            if first_name and entry_base == first_name:
+                return entry.get("status", ""), entry.get("packet_relative_path", "")
+        if row.get("evidence_reference"):
+            return "REFERENCE_ONLY", ""
+        return "NOT_ATTACHED", ""
+
+    def _revision_saves(self, transactions):
+        view = str(getattr(transactions, "view", "") or "").strip()
+        existing_saves = getattr(transactions, "saves", None)
+        if not view and existing_saves == []:
+            return []
+        if hasattr(transactions, "load_saves"):
+            return transactions.load_saves() or []
+        return list(existing_saves or [])
+
+    def _write_revision_history(self, packet_dir, transactions):
+        saves = self._revision_saves(transactions)
+        current_view = os.path.abspath(str(getattr(transactions, "view", "") or "")) if getattr(transactions, "view", "") else ""
+        with open(packet_dir / "01_reports" / "revision_history.csv", "w", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(
+                file,
+                fieldnames=[
+                    "revision_num",
+                    "saved_filename",
+                    "modified_at",
+                    "description",
+                    "is_active_revision",
+                ],
+            )
+            writer.writeheader()
+            for save in saves:
+                modified = save.get("modified_time")
+                modified_str = (
+                    datetime.fromtimestamp(modified).isoformat(sep=" ", timespec="seconds")
+                    if modified
+                    else ""
+                )
+                save_abs = os.path.abspath(str(save.get("value") or "")) if save.get("value") else ""
+                writer.writerow({
+                    "revision_num": save.get("revision_num", ""),
+                    "saved_filename": os.path.basename(str(save.get("value") or "")),
+                    "modified_at": modified_str,
+                    "description": save.get("description") or "",
+                    "is_active_revision": "Yes" if (current_view and save_abs == current_view) else "No",
+                })
+
+    def _write_reconciliation_work_order(self, packet_dir, readiness, transactions, manifest_rows=None):
         rows = reconciliation_work_order_rows(readiness, transactions)
         fieldnames = [
             "item_id",
@@ -1298,6 +1422,9 @@ class AuditPacketService:
             "date",
             "quantity",
             "source_file",
+            "source_row",
+            "evidence_delivery_status",
+            "evidence_packet_path",
             "suspected_issue",
             "next_action",
             "status",
@@ -1340,6 +1467,9 @@ class AuditPacketService:
             writer.writeheader()
             for row in rows:
                 csv_row = dict(row)
+                delivery_status, packet_rel = self._manifest_evidence_link(row, manifest_rows)
+                csv_row["evidence_delivery_status"] = delivery_status
+                csv_row["evidence_packet_path"] = packet_rel
                 for field in (
                     "what_gainz_knows",
                     "what_gainz_does_not_know",
@@ -1402,9 +1532,13 @@ class AuditPacketService:
             for row in rows:
                 writer.writerow({field: row.get(field, "") for field in fieldnames})
 
-    def _write_unknown_gap_memos(self, packet_dir, readiness, transactions):
+    def _write_unknown_gap_memos(self, packet_dir, readiness, transactions, manifest_rows=None):
         rows = reconciliation_work_order_rows(readiness, transactions)
         memo_rows = unresolved_gap_memo_rows(rows)
+        for memo in memo_rows:
+            delivery_status, packet_rel = self._manifest_evidence_link(memo, manifest_rows)
+            memo["evidence_delivery_status"] = delivery_status
+            memo["evidence_packet_path"] = packet_rel
         fieldnames = [
             "item_id",
             "blocker_type",
@@ -1412,6 +1546,9 @@ class AuditPacketService:
             "year",
             "date",
             "source_file",
+            "source_row",
+            "evidence_delivery_status",
+            "evidence_packet_path",
             "amount_or_quantity_affected",
             "current_decision",
             "resolution_status",
@@ -1433,7 +1570,7 @@ class AuditPacketService:
             "next_action",
         ]
         with open(packet_dir / "01_reports" / "unknown_gap_memos.csv", "w", newline="", encoding="utf-8") as file:
-            writer = csv.DictWriter(file, fieldnames=fieldnames)
+            writer = csv.DictWriter(file, fieldnames=fieldnames, extrasaction="ignore")
             writer.writeheader()
             writer.writerows(memo_rows)
 
@@ -1511,6 +1648,10 @@ class AuditPacketService:
             "reconciliation_checklist": readiness["checklist"],
             "work_order_review_summary": readiness.get("work_order_review_summary", {}),
             "reconciliation_work_order_rows": reconciliation_work_order_rows(readiness, transactions),
+            "open_questions_count": len(unresolved_gap_memo_rows(reconciliation_work_order_rows(readiness, transactions))),
+            "cpa_request_count": len([row for row in reconciliation_work_order_rows(readiness, transactions) if row.get("blocker_type") != "No open blockers"]),
+            "revision_num": getattr(transactions, "revision_num", 0),
+            "revision_history_count": len(self._revision_saves(transactions)),
             "material_assumptions": material_assumption_rows(transactions),
             "input_reliability": readiness.get("input_reliability", {}),
             "calculation_scope": readiness.get('calculation_scope', {}),

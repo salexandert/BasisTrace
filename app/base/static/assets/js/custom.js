@@ -1,14 +1,19 @@
 function gainzFormatImportResult(result, fileName) {
     var warnings = result.warnings || [];
     var sourceName = fileName || result.filename || "uploaded file";
-    var message = "Imported " + (result.imported_count || 0) + " row(s)";
+    var importedCount = Number(result.imported_count || 0);
+    var skippedCount = Number(result.skipped_count || 0);
+    var parsingProblems = result.data_summary ? Number(result.data_summary.input_reliability_failure_count || 0) : 0;
+    var message = "Saved " + importedCount + " recognized row(s)";
 
     if (result.files && result.files.length) {
         sourceName = result.files.length + " demo file(s)";
     }
 
-    message += " from " + sourceName + ".";
-    message += " Skipped " + (result.skipped_count || 0) + " row(s).";
+    message += " from " + sourceName + ", " + parsingProblems + " parsing problem(s).";
+    if (skippedCount > 0) {
+        message += " Excluded or skipped " + skippedCount + " row(s).";
+    }
     if (result.revision !== undefined && result.revision !== null) {
         message += " Saved revision " + result.revision + ".";
     }
@@ -28,9 +33,9 @@ function gainzFormatImportResult(result, fileName) {
     }
 
     var pendingEvents = result.data_summary ? Number(result.data_summary.unreviewed_import_warning_count || 0) : warnings.length;
-    var inputIssues = result.data_summary ? Number(result.data_summary.input_reliability_failure_count || 0) : 0;
-    if (pendingEvents > 0 || inputIssues > 0) {
-        message += " Next: review " + pendingEvents + " source event(s) needing decisions and " + inputIssues + " source-input issue(s). You can add records to investigate.";
+    var pendingBreakdown = result.data_summary && result.data_summary.pending_questions ? " (" + result.data_summary.pending_questions + ")" : "";
+    if (pendingEvents > 0 || parsingProblems > 0) {
+        message += " Estimated checks across files: " + pendingEvents + " movement/source question(s)" + pendingBreakdown + " and " + parsingProblems + " parsing problem(s). A movement alone does not prove a taxable event.";
     } else if (!(result.demo_profile && result.demo_profile.guidance)) {
         message += " Next: add another source or confirm the source list.";
     }
@@ -71,9 +76,49 @@ function gainzUpdateSourceReceipt(summary) {
         $("#candidate-count").text(current.length);
         $("#candidate-checks").prop("hidden", !current.length);
         if (changed.length || removed.length) {
-            $("#candidate-changes").text("After checking the updated files: " + changed.length +
-                " new or updated suggestions, " + removed.length + " previous suggestions replaced or removed. " +
-                (changed[0] || removed[0]));
+            var reasonParts = [];
+            if (changed.length) {
+                reasonParts.push(changed.length + " new or updated candidate match(es) appeared after comparing the added source(s): " + changed[0]);
+            }
+            if (removed.length) {
+                reasonParts.push(removed.length + " previous candidate suggestion(s) changed or resolved.");
+            }
+            $("#candidate-changes").text("Cross-file check refreshed (ownership still requires your confirmation): " + reasonParts.join(" "));
+        }
+        var custody = summary.custody_map;
+        if (custody && $("#custody-transfer-map").length) {
+            var counts = custody.status_counts || {};
+            var acctRows = custody.account_year_rows || [];
+            $("#custody-transfer-map").prop("hidden", !acctRows.length);
+            $("#custody-unmatched-count").text(counts.unmatched || 0);
+            $("#custody-possible-count").text(counts.possible_matches || 0);
+            $("#custody-confirmed-count").text(counts.confirmed_transfers || 0);
+            var tbody = $("#custody-account-year-rows").empty();
+            acctRows.forEach(function(row) {
+                $("<tr></tr>")
+                    .append($("<td></td>").text(row.source_alias + " (" + row.source_name + ")"))
+                    .append($("<td></td>").text(row.year))
+                    .append($("<td></td>").text(row.outflow_count + " (" + row.outflow_summary + ")"))
+                    .append($("<td></td>").text(row.inflow_count + " (" + row.inflow_summary + ")"))
+                    .appendTo(tbody);
+            });
+            var gaps = custody.coverage_gaps || [];
+            $("#custody-coverage-gaps").prop("hidden", !gaps.length);
+            var gapList = $("#custody-coverage-gap-list").empty();
+            gaps.forEach(function(g) { $("<li></li>").text(g.message).appendTo(gapList); });
+            var qSummary = custody.question_summary || [];
+            $("#question-summary-by-source").prop("hidden", !qSummary.length);
+            var qList = $("#question-summary-list").empty();
+            qSummary.forEach(function(item) {
+                $("<li></li>").text(item.source_name + " (" + item.year + ") — " + item.question + ": " + item.count).appendTo(qList);
+            });
+            var statusList = $("#custody-movement-status-list").empty();
+            [].concat(custody.possible_matches || [], custody.confirmed_transfers || [], custody.unmatched_movements || []).slice(0, 40).forEach(function(item) {
+                var li = $("<li></li>");
+                $("<strong></strong>").text(item.status_label + ": ").appendTo(li);
+                li.append(document.createTextNode(item.direction + " " + item.quantity + " " + item.asset + " on " + item.event_day + " (" + item.source_alias + ", row " + item.row + ") — " + item.detail));
+                statusList.append(li);
+            });
         }
     }
     $("#gainz_source_receipt_imported").text(summary.transaction_count || 0);
@@ -214,13 +259,13 @@ function gainzRenderNativeImportPreview(result, fileName) {
         }
     });
     var metrics = [
-        ["Source rows", preview.source_rows || 0],
+        ["Source rows recognized", preview.source_rows || 0],
+        ["Parsing problems", preview.skipped_source_rows || 0],
         ["Resulting transaction legs", preview.output_rows || 0],
         ["How these legs will be recorded", classification.join(" / ")],
-        ["Source rows left unimported", preview.skipped_source_rows || 0],
         ["Source-reported proceeds", gainzImportMoney(preview.source_reported_proceeds)],
         ["Source-reported basis", gainzImportMoney(preview.source_reported_basis)],
-        ["Value warnings on transaction legs", preview.warning_count || 0]
+        ["Value checks on transaction legs", preview.warning_count || 0]
     ];
     metrics.forEach(function(metric) {
         summary.append(
@@ -375,8 +420,9 @@ function gainzUpdateImportContinuePanel(summary) {
             );
         } else {
             message.text(
-                "Review " + unreviewedWarnings + " import warning" +
+                "Review " + unreviewedWarnings + " movement or source question" +
                 (unreviewedWarnings === 1 ? "" : "s") +
+                (summary.pending_questions ? " (" + summary.pending_questions + ")" : "") +
                 " before moving to Current Holdings."
             );
         }
@@ -641,6 +687,7 @@ function gainzRenderDataSources(summary) {
 }
 
 function gainzOpenAdvancedImport() {
+    $(".gainz-guided-upload-controls").prop("hidden", false);
     var advancedDetails = $("#advanced-import");
     if (advancedDetails.length) {
         advancedDetails.prop("open", true);
@@ -1695,8 +1742,13 @@ $(document).ready(function () {
             contentType: "application/json", data: JSON.stringify({source_digest: $("#import_column_mapper").data("source-digest")})
         }).done(function () {
             $("#import_column_mapper, #import_upload_result").hide();
+            $("#previous-receipt-label").prop("hidden", true);
             $("#add-source-return").show();
             $("#import_selected_file_status").text("Import cancelled. No transactions saved.");
+            var returnLink = document.querySelector("#add-source-return a");
+            if (returnLink) {
+                returnLink.focus();
+            }
         }).fail(function () { $("#import_mapping_warning").text("Refresh to check the current upload.").show(); });
     });
     $("#import_submit_mapping_button").on("click", function () {
@@ -1726,7 +1778,14 @@ $(document).ready(function () {
                 $("#import_selected_file_status").text("Awaiting confirmation. No rows saved yet.");
                 var panel = $("#mapped_review").empty();
                 $("<h5>").text("Check the interpreted rows").appendTo(panel);
-                $("<p>").text(review.count + " checked, " + review.imported + " to import. Showing the first " + review.rows.length + ". Nothing saved yet.").appendTo(panel);
+                var movementSummary = (review.outgoing || review.incoming)
+                    ? " Estimated movement checks: " + (review.outgoing || 0) + " outgoing and " +
+                      (review.incoming || 0) + " incoming to check against other files. A movement alone does not prove a taxable event."
+                    : "";
+                $("<p>").text(
+                    review.count + " rows recognized, " + (review.parsing_problems || 0) + " parsing problems, " +
+                    review.imported + " to import. Showing the first " + review.rows.length + ". Nothing saved yet." + movementSummary
+                ).appendTo(panel);
                 var table = $('<table class="table table-sm">').appendTo(panel);
                 var headings = $("<tr>").appendTo(table);
                 ["Row","Source type","Type","Source quantity","Quantity","Asset","Gross USD","Fee USD","Net USD","Outcome"].forEach(function (label) {

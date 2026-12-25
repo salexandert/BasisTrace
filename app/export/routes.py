@@ -26,10 +26,12 @@ from app.services.packet_plan_service import (
     CPA_PROCEEDS_METHODS,
     CPA_RESOLUTION_STATUSES,
     CPA_REVIEWER_ROLES,
+    EVIDENCE_LEAD_STATUS_LABELS,
     WORK_ORDER_REVIEW_DECISIONS,
     cpa_resolution_choices,
     get_packet_preview,
     packet_review_status,
+    rank_work_order_rows,
     reconciliation_work_order_rows,
     work_order_review_choices,
 )
@@ -925,15 +927,41 @@ GUIDED_GAP_BLOCKER_TYPES = {
 }
 
 
-def _review_queue_context(transactions, item_id="", guided_scope=False, include_deferred=False):
-    rows = _work_order_rows(transactions)
+def _review_queue_context(
+    transactions,
+    item_id="",
+    guided_scope=False,
+    include_deferred=False,
+    sort_mode="leverage",
+    year_filter="",
+    impact_filter="",
+    quick_wins=False,
+):
+    all_rows = _work_order_rows(transactions)
     if guided_scope:
-        rows = [row for row in rows if row.get("blocker_type") in GUIDED_GAP_BLOCKER_TYPES]
+        all_rows = [row for row in all_rows if row.get("blocker_type") in GUIDED_GAP_BLOCKER_TYPES]
+    available_years = sorted(
+        {str(row.get("year") or "") for row in all_rows if str(row.get("year") or "").isdigit()},
+        reverse=True,
+    )
+    rows = rank_work_order_rows(
+        all_rows,
+        transactions=transactions,
+        sort_mode=sort_mode,
+        year_filter=year_filter,
+        impact_filter=impact_filter,
+        quick_wins=quick_wins,
+    )
     unreviewed = [row for row in rows if not row.get("review_decision")]
     current = None
 
     if item_id:
         current = next((row for row in rows if row.get("item_id") == item_id), None)
+        if current is None:
+            fallback = next((row for row in all_rows if row.get("item_id") == item_id), None)
+            if fallback is not None:
+                ranked_single = rank_work_order_rows([fallback], transactions=transactions, sort_mode=sort_mode)
+                current = ranked_single[0] if ranked_single else fallback
 
     if current is None and include_deferred:
         current = next((row for row in rows if row.get("review_decision")), None)
@@ -1103,6 +1131,12 @@ def _review_queue_context(transactions, item_id="", guided_scope=False, include_
         "cpa_resolution_choices": cpa_resolution_choices(),
         "applied_resolutions": applied_resolutions,
         "guided_mode": guided_scope,
+        "available_years": available_years,
+        "sort_mode": sort_mode,
+        "year_filter": year_filter,
+        "impact_filter": impact_filter,
+        "quick_wins": bool(quick_wins),
+        "lead_status_labels": EVIDENCE_LEAD_STATUS_LABELS,
     }
 
 
@@ -1184,6 +1218,7 @@ def _packet_success_context(packet_path):
         "reference_only_files_count": counts["reference_only_tax_evidence"],
         "missing_evidence_count": counts["missing_tax_evidence"],
         "missing_transaction_source_count": counts['missing_transaction_sources'],
+        "open_questions_count": summary.get("open_questions_count", 0),
         "open_blocker_groups": blocker_groups,
         "material_assumptions": summary.get("material_assumptions") or [],
         "review_first": review_first,
@@ -1455,8 +1490,37 @@ def review_queue():
             item_id=item_id,
             guided_scope=guided_mode,
             include_deferred=request.args.get("revisit") in {"1", "true", "yes"},
+            sort_mode=str(request.args.get("sort") or "leverage").strip().lower(),
+            year_filter=str(request.args.get("year") or "").strip(),
+            impact_filter=str(request.args.get("impact") or "").strip().lower(),
+            quick_wins=request.args.get("quick_wins") in {"1", "true", "yes", "on"},
         )
     return render_template("review_queue_guided.html" if guided_mode else "review_queue.html", **context)
+
+
+@blueprint.route('/review_queue/lead', methods=['POST'])
+@login_required
+def review_queue_lead():
+    transactions = current_app.config['transactions']
+    guided_mode = _guided_requested()
+    item_id = str(request.form.get("item_id") or "").strip()
+    lead_key = str(request.form.get("lead_key") or "").strip()
+    lead_label = str(request.form.get("lead_label") or lead_key).strip()
+    lead_status = str(request.form.get("lead_status") or "").strip().lower()
+    lead_note = str(request.form.get("lead_note") or "").strip()
+    if item_id and lead_key and lead_status in {"", "found", "not_available", "ask_cpa"}:
+        transactions.set_evidence_lead(item_id, lead_key, lead_label, lead_status, note=lead_note)
+        transactions.save(description=f"Updated evidence lead {lead_key} to {lead_status or 'not_checked'} for {item_id}")
+    redirect_args = {"item_id": item_id, "lead_saved": 1}
+    if guided_mode:
+        redirect_args["guided"] = 1
+    else:
+        redirect_args["expert"] = 1
+    for param in ("sort", "year", "impact", "quick_wins"):
+        val = str(request.form.get(param) or "").strip()
+        if val:
+            redirect_args[param] = val
+    return redirect(url_for("export_blueprint.review_queue", **redirect_args))
 
 
 @blueprint.route('/review_queue/save', methods=['POST'])
@@ -1482,6 +1546,42 @@ def review_queue_save():
         context = _review_queue_context(transactions, guided_scope=guided_mode)
         context["save_error"] = "That review item is no longer open. Continue with the next item."
         return render_template("review_queue_guided.html" if guided_mode else "review_queue.html", **context), 409
+
+    if workflow_action == "quick_unknown":
+        decision = "needs_research"
+        if item.get("blocker_type") == "Missing acquisition basis":
+            unlocked = set(session.get("gainz_conservative_unlocked_items") or [])
+            unlocked.add(item_id)
+            session["gainz_conservative_unlocked_items"] = sorted(unlocked)
+            session.modified = True
+        retrieval_task = note or (
+            f"Check original records for {item.get('asset') or 'this asset'} on {item.get('date') or 'this date'} "
+            f"({item.get('source_file') or 'source file'}"
+            f"{', row ' + str(item.get('source_row')) if item.get('source_row') else ''}). "
+            "If unavailable, ask your preparer whether another record would help."
+        )
+        transactions.set_work_order_review(
+            item_id,
+            decision="needs_research",
+            note=retrieval_task,
+            cpa_question=cpa_question or item.get("cpa_question") or "",
+            blocker_type=item.get("blocker_type"),
+            asset=item.get("asset"),
+            year=item.get("year"),
+            date=item.get("date"),
+            quantity=item.get("quantity"),
+            transaction_quantity=item.get("transaction_quantity"),
+            source_file=item.get("source_file"),
+            suspected_issue=item.get("suspected_issue"),
+            target_transaction_uid=item.get("target_transaction_uid"),
+        )
+        transactions.save(description=f"Recorded unknown / retrieval task for {item.get('asset') or item_id}")
+        return redirect(url_for(
+            'export_blueprint.review_queue',
+            guided=1 if guided_mode else None,
+            expert=None if guided_mode else 1,
+            saved=1,
+        ))
 
     if workflow_action == "configure":
         if decision == "needs_research" and item.get("blocker_type") == "Missing acquisition basis":

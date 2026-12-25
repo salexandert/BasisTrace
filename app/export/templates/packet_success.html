@@ -37,6 +37,7 @@
       <div><dt>Evidence referenced only</dt><dd>{{ packet.reference_only_files_count }}</dd></div>
       <div><dt>Missing evidence paths</dt><dd>{{ packet.missing_evidence_count }}</dd></div>
       <div><dt>Missing original transaction files</dt><dd>{{ packet.missing_transaction_source_count }}</dd></div>
+      <div><dt>Open questions included</dt><dd>{{ packet.open_questions_count }}</dd></div>
     </dl>
     {% if packet.open_blocker_groups %}
     <div class="gainz-inline-note">
@@ -145,6 +146,11 @@
             <span>Missing Evidence Paths</span>
             <strong>{{ packet.missing_evidence_count }}</strong>
             <small>Saved paths not found</small>
+          </div>
+          <div class="audit-readiness-item">
+            <span>Open Questions</span>
+            <strong>{{ packet.open_questions_count }}</strong>
+            <small>Named open gap memos in packet</small>
           </div>
           <div class="audit-readiness-item">
             <span>Packet Size</span>

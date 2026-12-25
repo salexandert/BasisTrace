@@ -150,6 +150,29 @@ $latestHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $latestZip).Hash.ToLo
 Set-Content -LiteralPath "$versionedZip.sha256" -Value "$versionedHash  $packageName.zip"
 Set-Content -LiteralPath "$latestZip.sha256" -Value "$latestHash  BasisTrace-Windows.zip"
 
+$wix = Get-Command wix.exe -ErrorAction SilentlyContinue
+$wxsPath = Join-Path $repoRoot "packaging\BasisTrace.wxs"
+if ($wix -and (Test-Path -LiteralPath $wxsPath)) {
+    $msiVersion = ($version -split '-')[0]
+    $versionedMsi = Join-Path $distDir "$packageName.msi"
+    $latestMsi = Join-Path $distDir "BasisTrace-Windows.msi"
+    & $wix.Source build $wxsPath `
+        -d "ProductVersion=$msiVersion" `
+        -d "ExePath=$exePath" `
+        -d "IconPath=$iconPath" `
+        -d "ReadmePath=$packageReadme" `
+        -d "OfflineGuidePath=$(Join-Path $packageDir 'OFFLINE.md')" `
+        -d "LicensePath=$(Join-Path $packageDir 'LICENSE')" `
+        -o $versionedMsi
+    if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $versionedMsi)) {
+        Copy-Item -LiteralPath $versionedMsi -Destination $latestMsi -Force
+        $msiHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $versionedMsi).Hash.ToLowerInvariant()
+        Set-Content -LiteralPath "$versionedMsi.sha256" -Value "$msiHash  $packageName.msi"
+        Set-Content -LiteralPath "$latestMsi.sha256" -Value "$msiHash  BasisTrace-Windows.msi"
+        Write-Host "Packaged dist\$packageName.msi"
+    }
+}
+
 Write-Host ""
 Write-Host "Built dist\BasisTrace.exe"
 Write-Host "Packaged dist\$packageName.zip"

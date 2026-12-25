@@ -19,6 +19,7 @@ latest_zip="$dist_dir/BasisTrace-macOS.zip"
   --clean \
   --windowed \
   --name BasisTrace \
+  --osx-bundle-identifier app.basistrace.desktop \
   --add-data "VERSION:." \
   --add-data "app_version.py:." \
   --add-data "gainz_logo.ico:." \
@@ -48,11 +49,26 @@ latest_zip="$dist_dir/BasisTrace-macOS.zip"
   --hidden-import pypdf \
   launcher.py
 
+app_bundle="$dist_dir/BasisTrace.app"
+if [[ -n "${BASISTRACE_MACOS_CODESIGN_IDENTITY:-}" ]]; then
+  codesign \
+    --deep \
+    --force \
+    --options runtime \
+    --timestamp \
+    --entitlements "$repo_root/packaging/macos_entitlements.plist" \
+    --sign "$BASISTRACE_MACOS_CODESIGN_IDENTITY" \
+    "$app_bundle"
+  echo "Signed dist/BasisTrace.app"
+else
+  echo "No macOS signing identity configured; packaging unsigned BasisTrace.app."
+fi
+
 mkdir -p "$dist_dir"
 rm -rf "$package_dir"
 mkdir -p "$package_dir"
 
-cp -R "$dist_dir/BasisTrace.app" "$package_dir/"
+cp -R "$app_bundle" "$package_dir/"
 cp README.md docs/OFFLINE.md LICENSE VERSION "$package_dir/"
 printf "\nCurrent packaged version: %s\n" "$version" >> "$package_dir/README.md"
 
@@ -62,6 +78,23 @@ rm -f "$versioned_zip" "$latest_zip"
   ditto -c -k --sequesterRsrc --keepParent "$package_name" "$package_name.zip"
   cp "$package_name.zip" "BasisTrace-macOS.zip"
 )
+
+if command -v hdiutil >/dev/null 2>&1; then
+  versioned_dmg="$dist_dir/$package_name.dmg"
+  latest_dmg="$dist_dir/BasisTrace-macOS.dmg"
+  rm -f "$versioned_dmg" "$latest_dmg"
+  hdiutil create -volname "BasisTrace" -srcfolder "$package_dir" -ov -format UDZO "$versioned_dmg"
+  if [[ -n "${BASISTRACE_MACOS_CODESIGN_IDENTITY:-}" ]]; then
+    codesign --force --timestamp --sign "$BASISTRACE_MACOS_CODESIGN_IDENTITY" "$versioned_dmg"
+    if [[ -n "${BASISTRACE_MACOS_NOTARY_PROFILE:-}" ]]; then
+      xcrun notarytool submit "$versioned_dmg" --keychain-profile "$BASISTRACE_MACOS_NOTARY_PROFILE" --wait
+      xcrun stapler staple "$versioned_dmg"
+    fi
+  fi
+  cp "$versioned_dmg" "$latest_dmg"
+  printf "%s  %s.dmg\n" "$(shasum -a 256 "$versioned_dmg" | awk '{print tolower($1)}')" "$package_name" > "$versioned_dmg.sha256"
+  printf "%s  BasisTrace-macOS.dmg\n" "$(shasum -a 256 "$latest_dmg" | awk '{print tolower($1)}')" > "$latest_dmg.sha256"
+fi
 
 versioned_hash="$(shasum -a 256 "$versioned_zip" | awk '{print tolower($1)}')"
 latest_hash="$(shasum -a 256 "$latest_zip" | awk '{print tolower($1)}')"

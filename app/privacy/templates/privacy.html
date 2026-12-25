@@ -155,4 +155,50 @@
   </div>
 </div>
 
+<div class="row" id="synthetic-support-fixture">
+  <div class="col-md-12">
+    <div class="card">
+      <div class="card-body">
+        <h2 class="gainz-section-title">Safe Synthetic Support Fixture Generator</h2>
+        <p class="text-muted">
+          Reproduce a CSV parsing issue locally without editing real financial data by hand. BasisTrace reads only allowlisted schema and formatting characteristics in memory, replaces every date, quantity, balance, USD amount, ID, address, and note with invented values, and excludes filenames, paths, and metadata. Nothing is uploaded or posted automatically.
+        </p>
+        <form method="POST" action="{{ url_for('privacy_blueprint.synthetic_fixture_preview') }}" enctype="multipart/form-data" class="mb-3">
+          <div class="form-group">
+            <label for="synthetic_source_csv">Choose a local CSV to inspect in memory</label>
+            <input id="synthetic_source_csv" name="source_csv" type="file" accept=".csv,text/csv" class="form-control-file" required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-round">Generate local synthetic preview</button>
+        </form>
+
+        {% if synthetic_fixture %}
+        <div class="border rounded p-3 bg-light" id="synthetic-fixture-preview-box">
+          <h3 class="h6 mb-2">
+            {% if synthetic_fixture.fallback_to_blank_template %}
+            Blank synthetic template fallback (original file could not be reproduced safely)
+            {% else %}
+            Exact preview of what would leave your device if you choose to save and share it
+            {% endif %}
+          </h3>
+          {% if synthetic_fixture.reason %}
+          <p class="alert alert-warning py-2">{{ synthetic_fixture.reason }}</p>
+          {% endif %}
+          <ul class="small mb-2">
+            {% for note in synthetic_fixture.redacted_fields %}
+            <li>{{ note }}</li>
+            {% endfor %}
+          </ul>
+          <pre id="synthetic-fixture-csv" class="bg-white border p-2" style="max-height:18rem;overflow:auto;white-space:pre;">{{ synthetic_fixture.csv_text }}</pre>
+          <form method="POST" action="{{ url_for('privacy_blueprint.synthetic_fixture_download') }}" class="d-inline">
+            <input type="hidden" name="csv_text" value="{{ synthetic_fixture.csv_text }}">
+            <button type="submit" class="btn btn-primary">Save synthetic CSV locally</button>
+          </form>
+          <a href="{{ url_for('privacy_blueprint.index') }}" class="btn btn-link">Cancel</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
 {% endblock content %}
