@@ -5,6 +5,8 @@ description: Return BasisTrace to local account setup when you forget the browse
 
 # Reset Your Local BasisTrace Login
 
+[Back to the overview](https://basistrace.app/guides/)
+
 BasisTrace has a local browser login so someone casually opening the app cannot immediately use the web interface. It is not file encryption and it is not the main protection for your tax records.
 
 Resetting the login does not assign a temporary or default password. It removes the local browser-login account and returns BasisTrace to the same setup screen shown on first run. You choose a new username and password there.

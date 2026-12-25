@@ -7,6 +7,8 @@ description: Build a local crypto tax audit packet with linked Form 8949 rows, t
 
 # Crypto Form 8949 Audit Packet Guide
 
+[Back to the overview](https://basistrace.app/guides/)
+
 Crypto tax work is easier to review when generated totals can be traced back to source files and lot links. BasisTrace generates a local audit packet so you can review the evidence behind Form 8949-style rows before filing.
 
 ## What The Packet Includes

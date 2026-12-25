@@ -6,6 +6,8 @@ description: Preserve transfer types, restore excluded source rows, and carry un
 
 # Review Source Records Before Reconciliation
 
+[Back to the overview](https://basistrace.app/guides/)
+
 Start by checking whether BasisTrace preserved the events in the files you supplied. A missing taxpayer record and an incorrectly interpreted import need different repairs.
 
 On Import, the receipt counts source rows as imported, intentionally excluded, confirmed duplicates, or unresolved. A conversion can create two transaction records from one source row. If either leg is unexplained, the row stays unresolved. Files BasisTrace could not check are listed separately.

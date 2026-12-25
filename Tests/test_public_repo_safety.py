@@ -4,6 +4,7 @@ import hashlib
 import json
 import csv
 import io
+import re
 import zipfile
 from xml.etree import ElementTree
 from pathlib import Path
@@ -186,3 +187,60 @@ def test_generated_wiki_pages_use_public_docs(tmp_path):
 
     assert "C:\\" not in combined_text
     assert "OneDrive" not in combined_text
+
+
+def test_public_markdown_docs_and_wiki_have_no_broken_liquid_or_missing_targets(tmp_path):
+    docs_root = REPO_ROOT / "docs"
+    jekyll_pages = {
+        docs_root / "index.md",
+        docs_root / "guides" / "index.md",
+        docs_root / "download.md",
+    }
+    standalone_docs = sorted(p for p in docs_root.rglob("*.md") if p not in jekyll_pages)
+    standalone_docs.append(REPO_ROOT / "README.md")
+
+    forbidden = re.compile(r"relative_url|\{\{|\}\}|\{:\s*\.")
+    repo_doc_url = re.compile(
+        r"https://(?:github\.com/salexandert/BasisTrace/blob/main|raw\.githubusercontent\.com/salexandert/BasisTrace/main)/(docs/[^)\s\"'#]+)"
+    )
+
+    offenders = []
+    missing_targets = []
+    for path in standalone_docs:
+        text = path.read_text(encoding="utf-8")
+        for idx, line in enumerate(text.splitlines(), 1):
+            if forbidden.search(line):
+                offenders.append(f"{path.relative_to(REPO_ROOT).as_posix()}:{idx}: {line}")
+        for rel_target in repo_doc_url.findall(text):
+            if not (REPO_ROOT / rel_target).exists():
+                missing_targets.append(f"{path.relative_to(REPO_ROOT).as_posix()} -> {rel_target}")
+
+    assert offenders == []
+    assert missing_targets == []
+
+    output_dir = tmp_path / "wiki"
+    subprocess.run(
+        [
+            sys.executable,
+            "scripts/generate_wiki_home.py",
+            "--output-dir",
+            str(output_dir),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    wiki_offenders = []
+    wiki_missing = []
+    for path in sorted(output_dir.glob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        for idx, line in enumerate(text.splitlines(), 1):
+            if forbidden.search(line):
+                wiki_offenders.append(f"{path.name}:{idx}: {line}")
+        assert "docs/guides/index.md" not in text
+        for rel_target in repo_doc_url.findall(text):
+            if not (REPO_ROOT / rel_target).exists():
+                wiki_missing.append(f"{path.name} -> {rel_target}")
+
+    assert wiki_offenders == []
+    assert wiki_missing == []

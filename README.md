@@ -171,7 +171,7 @@ The audit packet includes root `README_FIRST.md`, `PACKET_STATUS.md`, `FOR_CPAS.
 - Download and checksums: <https://basistrace.app/download/>
 - Privacy model: <https://basistrace.app/privacy/>
 - Sample audit packet: <https://basistrace.app/sample-packet/>
-- [Public site and guide hub](docs/index.md)
+- [Public site and guide hub](https://basistrace.app/guides/)
 - [Crypto cost basis learning path](docs/guides/crypto-cost-basis-learning.md)
 - [Using BasisTrace from import to audit packet](docs/user-walkthrough.md)
 - [How BasisTrace calculates basis](docs/how-gainz-calculates-basis.md)

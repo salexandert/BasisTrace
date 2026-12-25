@@ -5,6 +5,8 @@ description: Understand what BasisTrace stores locally, what it does not upload,
 
 # Offline Privacy And Evidence Handling
 
+[Back to the overview](https://basistrace.app/guides/)
+
 BasisTrace is designed for private offline crypto tax reconciliation. The normal workflow does not require a hosted account, exchange API sync, wallet sync, or transaction-history upload.
 
 ## What BasisTrace Stores Locally

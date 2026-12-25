@@ -7,6 +7,8 @@ description: Learn how BasisTrace treats Coinbase Convert rows as paired disposa
 
 # Coinbase Convert Crypto Tax Guide
 
+[Back to the overview](https://basistrace.app/guides/)
+
 Coinbase Convert activity can be easy to misunderstand. Converting one crypto asset into another usually needs to be reviewed as a disposal of the asset you gave up and an acquisition of the asset you received.
 
 BasisTrace imports supported Coinbase Convert rows as paired legs so the conversion does not disappear from the tax workflow.
