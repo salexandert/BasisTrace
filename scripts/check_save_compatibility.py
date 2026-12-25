@@ -33,7 +33,10 @@ def snapshot(create):
         importer.import_native_file(str(data / 'uploads' / 'wallet.csv'), case)
         case.work_order_reviews = [dict(item_id='qa-review', decision='needs_research',
                                         note='Request earlier wallet records')]
-        case.save(description='Synthetic follow-up')
+        # The pre-brand writer used whole seconds as its only filename key.
+        from unittest.mock import patch
+        with patch('transactions.strftime', return_value='Y2024-M12-D01_H10-M00-S01'):
+            case.save(description='Synthetic follow-up')
         case = Transactions()
     states = []
     for save in case.saves:

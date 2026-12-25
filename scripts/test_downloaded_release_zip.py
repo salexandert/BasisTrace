@@ -591,11 +591,31 @@ def check_folder_review(opener, base_url, temp_path):
         path.parent.mkdir()
         path.write_bytes(text.encode())
         paths.append(path)
-    review = read_json_response(post_files(opener, url, paths + paths[:1], []))["files"]
+    uploads = temp_path / "uploads"
+    before = {p.name: sha256(p) for p in uploads.iterdir() if p.is_file()}
+    preview = read_json_response(post_files(opener, url, paths + paths[:1], []))
+    review = preview["files"]
     if ([(r["source_rows"], r["outgoing"], r["incoming"]) for r in review[:3]]
             != [(2, 0, 0), (1, 1, 0), (1, 0, 1)] or "token" in review[3]):
         raise AssertionError("Unexpected folder preview counts or repeat detection.")
     tokens = [("token", r["token"]) for r in review[:3]]
+    # Alter only the final source so a premature save of the earlier files is detectable.
+    paths[-1].write_bytes(exports[-1].replace("2.25", "2.26").encode())
+    try:
+        post_files(opener, url, paths, tokens)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 409:
+            raise
+    else:
+        raise AssertionError("The packaged importer accepted a changed folder after preview.")
+    finally:
+        paths[-1].write_bytes(exports[-1].encode())
+    if {p.name: sha256(p) for p in uploads.iterdir() if p.is_file()} != before:
+        raise AssertionError("Folder preview or rejection changed retained uploads.")
+    refreshed = read_json_response(post_files(opener, url, paths, []))
+    if refreshed["revision"] != preview["revision"]:
+        raise AssertionError("A rejected folder changed the case revision.")
+    tokens = [("token", r["token"]) for r in refreshed["files"]]
     saved = read_json_response(post_files(opener, url, paths, tokens))
     names = [r["retained_name"] for r in saved["files"]]
     if saved["imported_count"] != 4 or len(set(names)) != 3:

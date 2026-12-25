@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 import transactions as transactions_module
+from unittest.mock import patch
 from app.auto_link.routes import _preview_auto_link_failures
 from app.model.routes import _model_sale_payload
 from app.services.auto_link_service import AutoLinkService
@@ -64,6 +65,22 @@ def empty_transactions():
 
 
 class TransactionsEngineTests(unittest.TestCase):
+    def test_two_decisions_in_one_second_preserve_both_revisions(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            transactions_module, 'basedir', folder
+        ), patch.object(transactions_module, 'strftime', return_value='Y2026-M12-D01_H10-M00-S00'):
+            case = Transactions()
+            first = Path(case.save('First decision'))
+            original = first.read_bytes()
+            second = Path(case.save('Second decision'))
+            self.assertNotEqual(first, second)
+            self.assertEqual(original, first.read_bytes())
+            os.utime(second, ns=(first.stat().st_atime_ns, first.stat().st_mtime_ns))
+            reopened = Transactions()
+            self.assertEqual(['First decision', 'Second decision'],
+                             [save['description'] for save in reopened.saves])
+            self.assertEqual(str(second), reopened.view)
+
     def test_default_load_uses_most_recent_save_not_highest_revision(self):
         original_basedir = transactions_module.basedir
         original_load = Transactions.load

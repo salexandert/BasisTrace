@@ -311,7 +311,7 @@ class Transactions:
                     })
                     view_num += 1
 
-        saves.sort(key=lambda save: save['modified_time'])
+        saves.sort(key=lambda save: (save['modified_time'], save['revision_num'] or 0))
         self.saves = saves
 
         return saves
@@ -1140,8 +1140,6 @@ class Transactions:
         return record
 
     def save(self, description=None):
-        save_as_filename = os.path.join(_save_dir(), f"saved_{strftime('Y%Y-M%m-D%d_H%H-M%M-S%S')}.xlsx")
-
         # Make sure all transactions are properly updated before saving
         for trans in self.transactions:
             trans.update_linked_transactions()
@@ -1203,7 +1201,17 @@ class Transactions:
             })
         links_df = pd.DataFrame(links_data)
 
-        # Write all data to Excel file with pandas for consistent formatting
+        # Reserve a distinct path even when two decisions arrive in the same second.
+        stem = os.path.join(_save_dir(), f"saved_{strftime('Y%Y-M%m-D%d_H%H-M%M-S%S')}")
+        suffix = 0
+        while True:
+            save_as_filename = f"{stem}_{suffix}.xlsx" if suffix else f"{stem}.xlsx"
+            try:
+                with open(save_as_filename, "xb"):
+                    break
+            except FileExistsError:
+                suffix += 1
+
         with pd.ExcelWriter(save_as_filename, engine='xlsxwriter') as writer:
             trans_df.to_excel(writer, sheet_name="All Transactions")
             conversion_df.to_excel(writer, sheet_name="Conversions")
