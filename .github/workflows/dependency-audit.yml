@@ -2,9 +2,12 @@ name: Dependency Security Audit
 
 on:
   push:
-    paths: [requirements.txt, .github/workflows/dependency-audit.yml]
+    paths: [requirements.txt, .github/workflows/dependency-audit.yml, .github/dependabot.yml]
   pull_request:
-    paths: [requirements.txt, .github/workflows/dependency-audit.yml]
+    paths: [requirements.txt, .github/workflows/dependency-audit.yml, .github/dependabot.yml]
+  schedule:
+    # Weekly Monday 13:00 UTC audit for newly disclosed Python CVEs
+    - cron: '0 13 * * 1'
   workflow_dispatch:
 
 permissions:

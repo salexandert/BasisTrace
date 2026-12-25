@@ -17,7 +17,7 @@ else {
 $version = (Get-Content -LiteralPath (Join-Path $repoRoot "VERSION") -Raw).Trim()
 & $python -c "import sys, urllib3, certifi; assert sys.version_info >= (3, 10), 'Use Python 3.10+ and install requirements.txt'; assert tuple(map(int, urllib3.__version__.split('.'))) >= (2, 8, 0), 'Install requirements.txt: urllib3 2.8.0+ is required for security fixes'; assert tuple(map(int, certifi.__version__.split('.'))) >= (2026, 10, 19), 'Install requirements.txt: certifi 2026.10.19+ is required for GHSA-6q48-6c7w-9gw2'"
 if ($LASTEXITCODE -ne 0) { throw "Packaging dependency preflight failed. No release was built." }
-& $python -c "import pypdf; assert tuple(map(int, pypdf.__version__.split('.'))) >= (7, 1, 1), 'Install requirements.txt: pypdf 7.1.1+ is required for local PDF evidence extraction'"
+& $python -c "import pypdf; assert tuple(map(int, pypdf.__version__.split('.'))) >= (7, 2, 0), 'Install requirements.txt: pypdf 7.2.0+ is required for local PDF evidence extraction'"
 if ($LASTEXITCODE -ne 0) { throw "PDF dependency preflight failed. No release was built." }
 $distDir = Join-Path $repoRoot "dist"
 if ($OutputSubdirectory) {
