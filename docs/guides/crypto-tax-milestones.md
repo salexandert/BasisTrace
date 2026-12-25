@@ -5,7 +5,7 @@ description: Practical preparation milestones for estimated payments, spring fil
 
 # Crypto Tax Milestones & Reconciliation Prep Calendar
 
-[Back to the overview]({{ '/guides/' | relative_url }})
+[Back to the overview](https://basistrace.app/guides/)
 
 Organizing exchange CSVs and wallet histories before deadlines reduces rushed guesses and avoids hand-editing spreadsheets under pressure. **Always verify exact federal and state filing dates with the IRS, your state tax authority, or a qualified tax professional for the applicable tax year.**
 
@@ -13,7 +13,7 @@ Organizing exchange CSVs and wallet histories before deadlines reduces rushed gu
 
 - Export full-year CSVs from every exchange, brokerage, and self-custody wallet before older portals retire or change formats.
 - Take a dated year-end holdings snapshot for every asset (recording unknown balances as unknown, never zero).
-- Share the [CPA & Enrolled Agent Intake Checklist]({{ '/guides/crypto-cpa-checklist/' | relative_url }}) with your preparer and run a local BasisTrace import to identify missing periods early.
+- Share the [CPA & Enrolled Agent Intake Checklist](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/crypto-cpa-checklist.md) with your preparer and run a local BasisTrace import to identify missing periods early.
 
 ## 2. Spring filing & extension requests (Typically April)
 
@@ -38,4 +38,4 @@ Organizing exchange CSVs and wallet histories before deadlines reduces rushed gu
 
 ## Privacy Note
 
-This guide is static documentation and collects zero personal or financial information. To practice the workflow safely without your own records, open the [zero-install browser demo (synthetic data only)]({{ '/demo/' | relative_url }}).
+This guide is static documentation and collects zero personal or financial information. To practice the workflow safely without your own records, open the [zero-install browser demo (synthetic data only)](https://basistrace.app/demo/).

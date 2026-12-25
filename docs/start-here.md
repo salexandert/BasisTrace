@@ -11,9 +11,9 @@ BasisTrace is private, offline crypto tax reconciliation software. It helps peop
 
 ## 1. Choose where to begin
 
-- **See the payoff first:** [Try the zero-install browser demo]({{ '/demo/' | relative_url }}) (fictional records only, no upload or login) or [explore the synthetic sample CPA packet]({{ '/guides/sample-crypto-audit-packet/' | relative_url }}).
-- **Ready to reconcile locally:** [Download BasisTrace]({{ '/download/' | relative_url }}) (formerly Gainz; existing pilot saves open cleanly without re-importing).
-- **Stuck on an import or mismatch:** [Search the Guides hub]({{ '/guides/' | relative_url }}) or check Get Help below.
+- **See the payoff first:** [Try the zero-install browser demo](https://basistrace.app/demo/) (fictional records only, no upload or login) or [explore the synthetic sample CPA packet](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/sample-crypto-audit-packet.md).
+- **Ready to reconcile locally:** [Download BasisTrace](https://basistrace.app/download/) (formerly Gainz; existing pilot saves open cleanly without re-importing).
+- **Stuck on an import or mismatch:** [Search the Guides hub](https://basistrace.app/guides/) or check Get Help below.
 
 ## 2. How BasisTrace works with your CPA
 

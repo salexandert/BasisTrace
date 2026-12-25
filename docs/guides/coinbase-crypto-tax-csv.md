@@ -7,7 +7,7 @@ description: Learn how BasisTrace imports Coinbase CSV files, flags warnings, cr
 
 # Coinbase Crypto Tax CSV Import Guide
 
-[Back to the overview]({{ '/guides/' | relative_url }})
+[Back to the overview](https://basistrace.app/guides/)
 
 Coinbase exports can include buys, sells, sends, receives, fees, and conversions. BasisTrace imports Coinbase CSV activity into a local crypto accounting workbench so you can inspect what happened before using generated reports.
 

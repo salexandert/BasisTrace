@@ -9,8 +9,7 @@ description: Learn how BasisTrace compares declared holdings with imported buys,
 
 Current holdings reconciliation answers a plain question: does the activity you imported explain what you still hold today? If the answer is no, BasisTrace marks the asset for review so you can look for missing records before relying on tax reports.
 
-![BasisTrace Current Holdings walkthrough]({{ '/assets/screenshots/gainz-holdings-accounting.jpg' | relative_url }})
-{: .screenshot-frame }
+![BasisTrace Current Holdings walkthrough](https://raw.githubusercontent.com/salexandert/BasisTrace/main/docs/assets/screenshots/gainz-holdings-accounting.jpg)
 
 ## Terms BasisTrace Uses
 
@@ -82,7 +81,7 @@ This is an informational unrealized holdings estimate. Holding value by itself i
 
 ## Related Guides
 
-- [Synthetic crypto audit packet sample]({{ '/guides/sample-crypto-audit-packet/' | relative_url }})
-- [What to give your CPA checklist]({{ '/guides/crypto-cpa-checklist/' | relative_url }})
-- [How BasisTrace calculates basis]({{ '/how-gainz-calculates-basis/' | relative_url }})
-- [Using BasisTrace from import to audit packet]({{ '/user-walkthrough/' | relative_url }})
+- [Synthetic crypto audit packet sample](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/sample-crypto-audit-packet.md)
+- [What to give your CPA checklist](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/crypto-cpa-checklist.md)
+- [How BasisTrace calculates basis](https://github.com/salexandert/BasisTrace/blob/main/docs/how-gainz-calculates-basis.md)
+- [Using BasisTrace from import to audit packet](https://basistrace.app/user-walkthrough/)

@@ -5,7 +5,7 @@ description: Free co-brandable January client prep checklist for CPAs and enroll
 
 # CPA & Enrolled Agent Crypto Intake Checklist
 
-[Back to the overview]({{ '/guides/' | relative_url }})
+[Back to the overview](https://basistrace.app/guides/)
 
 This checklist is designed for taxpayers and tax professionals (CPAs and enrolled agents) preparing for crypto tax review. Firms may copy, adapt, or share this prep link with clients as a January intake checklist. BasisTrace is documentation support only and does not provide tax, legal, or financial advice.
 
@@ -31,14 +31,13 @@ This checklist is designed for taxpayers and tax professionals (CPAs and enrolle
 
 Review a fictional end-to-end packet before asking clients to prepare one:
 
-- [Explore the synthetic sample CPA audit packet]({{ '/guides/sample-crypto-audit-packet/' | relative_url }})
-- [Walk through the zero-install browser demo (synthetic data only)]({{ '/demo/' | relative_url }})
+- [Explore the synthetic sample CPA audit packet](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/sample-crypto-audit-packet.md)
+- [Walk through the zero-install browser demo (synthetic data only)](https://basistrace.app/demo/)
 
-![BasisTrace Reports and Export readiness panel]({{ '/assets/screenshots/gainz-export-audit-readiness.jpg' | relative_url }})
-{: .screenshot-frame }
+![BasisTrace Reports and Export readiness panel](https://raw.githubusercontent.com/salexandert/BasisTrace/main/docs/assets/screenshots/gainz-export-audit-readiness.jpg)
 
 ## Related Guides
 
-- [GDAX / Coinbase Pro CSV recovery & wallet migration]({{ '/guides/gdax-wallet-migration-recovery/' | relative_url }})
-- [Crypto Form 8949 audit packet guide]({{ '/guides/crypto-form-8949-audit-packet/' | relative_url }})
-- [Tax milestones & prep calendar]({{ '/guides/crypto-tax-milestones/' | relative_url }})
+- [GDAX / Coinbase Pro CSV recovery & wallet migration](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/gdax-wallet-migration-recovery.md)
+- [Crypto Form 8949 audit packet guide](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/crypto-form-8949-audit-packet.md)
+- [Tax milestones & prep calendar](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/crypto-tax-milestones.md)

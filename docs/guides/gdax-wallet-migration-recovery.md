@@ -5,11 +5,11 @@ description: Step-by-step walkthrough using invented examples to reconcile an ol
 
 # Legacy GDAX / Coinbase Pro Export & Wallet Migration Guide
 
-[Back to the overview]({{ '/guides/' | relative_url }})
+[Back to the overview](https://basistrace.app/guides/)
 
 Many multi-year crypto holders bought coins on legacy **GDAX** or **Coinbase Pro**, migrated to **Coinbase**, and later moved assets to a hardware wallet such as **Ledger**. Because each export covers only its own window, a clean 2024 Coinbase CSV can still show unlinked sales or dozens of unexplained transfers.
 
-> **Try it first:** [Walk through a synthetic Coinbase + Ledger transfer match in the zero-install browser demo]({{ '/demo/' | relative_url }}).
+> **Try it first:** [Walk through a synthetic Coinbase + Ledger transfer match in the zero-install browser demo](https://basistrace.app/demo/).
 
 ## Synthetic Example Scenario
 
@@ -29,6 +29,6 @@ Suppose a fictional taxpayer has three exports:
 
 ## Related Guides
 
-- [Coinbase missing cost basis troubleshooting]({{ '/guides/coinbase-missing-cost-basis/' | relative_url }})
-- [Current holdings reconciliation]({{ '/guides/current-holdings-reconciliation/' | relative_url }})
-- [CPA & Enrolled Agent intake checklist]({{ '/guides/crypto-cpa-checklist/' | relative_url }})
+- [Coinbase missing cost basis troubleshooting](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/coinbase-missing-cost-basis.md)
+- [Current holdings reconciliation](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/current-holdings-reconciliation.md)
+- [CPA & Enrolled Agent intake checklist](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/crypto-cpa-checklist.md)

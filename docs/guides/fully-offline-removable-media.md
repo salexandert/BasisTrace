@@ -5,7 +5,7 @@ description: Step-by-step guide to downloading, verifying, disconnecting, reconc
 
 # Fully Offline Crypto Tax Reconciliation With Removable Media
 
-[Back to the overview]({{ '/guides/' | relative_url }})
+[Back to the overview](https://basistrace.app/guides/)
 
 BasisTrace is designed to run locally without uploading your transaction history. Follow these steps when you want a disconnected workflow using a local non-synced folder and removable media (USB drive or external SSD).
 
@@ -13,7 +13,7 @@ BasisTrace is designed to run locally without uploading your transaction history
 
 ## 1. Download while connected
 
-1. On a connected machine, open [Download BasisTrace]({{ '/download/' | relative_url }}) and download the desktop ZIP and its matching `.sha256` checksum for your operating system.
+1. On a connected machine, open [Download BasisTrace](https://basistrace.app/download/) and download the desktop ZIP and its matching `.sha256` checksum for your operating system.
 2. Verify all 64 hexadecimal SHA-256 characters before opening or transferring the archive:
    - **Windows PowerShell:** `Get-FileHash .\Gainz-Windows-v0.2.52.zip -Algorithm SHA256`
    - **macOS Terminal:** `shasum -a 256 Gainz-macOS-v0.2.52.zip`

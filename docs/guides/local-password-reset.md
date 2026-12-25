@@ -5,7 +5,7 @@ description: Return BasisTrace to local account setup when you forget the browse
 
 # Reset Your Local BasisTrace Login
 
-[Back to the overview]({{ '/guides/' | relative_url }})
+[Back to the overview](https://basistrace.app/guides/)
 
 BasisTrace has a local browser login so someone casually opening the app cannot immediately use the web interface. It is not file encryption and it is not the main protection for your tax records.
 

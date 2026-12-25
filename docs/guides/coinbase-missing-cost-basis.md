@@ -9,8 +9,7 @@ description: Troubleshoot missing Coinbase crypto cost basis by checking import 
 
 Missing Coinbase basis usually means the sale exists, but the earlier acquisition is incomplete, skipped, or classified in a way that needs review. BasisTrace helps surface that gap so you can collect the missing records instead of guessing.
 
-![BasisTrace Import and Manage Data page]({{ '/assets/screenshots/gainz-import-manage-data.jpg' | relative_url }})
-{: .screenshot-frame }
+![BasisTrace Import and Manage Data page](https://raw.githubusercontent.com/salexandert/BasisTrace/main/docs/assets/screenshots/gainz-import-manage-data.jpg)
 
 ## Common Causes
 
@@ -34,8 +33,7 @@ Missing Coinbase basis usually means the sale exists, but the earlier acquisitio
 8. Use **Portfolio Review** for deeper asset-level inspection after the dashboard points to a specific issue.
 9. Add manual transactions only when you have source records that support the entry.
 
-![BasisTrace Current Holdings question]({{ '/assets/screenshots/gainz-holdings-accounting.jpg' | relative_url }})
-{: .screenshot-frame }
+![BasisTrace Current Holdings question](https://raw.githubusercontent.com/salexandert/BasisTrace/main/docs/assets/screenshots/gainz-holdings-accounting.jpg)
 
 ## What Not To Do
 
@@ -43,7 +41,7 @@ Do not invent basis just to make a warning disappear. Do not ignore skipped rows
 
 ## Related Guides
 
-- [Coinbase crypto tax CSV import guide]({{ '/guides/coinbase-crypto-tax-csv/' | relative_url }})
-- [Coinbase Convert crypto tax guide]({{ '/guides/coinbase-convert-crypto-tax/' | relative_url }})
-- [What to give your CPA checklist]({{ '/guides/crypto-cpa-checklist/' | relative_url }})
-- [Current crypto holdings reconciliation]({{ '/guides/current-holdings-reconciliation/' | relative_url }})
+- [Coinbase crypto tax CSV import guide](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/coinbase-crypto-tax-csv.md)
+- [Coinbase Convert crypto tax guide](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/coinbase-convert-crypto-tax.md)
+- [What to give your CPA checklist](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/crypto-cpa-checklist.md)
+- [Current crypto holdings reconciliation](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/current-holdings-reconciliation.md)

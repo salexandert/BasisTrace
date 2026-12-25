@@ -6,7 +6,7 @@ description: Preserve transfer types, restore excluded source rows, and carry un
 
 # Review Source Records Before Reconciliation
 
-[Back to the overview]({{ '/guides/' | relative_url }})
+[Back to the overview](https://basistrace.app/guides/)
 
 Start by checking whether BasisTrace preserved the events in the files you supplied. A missing taxpayer record and an incorrectly interpreted import need different repairs.
 

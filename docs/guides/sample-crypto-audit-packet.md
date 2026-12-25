@@ -5,7 +5,7 @@ description: Download a synthetic BasisTrace audit packet sample and see how For
 
 # Synthetic Crypto Audit Packet Sample
 
-[Back to the overview]({{ '/guides/' | relative_url }})
+[Back to the overview](https://basistrace.app/guides/)
 
 This sample packet uses synthetic demo data only. It is meant to show the shape of a review packet without exposing anyone's real exchange exports, wallet history, tax return, or private holdings.
 
@@ -15,8 +15,7 @@ This sample packet uses synthetic demo data only. It is meant to show the shape 
 
 The public sample page includes a visual folder tree so users and CPAs can see how the packet is organized before downloading the ZIP. The sample is generated from BasisTrace itself, and machine-readable metadata records its exact version, generation date, checksum, scenario, and totals.
 
-![BasisTrace Reports and Export readiness panel]({{ '/assets/screenshots/gainz-export-audit-readiness.jpg' | relative_url }})
-{: .screenshot-frame }
+![BasisTrace Reports and Export readiness panel](https://raw.githubusercontent.com/salexandert/BasisTrace/main/docs/assets/screenshots/gainz-export-audit-readiness.jpg)
 
 ## What Is Inside
 
@@ -69,7 +68,7 @@ BasisTrace provides documentation support. It does not decide filing positions, 
 
 ## Next Pages
 
-- [Crypto Form 8949 audit packet guide]({{ '/guides/crypto-form-8949-audit-packet/' | relative_url }})
-- [How BasisTrace calculates basis]({{ '/how-gainz-calculates-basis/' | relative_url }})
-- [Using BasisTrace from import to audit packet]({{ '/user-walkthrough/' | relative_url }})
-- [Download BasisTrace]({{ '/download/' | relative_url }})
+- [Crypto Form 8949 audit packet guide](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/crypto-form-8949-audit-packet.md)
+- [How BasisTrace calculates basis](https://github.com/salexandert/BasisTrace/blob/main/docs/how-gainz-calculates-basis.md)
+- [Using BasisTrace from import to audit packet](https://basistrace.app/user-walkthrough/)
+- [Download BasisTrace](https://basistrace.app/download/)

@@ -483,7 +483,8 @@ nav.primary-nav a.nav-cta:focus {
   border-bottom: 0;
 }
 
-.screenshot-frame {
+.screenshot-frame,
+main img[src*="/assets/screenshots/"] {
   display: block;
   width: 100%;
   max-width: 980px;

@@ -5,7 +5,7 @@ description: Learn what crypto cost basis is, why missing basis happens, and how
 
 # Crypto Cost Basis Learning Path
 
-[Back to the overview]({{ '/guides/' | relative_url }})
+[Back to the overview](https://basistrace.app/guides/)
 
 Cost basis is the record of what you paid to acquire crypto, including supported acquisition costs. When crypto is sold, exchanged, or otherwise disposed of, basis is compared with proceeds to calculate a gain or loss.
 
@@ -65,8 +65,7 @@ BasisTrace is built for the middle of the workflow: turning raw transaction file
 
 If a known source record is missing from a CSV, use **Import** to add supported manual transactions in a batch. Blank rows are ignored, and the batch is saved as one revision so the change can be reviewed later.
 
-![BasisTrace manual transaction batch entry table]({{ '/assets/screenshots/gainz-manual-batch-entry.jpg' | relative_url }})
-{: .screenshot-frame }
+![BasisTrace manual transaction batch entry table](https://raw.githubusercontent.com/salexandert/BasisTrace/main/docs/assets/screenshots/gainz-manual-batch-entry.jpg)
 
 ## Common Reasons Basis Is Missing
 
@@ -83,7 +82,7 @@ Do not enter numbers just to make warnings disappear. Manual transactions should
 
 ## Next Steps In BasisTrace
 
-- [Download BasisTrace]({{ '/download/' | relative_url }})
-- [Use the walkthrough from import to audit packet]({{ '/user-walkthrough/' | relative_url }})
-- [How BasisTrace calculates basis]({{ '/how-gainz-calculates-basis/' | relative_url }})
-- [What to give your CPA]({{ '/guides/crypto-cpa-checklist/' | relative_url }})
+- [Download BasisTrace](https://basistrace.app/download/)
+- [Use the walkthrough from import to audit packet](https://basistrace.app/user-walkthrough/)
+- [How BasisTrace calculates basis](https://github.com/salexandert/BasisTrace/blob/main/docs/how-gainz-calculates-basis.md)
+- [What to give your CPA](https://github.com/salexandert/BasisTrace/blob/main/docs/guides/crypto-cpa-checklist.md)

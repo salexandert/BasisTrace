@@ -172,7 +172,7 @@ def _link_line(path, site_url, prefer_site=False):
 
 def _guide_paths():
     return sorted(
-        (DOCS_ROOT / "guides").glob("*.md"),
+        (path for path in (DOCS_ROOT / "guides").glob("*.md") if path.name != "index.md"),
         key=lambda path: _title_from_path(path).lower(),
     )
 
@@ -212,7 +212,8 @@ def _render_jekyll_markdown(text, site_url):
         return value or match.group(0)
 
     text = re.sub(r"\{\{\s*site\.([a-zA-Z0-9_]+)\s*\}\}", site_value_replacement, text)
-    text = re.sub(r"^\{:\s+\.[^}]+\}\s*$", "", text, flags=re.MULTILINE)
+    text = re.sub(r"^[ \t]*\{:\s+\.[^}]+\}[ \t]*\r?\n?", "", text, flags=re.MULTILINE)
+    text = re.sub(r"[ \t]*\{:\s+\.[^}]+\}", "", text)
     return text
 
 
@@ -283,6 +284,7 @@ def build_home():
         [
             "## Guides",
             "",
+            f"- [Crypto Tax Reconciliation Guides]({site_url.rstrip('/')}/guides/)",
         ]
     )
     lines.extend(_link_line(path, site_url) for path in guide_paths)
@@ -336,6 +338,7 @@ def build_guides():
         "",
         "## Public Guides",
         "",
+        f"- [Crypto Tax Reconciliation Guides]({site_url.rstrip('/')}/guides/)",
     ]
     lines.extend(_link_line(path, site_url) for path in guide_paths)
 
