@@ -105,7 +105,7 @@ def test_public_text_files_do_not_reference_private_local_data():
 
 
 def test_synthetic_sample_packet_brief_checksums_and_private_paths():
-    sample = REPO_ROOT / 'docs/assets/downloads/gainz-synthetic-audit-packet-sample.zip'
+    sample = REPO_ROOT / 'docs/assets/pilot/gainz-synthetic-audit-packet-sample.zip'
     metadata = json.loads(sample.with_suffix('.json').read_text(encoding='utf-8'))
     assert hashlib.sha256(sample.read_bytes()).hexdigest() == metadata['sha256']
     with zipfile.ZipFile(sample) as archive:

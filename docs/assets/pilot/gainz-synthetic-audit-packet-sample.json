@@ -1,0 +1,14 @@
+{
+  "version": "0.2.52",
+  "generated_date": "2026-12-25",
+  "sha256": "c3a1fe7ca9a585125fda0055fa123bc68ee0be61dac8bdd81b16fb76d9c9e05e",
+  "scenario": "Synthetic partial-basis BCH sale with a fee-inclusive Coinbase import, documented FIFO basis first, and an exact professional-directed conservative treatment for the unsupported remainder.",
+  "totals": {
+    "proceeds": 495.0,
+    "cost_basis": 25.5,
+    "gain_loss": 469.5,
+    "short_term_gain_loss": 297.0,
+    "long_term_gain_loss": 172.5,
+    "source_fees": 5.5
+  }
+}

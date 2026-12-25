@@ -2,6 +2,7 @@ title: BasisTrace
 description: Private offline crypto tax audit packet and cost-basis reconciliation software.
 url: https://basistrace.app
 baseurl: ""
+# Stable desktop release. Preview packets in assets/pilot carry their own version.
 version: 0.2.51
 github_url: "https://github.com/salexandert/Gainz?utm_source=basistrace.app&utm_medium=website&utm_campaign=site_nav"
 download_url: https://github.com/salexandert/Gainz/releases/latest/download/Gainz-Windows.zip

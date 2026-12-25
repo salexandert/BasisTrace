@@ -1,7 +1,7 @@
 {
-  "version": "0.2.52",
-  "generated_date": "2026-12-25",
-  "sha256": "c3a1fe7ca9a585125fda0055fa123bc68ee0be61dac8bdd81b16fb76d9c9e05e",
+  "version": "0.2.51",
+  "generated_date": "2026-08-26",
+  "sha256": "cb19881828071c9d6f613167c71bbbd9814f1799de1ce631b41f6498a94dbebc",
   "scenario": "Synthetic partial-basis BCH sale with a fee-inclusive Coinbase import, documented FIFO basis first, and an exact professional-directed conservative treatment for the unsupported remainder.",
   "totals": {
     "proceeds": 495.0,
