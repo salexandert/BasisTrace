@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from Tests.test_cpa_review_brief import client
+from scripts.build_synthetic_audit_packet_sample import empty_transactions, import_transactions
 
 
 def ledger(n):
@@ -59,3 +60,37 @@ def test_folder_save_failure_rolls_back(client):
         assert batch(client, sources, tokens).status_code == 400
     assert case.transactions == before
     assert not list(Path(client.application.config['UPLOAD_FOLDER']).glob('history-*.csv'))
+
+
+def test_folder_matches_individual_exchange_imports(client, tmp_path):
+    cash = (
+        b'Transaction ID,Date,Transaction Type,Asset Type,Asset Amount,Asset Price,Amount,Fee,Net Amount\n'
+        b'qa-a,2024-02-01 12:00:00 UTC,Bitcoin Buy,BTC,.00811111,12000,-97.74,-2.26,-100\n'
+        b'qa-b,2024-02-01 12:00:37 UTC,Bitcoin Buy,BTC,.00811120,12000,-97.75,-2.25,-100\n'
+    )
+    coinbase = (
+        b'Timestamp,Transaction Type,Transaction ID,Asset Acquired,Quantity Acquired (Bought; Received; etc),'
+        b'Cost Basis (incl. fees and/or spread) (USD),Asset Disposed (Sold; Sent; etc),Quantity Disposed,'
+        b'Proceeds (excl. fees and/or spread) (USD),Notes\n'
+        b'2024-12-01 09:59:56 UTC,Send,qa-out,,,,XRP,1.25,12.34,Synthetic send\n'
+    )
+    sources = [cash, coinbase, ledger(1)]
+    individual = empty_transactions()
+    grouped = empty_transactions()
+    client.application.config['transactions'] = grouped
+    for index, content in enumerate(sources):
+        path = tmp_path / f'export-{index}.csv'
+        path.write_bytes(content)
+        import_transactions(str(path), individual)
+    preview = batch(client, sources).json['files']
+    assert [r['status'] for r in preview] == ['Ready'] * 3, preview
+    saved = batch(client, sources, [r['token'] for r in preview])
+    assert saved.json['imported_count'] == 4
+    assert sorted(t.trans_type for t in grouped) == ['buy', 'buy', 'receive', 'send']
+    assert not grouped.import_warning_reviews
+    fields = ('source_sha256', 'source_row', 'source_transaction_id', 'imported_type',
+              'asset', 'quantity', 'gross_usd', 'fee_usd', 'net_usd')
+    def receipts(case):
+        return sorted(tuple(r.get(field) for field in fields) for r in case.import_receipts)
+    assert len(grouped.import_receipts) == 4
+    assert receipts(grouped) == receipts(individual)
