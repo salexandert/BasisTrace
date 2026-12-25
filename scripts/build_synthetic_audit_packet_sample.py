@@ -72,7 +72,7 @@ def verify_sample_totals(packet_path):
         rows = {row["term"]: row for row in csv.DictReader(source)}
     if (rows["total"]["proceeds"], rows["total"]["cost_basis"], rows["total"]["gain_loss"],
             rows["short"]["gain_loss"], rows["long"]["gain_loss"]) != (
-            "495.00", "25.50", "469.50", "297.00", "172.50"):
+            "803.20", "25.50", "777.70", "481.92", "295.78"):
         raise RuntimeError("Exported Form 8949 totals disagree with sample metadata.")
 
 
@@ -108,15 +108,15 @@ def set_synthetic_filed_totals(transactions):
 
 
 def apply_synthetic_partial_basis_resolution(transactions):
-    transactions.auto_link(asset="BCH", algo="fifo")
-    transactions.set_holdings("BCH", 0.0)
+    transactions.auto_link(asset="BTC", algo="fifo")
+    transactions.set_holdings("BTC", 0.0)
 
     readiness = get_audit_readiness_summary(transactions)
     item = next(
         row
         for row in reconciliation_work_order_rows(readiness, transactions)
         if row.get("blocker_type") == "Missing acquisition basis"
-        and row.get("asset") == "BCH"
+        and row.get("asset") == "BTC"
     )
     sell = next(
         transaction
@@ -126,7 +126,7 @@ def apply_synthetic_partial_basis_resolution(transactions):
     quantity = float(item["quantity"])
     proceeds = sell.prorated_tax_usd(quantity)
     before = get_form_8949_totals(transactions)["total"]
-    evidence_reference = "Synthetic professional workpaper BCH-2024-01"
+    evidence_reference = "Synthetic professional workpaper BTC-2024-01"
 
     adjustment_buy, _link = transactions.apply_cpa_basis_resolution(
         target_sell_uid=sell.uid,
@@ -144,7 +144,7 @@ def apply_synthetic_partial_basis_resolution(transactions):
         "changes_calculations": True,
         "decision": "conservative_max_gain",
         "decision_label": "Apply conservative $0-basis short-term treatment",
-        "asset": "BCH",
+        "asset": "BTC",
         "quantity": quantity,
         "source_file": Path(str(sell.source)).name,
         "source_gross": sell.prorated_gross_usd(quantity),
@@ -175,8 +175,8 @@ def apply_synthetic_partial_basis_resolution(transactions):
         item["item_id"],
         decision="conservative_max_gain",
         note=(
-            "Synthetic demonstration only. Documented FIFO basis was preserved for 0.2 BCH; "
-            "the exact unsupported 0.3 BCH remainder uses the recorded conservative treatment."
+            "Synthetic demonstration only. Documented FIFO basis was preserved for 0.2 BTC; "
+            "the exact unsupported 0.3 BTC remainder uses the recorded conservative treatment."
         ),
         cpa_question="Synthetic example: confirm the documented treatment before any real filing.",
         reviewer_name="Synthetic Example Tax Professional",
@@ -298,7 +298,7 @@ def build_packet_zip():
     transactions = empty_transactions()
     with tempfile.TemporaryDirectory() as temp_dir:
         temp_path = Path(temp_dir)
-        source_path = REPO_ROOT / "demo_data" / "coinbase_partial_basis_fee_sample.csv"
+        source_path = REPO_ROOT / "demo_data" / "website_partial_basis_btc.csv"
         imported_count, skipped_count = import_transactions(str(source_path), transactions)
         if imported_count != 2 or skipped_count != 0 or transactions.import_warnings:
             raise RuntimeError(
@@ -306,8 +306,8 @@ def build_packet_zip():
                 f"imported={imported_count}, skipped={skipped_count}, warnings={transactions.import_warnings}"
             )
         receipt = apply_synthetic_partial_basis_resolution(transactions)
-        if round(float(receipt["actual_after_gain_loss"]), 2) != 469.50:
-            raise RuntimeError("Synthetic sample must produce the fee-inclusive $469.50 gain.")
+        if round(float(receipt["actual_after_gain_loss"]), 2) != 777.70:
+            raise RuntimeError("Synthetic sample must produce the fee-inclusive $777.70 gain.")
         # Keep transaction and receipt paths identical until after source validation.
         set_expected_holdings(transactions)
         set_synthetic_filed_totals(transactions)
@@ -334,15 +334,15 @@ def build_packet_zip():
         "generated_date": datetime.date.today().isoformat(),
         "sha256": sample_hash,
         "scenario": (
-            "Synthetic partial-basis BCH sale with a fee-inclusive Coinbase import, documented FIFO basis first, "
+            "Synthetic partial-basis BTC sale with a fee-inclusive Coinbase import, documented FIFO basis first, "
             "and an exact professional-directed conservative treatment for the unsupported remainder."
         ),
         "totals": {
-            "proceeds": 495.00,
+            "proceeds": 803.20,
             "cost_basis": 25.50,
-            "gain_loss": 469.50,
-            "short_term_gain_loss": 297.00,
-            "long_term_gain_loss": 172.50,
+            "gain_loss": 777.70,
+            "short_term_gain_loss": 481.92,
+            "long_term_gain_loss": 295.78,
             "source_fees": 5.50,
         },
     }

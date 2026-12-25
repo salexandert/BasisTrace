@@ -16,8 +16,8 @@ A sale appears in your exchange CSV, but the original purchase is missing. Basis
 
 1. Download and launch the current packaged build from the [BasisTrace download page](https://basistrace.app/download/).
 2. Open **Import** and click **Try Missing-Basis Demo**.
-3. Continue to **Declare Holdings**, enter `0` BCH, and save the remaining synthetic holdings as zero.
-4. Open **Reconcile**. BasisTrace shows a `0.5 BCH` sale with `0.2 BCH` supported by FIFO and `0.3 BCH` still missing acquisition basis.
+3. Continue to **Declare Holdings**, enter `0` for the demo asset, and save the remaining synthetic holdings as zero.
+4. Open **Reconcile**. Of the 0.5 units sold, FIFO matches 0.2 units to an earlier purchase. The remaining 0.3 units still need acquisition records.
 5. Open the Guided Review Queue, choose a synthetic professional-directed treatment, review its exact calculation impact, and apply it.
 6. Open **Reports & Export**, preview the draft status and assumptions, then generate the synthetic audit packet.
 
@@ -160,7 +160,7 @@ A good demo run is:
 11. Review the audit packet preview, then generate the workbook or draft audit packet.
 12. Use the packet success screen to copy the packet path or CPA summary, open the packet folder, and review `README_FIRST.md`, `PACKET_STATUS.md`, and `FOR_CPAS.md`.
 
-To test BasisTrace's professional-resolution workflow directly, click **Try Missing-Basis Demo** instead. Declare BCH holdings as `0`, continue to Reconcile, and review the partially supported BCH sale in the Guided Review Queue.
+To test BasisTrace's professional-resolution workflow directly, click **Try Missing-Basis Demo** instead. Declare the demo holdings as `0`, continue to Reconcile, and review the partially supported sale in the Guided Review Queue.
 
 The audit packet includes root `README_FIRST.md`, `PACKET_STATUS.md`, `FOR_CPAS.md`, `CPA_HANDOFF.md`, and `PRIVACY_AND_EVIDENCE_HANDLING.md` files, the Excel workbook with a visible packet status sheet, import economics, Form 8949 detail CSVs and totals, tax filing review, tax evidence inventory, suggested filed totals, reconciliation work order CSV/Markdown, professional resolution workpapers and reversible calculation receipts, unknown gap memo CSV/Markdown, holdings reconciliation, current holdings lots, active and preserved import-warning decisions, missing-basis review, source-overlap review, copied transaction source files when available, tax evidence references, explicitly selected tax evidence copies, hashes, and a methodology memo.
 
