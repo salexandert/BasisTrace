@@ -1,137 +1,80 @@
 ---
-title: Private Offline Crypto Tax Reconciliation
-description: BasisTrace is private offline crypto tax software for reconciling exchange CSVs, linking cost basis, reviewing current holdings, and generating audit packets for CPA review.
+title: BasisTrace.app — Private, offline crypto tax reconciliation
+description: Bring your CPA a list of open questions, not a pile of CSVs. Private, offline crypto tax reconciliation for GDAX, Coinbase Pro, Cash App, and wallet records.
 schema_type: SoftwareApplication
 ---
 
 <section class="hero">
   <div>
-    <p class="eyebrow">Private offline crypto tax reconciliation</p>
+    <p class="eyebrow">Private, offline crypto tax reconciliation</p>
     <h1>BasisTrace</h1>
-    <p>Import CSVs, review missing basis and holdings gaps, scan tax evidence by reference, and generate CPA-ready draft audit packets without uploading your transaction history.</p>
+    <p><strong>Bring your CPA a list of open questions, not a pile of CSVs.</strong> Trace missing cost basis, reconcile uncertain GDAX, Coinbase Pro, Cash App, and wallet transfers locally, and prepare an evidence-backed draft packet without uploading your financial history.</p>
     <div class="button-row">
-      <a class="button" href="{{ '/download/' | relative_url }}">Download BasisTrace for Windows</a>
-      <a class="button-secondary" href="{{ '/guides/' | relative_url }}">Read the docs</a>
-      <a class="button-secondary" href="{{ '/user-walkthrough/' | relative_url }}">Start the walkthrough</a>
+      <a class="button" href="{{ '/demo/' | relative_url }}">Try the browser demo (synthetic data)</a>
+      <a class="button-secondary" href="{{ '/download/' | relative_url }}">Download BasisTrace</a>
+      <a class="button-secondary" href="{{ '/start-here/' | relative_url }}">Start Here</a>
     </div>
   </div>
   <aside class="hero-visual" aria-label="BasisTrace trust summary">
     <img src="{{ '/assets/gainz_logo.png' | relative_url }}" alt="BasisTrace logo">
     <div class="metric-list">
-      <div class="metric"><span>Runs</span><strong>Locally</strong></div>
-      <div class="metric"><span>Imports</span><strong>Cash App, Coinbase, CSV</strong></div>
-      <div class="metric"><span>Outputs</span><strong>Excel, 8949, audit packet</strong></div>
-      <div class="metric"><span>Data</span><strong>Stays on your machine</strong></div>
+      <div class="metric"><span>Runs</span><strong>Offline on your computer</strong></div>
+      <div class="metric"><span>Handles</span><strong>GDAX, Coinbase, Cash App, Ledger, CSV</strong></div>
+      <div class="metric"><span>Outputs</span><strong>One-page CPA cover, 8949, audit packet</strong></div>
+      <div class="metric"><span>Browser demo</span><strong>Fictional data only, zero upload</strong></div>
     </div>
   </aside>
 </section>
 
 <section class="section-band">
-  <h2>Why Offline And Private</h2>
-  <p class="section-intro">Hosted crypto tax tools are useful when you want quick exchange sync and filing. BasisTrace is for privacy-sensitive reconciliation work where the important job is explaining old records, evidence gaps, current holdings, and CPA handoff without first uploading raw tax history.</p>
+  <h2>Before and After: A Synthetic Case</h2>
+  <p class="section-intro">A finished packet hides the work that made it useful. Here is how one fictional record set moves from messy CSVs to one clear CPA question.</p>
+  <ol class="process-list">
+    <li><strong>Raw import (readable, not finished):</strong> Imported a Coinbase CSV with 400 rows (0 parsing problems) and 120 outgoing withdrawals. BasisTrace separates readable rows from unresolved ownership — no withdrawal is guessed as a sale.</li>
+    <li><strong>Candidate transfer discovered:</strong> Adding a Ledger wallet export surfaces a possible matching receive of 0.45 BTC on the same day. BasisTrace flags it as a clue, not proof, and notes that the wallet export starts after earlier withdrawals.</li>
+    <li><strong>User confirms what is known:</strong> You confirm the 0.45 BTC transfer after checking your wallet statement, reducing the open list immediately with a reversible revision trail.</li>
+    <li><strong>One unanswered CPA question remains:</strong> An older 0.12 BTC sale still lacks acquisition history. BasisTrace keeps the balance and basis honest (never substituting $0) and hands your CPA a one-page cover linking directly to source row 42 and the evidence checklist.</li>
+  </ol>
+  <p><a class="button" href="{{ '/demo/' | relative_url }}">Walk through this synthetic case in your browser</a></p>
+</section>
+
+<section class="section-band">
+  <h2>Where BasisTrace Fits (Honest Comparison &amp; Limits)</h2>
+  <p class="section-intro">BasisTrace works <strong>before or alongside</strong> hosted crypto tax software and professional review. It cannot reconstruct missing ownership from blockchain activity alone and does not file tax returns.</p>
   <div class="grid">
     <div class="card">
       <h3>Cloud crypto tax apps</h3>
-      <p>Best for fast sync, hosted workflows, and direct filing paths when you are comfortable connecting accounts or uploading history.</p>
+      <p>Useful when all exchanges sync cleanly and you are comfortable uploading complete financial history to a hosted service.</p>
     </div>
     <div class="card">
-      <h3>Open-source calculators</h3>
-      <p>Private and powerful, but often technical. They can be harder for non-developers to use as a review queue for messy records.</p>
+      <h3>BasisTrace (local prep)</h3>
+      <p>Built for messy multi-year CSVs (GDAX, Coinbase Pro, Cash App, wallets), missing cost basis, transfer mismatches, and CPA-ready audit trails — completely offline.</p>
     </div>
     <div class="card">
-      <h3>BasisTrace</h3>
-      <p>Offline reconciliation, holdings gap review, tax evidence inventory, work order output, and CPA packet generation from local files.</p>
+      <h3>CPA / Enrolled Agent</h3>
+      <p>Makes filing judgments, applies tax law, and files your return using the one-page open-questions cover and source-linked workpapers BasisTrace prepares.</p>
     </div>
   </div>
 </section>
 
 <section class="section-band">
-  <h2>Who BasisTrace Is For</h2>
-  <div class="grid">
-    <div class="card">
-      <h3>Good fit</h3>
-      <p>Users with historical CSVs, missing basis questions, current-holdings gaps, privacy concerns, or a CPA who needs organized evidence.</p>
-    </div>
-    <div class="card">
-      <h3>Not the goal</h3>
-      <p>One-click exchange sync, hosted tax filing, automatic tax advice, or a replacement for professional review.</p>
-    </div>
-  </div>
+  <h2>Privacy Model &amp; Synced Folders</h2>
+  <p class="section-intro">The interactive browser demo uses fictional records only. Real reconciliation runs locally on your machine at <code>127.0.0.1</code> — you choose what to export or share. Keep in mind that saving outputs inside OneDrive, iCloud, or Dropbox folders allows that cloud provider to sync those files.</p>
+  <p><a class="button-secondary" href="{{ '/guides/offline-privacy-and-network-transparency/' | relative_url }}">Read the full offline privacy guide</a></p>
 </section>
 
-<section class="section-band">
-  <h2>Learn First, Then Reconcile</h2>
-  <p class="section-intro">BasisTrace is most useful when you understand the cost-basis question before importing files. Start with the concept, then move into records, reconciliation, and review.</p>
-  <ol class="process-list">
-    <li><strong>Learn cost basis.</strong> Understand proceeds, basis, gains, missing basis, and why crypto records often split across platforms.</li>
-    <li><strong>Collect source files.</strong> Export exchange CSVs, wallet records, current holdings, and prior-year evidence before trusting totals.</li>
-    <li><strong>Use BasisTrace locally.</strong> Import files, follow the Dashboard next action, reconcile current holdings, review warnings, and link sells to buys when needed.</li>
-    <li><strong>Package for review.</strong> Generate an audit packet with Form 8949-style rows, totals, source manifests, and reconciliation status.</li>
-  </ol>
-  <p><a class="button-secondary" href="{{ '/guides/crypto-cost-basis-learning/' | relative_url }}">Open the cost basis learning path</a></p>
-</section>
-
-<section class="section-band">
-  <h2>What BasisTrace Helps You Answer</h2>
-  <div class="grid">
-    <div class="card">
-      <h3>What did I pay for this crypto?</h3>
-      <p>BasisTrace links sale records to earlier buy lots so you can inspect the cost basis behind each Form 8949-style gain or loss.</p>
-    </div>
-    <div class="card">
-      <h3>Do my current holdings make sense?</h3>
-      <p>Reconciliation compares declared holdings, buys and sells, transfers, and current lot estimates across assets.</p>
-    </div>
-    <div class="card">
-      <h3>Can I explain my tax work later?</h3>
-      <p>Audit packets package Form 8949-style detail, totals, holdings reconciliation, import warnings, source manifests, and methodology notes.</p>
-    </div>
-  </div>
-</section>
-
-<section>
-  <h2>Fill Gaps With Source-Backed Manual Entries</h2>
-  <p>When a CSV misses a known buy or sell, BasisTrace now supports batch manual entry. Add several supported records at once, leave unused rows blank, and save the batch as one revision for review.</p>
-  <img class="screenshot-frame" src="{{ '/assets/screenshots/gainz-manual-batch-entry.jpg' | relative_url }}" alt="BasisTrace manual transaction batch entry table">
-  <p><a class="button-secondary" href="{{ '/user-walkthrough/#4-add-source-backed-manual-rows-when-needed' | relative_url }}">See where this fits in the walkthrough</a></p>
-</section>
-
-## Guides For Real Search Problems
-
-These pages target the moments where people are stuck with exchange exports, missing basis, or audit documentation.
+## Start With the Specific Problem You Are Solving
 
 <ul class="guide-list">
-  <li><a href="{{ '/guides/' | relative_url }}">Browse all crypto tax reconciliation guides</a></li>
-  <li><a href="{{ '/guides/crypto-cost-basis-learning/' | relative_url }}">Learn crypto cost basis before importing data</a></li>
-  <li><a href="{{ '/guides/cash-app-bitcoin-tax-csv/' | relative_url }}">How to use a Cash App Bitcoin tax CSV in BasisTrace</a></li>
-  <li><a href="{{ '/guides/coinbase-crypto-tax-csv/' | relative_url }}">How to import Coinbase crypto tax CSV files</a></li>
-  <li><a href="{{ '/guides/coinbase-convert-crypto-tax/' | relative_url }}">How BasisTrace handles Coinbase Convert rows</a></li>
-  <li><a href="{{ '/guides/coinbase-missing-cost-basis/' | relative_url }}">Troubleshoot missing Coinbase cost basis</a></li>
-  <li><a href="{{ '/guides/current-holdings-reconciliation/' | relative_url }}">Understand current crypto holdings reconciliation</a></li>
-  <li><a href="{{ '/guides/crypto-form-8949-audit-packet/' | relative_url }}">How to build a crypto Form 8949 audit packet</a></li>
-  <li><a href="{{ '/guides/sample-crypto-audit-packet/' | relative_url }}">Download a synthetic crypto audit packet sample</a></li>
-  <li><a href="{{ '/guides/crypto-cpa-checklist/' | relative_url }}">What to give your CPA for crypto CSV reconciliation</a></li>
-  <li><a href="{{ '/guides/local-crypto-tax-software/' | relative_url }}">Why local crypto tax software matters for private tax data</a></li>
-  <li><a href="{{ '/guides/offline-privacy-and-network-transparency/' | relative_url }}">Offline privacy and evidence handling</a></li>
-  <li><a href="{{ '/guides/local-password-reset/' | relative_url }}">How to reset your local BasisTrace password</a></li>
-  <li><a href="{{ '/guides/windows-smartscreen/' | relative_url }}">Why Windows may show a SmartScreen warning for BasisTrace</a></li>
+  <li><a href="{{ '/guides/gdax-wallet-migration-recovery/' | relative_url }}">GDAX / Coinbase Pro CSV recovery &amp; wallet migration walkthrough</a></li>
+  <li><a href="{{ '/guides/cash-app-bitcoin-tax-csv/' | relative_url }}">Cash App Bitcoin tax CSV exports &amp; flagged withdrawals</a></li>
+  <li><a href="{{ '/guides/coinbase-missing-cost-basis/' | relative_url }}">Missing cost basis troubleshooting (missing vs. $0 basis)</a></li>
+  <li><a href="{{ '/guides/current-holdings-reconciliation/' | relative_url }}">Wallet transfer mismatches &amp; unknown vs. zero holdings</a></li>
+  <li><a href="{{ '/guides/crypto-cpa-checklist/' | relative_url }}">CPA &amp; Enrolled Agent intake checklist (what to gather and what not to send)</a></li>
+  <li><a href="{{ '/guides/crypto-tax-milestones/' | relative_url }}">Tax milestones: estimated payments, extensions, and notice prep</a></li>
+  <li><a href="{{ '/guides/' | relative_url }}">Search all guides or paste an error message</a></li>
 </ul>
-
-## Download
-
-The first public package is a local Windows build. It starts a desktop launcher window, runs BasisTrace on your own computer, and gives you a button to open the local web interface.
-
-<p><a class="button" href="{{ '/download/' | relative_url }}">Go to the Download page</a></p>
-
-## Public Website
-
-The public BasisTrace website is <https://basistrace.app>.
-
-- Start here: <https://basistrace.app/start-here/>
-- Download and checksums: <https://basistrace.app/download/>
-- Privacy model: <https://basistrace.app/privacy/>
-- Sample audit packet: <https://basistrace.app/sample-packet/>
 
 ## Important Limit
 
-BasisTrace is documentation support. It is not tax, legal, or financial advice. Always review exports with a qualified tax professional before filing.
+BasisTrace.app is documentation support for crypto tax reconciliation. It is not tax, legal, or financial advice, and it does not file returns. Always review outputs with a qualified tax professional before filing.

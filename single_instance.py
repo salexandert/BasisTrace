@@ -99,7 +99,7 @@ class SingleInstanceLock:
 
     def __enter__(self):
         if not self.acquire():
-            raise RuntimeError("Gainz is already running.")
+            raise RuntimeError("BasisTrace is already running.")
         return self
 
     def __exit__(self, exc_type, exc, traceback):

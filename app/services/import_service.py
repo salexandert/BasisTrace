@@ -1,14 +1,18 @@
 import copy
 import json
 import os
+import shutil
+import tempfile
 import uuid
 from pathlib import Path
 
 from werkzeug.utils import secure_filename
 
 from app.services.import_warning_service import clear_import_warnings_for_source
+from app.services.mapping_review_service import MappingReviewError, check_layout, propose_layout, review_rows
 from date_parsing import parse_gainz_datetime
 from parsers import (
+    _file_sha256,
     analyze_csv_import,
     import_transactions,
     normalize_asset_symbol,
@@ -16,6 +20,10 @@ from parsers import (
     standardize_transaction_type,
 )
 from runtime_paths import resource_dir
+
+
+class SourceFilenameConflict(ValueError):
+    pass
 
 
 class ImportService:
@@ -39,9 +47,8 @@ class ImportService:
         os.makedirs(self.upload_folder, exist_ok=True)
         file_path = os.path.join(self.upload_folder, filename)
 
-        file_storage.save(file_path)
         if not filename.lower().endswith(".csv"):
-            warning = "Gainz currently imports CSV files. Export or save this file as CSV and try again."
+            warning = "BasisTrace currently imports CSV files. Export or save this file as CSV and try again."
             clear_import_warnings_for_source(transactions, filename)
             transactions.last_import_result = {
                 "file_path": file_path,
@@ -57,9 +64,13 @@ class ImportService:
                 "warnings": [warning],
             }
 
+        self._retain_source(file_storage, file_path)
         analysis = self.analyze_import_file(file_path)
         if analysis.get("detected_format") in {"coinbase_raw", "ledger_live"}:
             return self._native_preview_required_result(file_path, analysis)
+        propose_layout(transactions, analysis)
+        if analysis.get('reused_layout'):
+            return self._mapping_required_result(file_path, analysis, "Check the column choices from this case before importing.")
         if review_columns:
             return self._mapping_required_result(
                 file_path,
@@ -75,7 +86,7 @@ class ImportService:
                 file_path,
                 analysis,
                 (
-                    "Column review needed. Gainz found transaction columns but not a "
+                    "Column review needed. BasisTrace found transaction columns but not a "
                     "USD spot price or total USD value column. Map a USD value column "
                     "before importing."
                 ),
@@ -93,6 +104,33 @@ class ImportService:
             "data_start_row_used": analysis["data_start_row"],
             "import_preview": analysis.get("import_preview", {}),
         }
+
+    def _retain_source(self, upload, file_path):
+        # Install only complete files without replacing evidence used by earlier revisions.
+        with tempfile.TemporaryDirectory(dir=self.upload_folder, prefix=".gainz-upload-") as staging:
+            incoming = Path(staging) / "incoming"
+            upload.save(str(incoming))
+            try:
+                if os.name == "nt":
+                    os.rename(incoming, file_path)  # Windows rename refuses an existing destination.
+                else:
+                    os.link(incoming, file_path)
+            except FileExistsError:
+                if _file_sha256(incoming) != _file_sha256(file_path):
+                    raise SourceFilenameConflict(
+                        "BasisTrace already has a different CSV with this name. Nothing was imported or replaced. "
+                        "Give the new CSV a different filename, then review any overlapping rows before continuing."
+                    ) from None
+
+    def review_mapped_file(self, file_path, transactions, header_row, column_mapping, data_start_row,
+                           source_digest, confirmation=None):
+        analysis = self.analyze_import_file(file_path, header_row=header_row, data_start_row=data_start_row)
+        if analysis['_source_sha256'] != source_digest:
+            raise MappingReviewError('The source changed. Upload it again before reviewing.')
+        count = check_layout(file_path, analysis, column_mapping)
+        return self._transactional_import(
+            file_path, transactions, header_row=analysis['header_row'], data_start_row=analysis['data_start_row'],
+            column_mapping=column_mapping, mapping_review=(analysis, count, confirmation))
 
     def import_mapped_file(self, file_path, transactions, header_row, column_mapping, data_start_row=None):
         analysis = self.analyze_import_file(
@@ -142,24 +180,23 @@ class ImportService:
 
         payload = json.loads(payload_path.read_text(encoding="utf-8"))
         source_path = Path(payload.get("source_path") or "")
-        try:
-            if not source_path.is_file():
-                raise ValueError("The reviewed source file is no longer available. Upload it again.")
-            from parsers import _file_sha256
-
-            if _file_sha256(source_path) != payload.get("source_sha256"):
-                raise ValueError("The source CSV changed after preview. Upload and review it again.")
-            return self._transactional_import(
-                str(source_path),
-                transactions,
-                header_row=payload.get("header_row", 1),
-                data_start_row=payload.get("data_start_row", 2),
-                prepared_rows=payload.get("rows") or [],
-                prepared_format=payload.get("detected_format"),
-                expected_output_rows=payload.get("expected_output_rows"),
-            )
-        finally:
+        if not source_path.is_file():
             payload_path.unlink(missing_ok=True)
+            raise ValueError("The reviewed source file is no longer available. Upload it again.")
+        if _file_sha256(source_path) != payload.get("source_sha256"):
+            payload_path.unlink(missing_ok=True)
+            raise ValueError("The source CSV changed after preview. Upload and review it again.")
+        result = self._transactional_import(
+            str(source_path),
+            transactions,
+            header_row=payload.get("header_row", 1),
+            data_start_row=payload.get("data_start_row", 2),
+            prepared_rows=payload.get("rows") or [],
+            prepared_format=payload.get("detected_format"),
+            expected_output_rows=payload.get("expected_output_rows"),
+        )
+        payload_path.unlink(missing_ok=True)
+        return result
 
     def analyze_import_file(self, file_path, header_row=None, column_mapping=None, data_start_row=None):
         if not str(file_path).lower().endswith(".csv"):
@@ -219,6 +256,15 @@ class ImportService:
 
         for demo_file in demo_files:
             source = demo_root / demo_file
+            # Bundled resources disappear when the packaged process exits.
+            retained_root = Path(self.upload_folder) / "demo_data"
+            retained_root.mkdir(parents=True, exist_ok=True)
+            retained_source = retained_root / demo_file
+            if retained_source.exists() and retained_source.read_bytes() != source.read_bytes():
+                retained_source = retained_root / f"{uuid.uuid4().hex}_{demo_file}"
+            if not retained_source.exists():
+                shutil.copy2(source, retained_source)
+            source = retained_source
             import_result = self._transactional_import(str(source), transactions)
             imported_count = import_result.get("imported_count", 0)
             skipped_count = import_result.get("skipped_count", 0)
@@ -250,7 +296,7 @@ class ImportService:
             "skipped_count": 0,
             "warnings": [
                 message or (
-                    "Column review needed. Gainz could not confidently identify the "
+                    "Column review needed. BasisTrace could not confidently identify the "
                     "required import columns. Choose the header row and map the "
                     "columns below."
                 )
@@ -303,6 +349,7 @@ class ImportService:
         prepared_rows=None,
         prepared_format=None,
         expected_output_rows=None,
+        mapping_review=None,
     ):
         """Stage an import and publish it only when the normalized rows commit cleanly."""
         if prepared_rows is not None:
@@ -337,6 +384,11 @@ class ImportService:
             prepared_format=prepared_format,
         )
         staged_result = dict(getattr(staged, "last_import_result", {}) or {})
+        if mapping_review:
+            analysis, count, confirmation = mapping_review
+            preview = review_rows(file_path, transactions, analysis, column_mapping, staged_result, count, confirmation)
+            if preview is not None:
+                return preview
         skipped_rows = staged_result.get("skipped_rows", []) or []
         fatal_rows = [row for row in skipped_rows if row.get("affects_calculations")]
         duplicate_rows = [
@@ -369,14 +421,26 @@ class ImportService:
             transactions.last_import_result = result
             return result
 
-        for attribute in (
-            "transactions",
-            "import_warnings",
-            "import_warning_reviews",
-            "import_receipts",
-            "last_import_result",
-        ):
-            setattr(transactions, attribute, getattr(staged, attribute))
+        retry_receipts = staged_result.get("import_receipts") or []
+        prior_receipts = [
+            row for row in getattr(transactions, "import_receipts", []) or []
+            if Path(row.get("source") or "") == Path(file_path)
+        ]
+        def source_settings(rows):
+            return {
+                (row.get("source_sha256"), str(row.get("header_row")), str(row.get("data_start_row")),
+                 row.get("column_mapping_json"))
+                for row in rows
+            }
+
+        # A retry receipt describes this attempt, not the original import or its review decisions.
+        unchanged_retry = (not imported_count and duplicate_rows and not fatal_rows
+                           and retry_receipts and retry_receipts[0].get("source_sha256")
+                           and source_settings(prior_receipts) == source_settings(retry_receipts))
+        if not unchanged_retry:
+            for attribute in ("transactions", "import_warnings", "import_warning_reviews", "import_receipts"):
+                setattr(transactions, attribute, getattr(staged, attribute))
+        transactions.last_import_result = staged_result
 
         if imported_count:
             transactions.save(description=f"Imported from {os.path.basename(str(file_path))}")
@@ -414,7 +478,7 @@ class ImportService:
     def _source_failure_result(file_path, expected_output_rows, detail):
         source_name = os.path.basename(str(file_path))
         warning = (
-            f"Gainz did not import {source_name}. {detail} No transactions, row warnings, "
+            f"BasisTrace did not import {source_name}. {detail} No transactions, row warnings, "
             "or revision were saved. Review the source format and retry."
         )
         return {

@@ -55,22 +55,27 @@ def main():
     dist = Path(args.dist)
     if args.platform == "windows":
         zips = [
-            dist / "Gainz-Windows.zip",
-            dist / f"Gainz-Windows-v{args.version}.zip",
+            dist / "BasisTrace-Windows.zip",
+            dist / f"BasisTrace-Windows-v{args.version}.zip",
         ]
-        required = ["Gainz.exe", "README.md", "LICENSE", "VERSION"]
+        required = ["BasisTrace.exe", "README.md", "LICENSE", "VERSION"]
     else:
         zips = [
-            dist / "Gainz-macOS.zip",
-            dist / f"Gainz-macOS-v{args.version}.zip",
+            dist / "BasisTrace-macOS.zip",
+            dist / f"BasisTrace-macOS-v{args.version}.zip",
         ]
-        required = ["Gainz.app/", "README.md", "LICENSE", "VERSION"]
+        required = ["BasisTrace.app/", "README.md", "LICENSE", "VERSION"]
 
     for zip_path in zips:
         if not zip_path.exists():
             raise AssertionError(f"Missing release zip: {zip_path}")
         assert_checksum(zip_path)
-        assert_zip_members(zip_path, required)
+        assert_zip_members(zip_path, required + ["OFFLINE.md"])
+        with zipfile.ZipFile(zip_path) as archive:
+            guide = next(name for name in archive.namelist() if name.endswith("OFFLINE.md"))
+            expected = Path(__file__).resolve().parents[1] / "docs" / "OFFLINE.md"
+            if archive.read(guide).decode("utf-8").splitlines() != expected.read_text(encoding="utf-8").splitlines():
+                raise AssertionError(f"{zip_path.name} has an outdated offline guide")
         assert_readme_mentions_version(zip_path, args.version)
 
     print(f"{args.platform} release artifacts look valid.")

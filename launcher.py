@@ -13,14 +13,14 @@ from password_reset import reset_local_login
 from port_guard import require_port_available
 from single_instance import SingleInstanceLock
 
-APP_NAME = "Gainz"
+APP_NAME = "BasisTrace"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 5000
-DEFAULT_SUPPORT_URL = "https://cash.app/$SAl3xander"
+DEFAULT_SUPPORT_URL = "https://basistrace.app/donations/"
 STARTUP_CHECK_INTERVAL_MS = 500
 GAINZ_ICON_FILE = "gainz_logo.ico"
 GAINZ_PNG_ICON_FILE = "gainz_logo.png"
-WINDOWS_APP_USER_MODEL_ID = "Gainz.LocalFirstCryptoAccounting"
+WINDOWS_APP_USER_MODEL_ID = "BasisTrace.LocalFirstCryptoAccounting"
 
 
 def app_base_dir():
@@ -162,9 +162,9 @@ class GainzLauncher(tk.Tk):
         self.browser_opened = False
 
         self.status = tk.StringVar(
-            value="Starting Gainz local server. This can take a minute while your save loads..."
+            value="Starting BasisTrace local server. This can take a minute while your save loads..."
         )
-        self.heading_text = tk.StringVar(value=f"Gainz {APP_VERSION} is starting")
+        self.heading_text = tk.StringVar(value=f"BasisTrace {APP_VERSION} is starting")
         self.url_text = tk.StringVar(value=self.url)
         self.credentials_text = tk.StringVar(value=self.credentials_message())
 
@@ -175,7 +175,7 @@ class GainzLauncher(tk.Tk):
     def credentials_message(self):
         return (
             "Local login: create your username and password in the browser on first run. "
-            "No Gainz account data leaves this computer."
+            "No BasisTrace account data leaves this computer."
         )
 
     def build_ui(self):
@@ -184,7 +184,7 @@ class GainzLauncher(tk.Tk):
 
         description = ttk.Label(
             self,
-            text="Keep this window open while using Gainz. Your data stays on this computer.",
+            text="Keep this window open while using BasisTrace. Your data stays on this computer.",
             wraplength=460,
         )
         description.pack(anchor="w", pady=(8, 14))
@@ -206,7 +206,7 @@ class GainzLauncher(tk.Tk):
         button_frame = ttk.Frame(self)
         button_frame.pack(fill="x", side="bottom", pady=(18, 0))
 
-        self.open_button = ttk.Button(button_frame, text="Open Gainz", command=self.open_gainz, state="disabled")
+        self.open_button = ttk.Button(button_frame, text="Open BasisTrace", command=self.open_gainz, state="disabled")
         self.open_button.pack(side="left")
 
         ttk.Button(button_frame, text="Copy Link", command=self.copy_link).pack(side="left", padx=(8, 0))
@@ -224,19 +224,19 @@ class GainzLauncher(tk.Tk):
     def check_startup(self):
         if not self.error_queue.empty():
             exc = self.error_queue.get()
-            self.status.set("Gainz could not start.")
-            messagebox.showerror(APP_NAME, f"Gainz could not start:\n\n{exc}")
+            self.status.set("BasisTrace could not start.")
+            messagebox.showerror(APP_NAME, f"BasisTrace could not start:\n\n{exc}")
             self.open_button.configure(state="disabled")
             return
 
         elapsed = int(time.time() - self.started_at)
         self.status.set(
-            f"Starting Gainz local server... {elapsed}s elapsed. Keep this window open."
+            f"Starting BasisTrace local server... {elapsed}s elapsed. Keep this window open."
         )
 
         if wait_for_server(self.health_url, timeout=1):
-            self.heading_text.set(f"Gainz {APP_VERSION} is running")
-            self.status.set("Gainz is running.")
+            self.heading_text.set(f"BasisTrace {APP_VERSION} is running")
+            self.status.set("BasisTrace is running.")
             self.instance_lock.write_info(port=self.port, url=self.url, status="running")
             self.open_button.configure(state="normal")
             self.title(f"{APP_NAME} {APP_VERSION} - Running")
@@ -253,7 +253,7 @@ class GainzLauncher(tk.Tk):
     def copy_link(self):
         self.clipboard_clear()
         self.clipboard_append(self.url)
-        self.status.set("Link copied. Gainz is running.")
+        self.status.set("Link copied. BasisTrace is running.")
 
     def open_support(self):
         webbrowser.open(self.support_url)
@@ -261,8 +261,8 @@ class GainzLauncher(tk.Tk):
     def reset_password(self):
         confirmed = messagebox.askyesno(
             APP_NAME,
-            "Reset the local Gainz login?\n\n"
-            "Gainz will remove the current browser-login account and ask you to "
+            "Reset the local BasisTrace login?\n\n"
+            "BasisTrace will remove the current browser-login account and ask you to "
             "choose a new username and password at the next login.\n\n"
             "Transactions, saves, imports, exports, and audit packets will remain in place.",
         )
@@ -274,20 +274,20 @@ class GainzLauncher(tk.Tk):
         except Exception as exc:
             messagebox.showerror(
                 APP_NAME,
-                "Gainz could not reset the local login.\n\n"
+                "BasisTrace could not reset the local login.\n\n"
                 f"{exc}\n\n"
-                "Close Gainz first if the local database is busy, then try again.",
+                "Close BasisTrace first if the local database is busy, then try again.",
             )
             return
 
         self.credentials_text.set(
-            "Local login reset. Open or reload Gainz to choose a new username and password."
+            "Local login reset. Open or reload BasisTrace to choose a new username and password."
         )
         messagebox.showinfo(
             APP_NAME,
-            "Gainz local login reset.\n\n"
+            "BasisTrace local login reset.\n\n"
             f"Local login accounts removed: {result.accounts_removed}\n\n"
-            "Open or reload Gainz. The login page will ask you to choose a new "
+            "Open or reload BasisTrace. The login page will ask you to choose a new "
             "username and password. No temporary password was created.",
         )
         webbrowser.open(f"{self.url}/login")
@@ -315,13 +315,13 @@ def main():
             webbrowser.open(url)
             messagebox.showinfo(
                 APP_NAME,
-                f"Gainz is already running.\n\nOpening the existing app at:\n{url}",
+                f"BasisTrace is already running.\n\nOpening the existing app at:\n{url}",
             )
         else:
             messagebox.showwarning(
                 APP_NAME,
-                "Gainz is already starting or another Gainz process is holding the app lock. "
-                "Wait a moment, then use the existing Gainz window or try again.",
+                "BasisTrace is already starting or another BasisTrace process is holding the app lock. "
+                "Wait a moment, then use the existing BasisTrace window or try again.",
             )
         root.destroy()
         return

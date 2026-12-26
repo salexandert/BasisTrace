@@ -17,7 +17,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-start">
           <div>
             <h1 class="gainz-page-title">Tax Evidence</h1>
-            <p class="card-category">Compare Gainz's calculated Form 8949-style totals with the totals you recorded on prior-year filings.</p>
+            <p class="card-category">Compare BasisTrace's calculated Form 8949-style totals with the totals you recorded on prior-year filings.</p>
           </div>
           <span class="gainz-status-badge {{ alignment.overall_status_class }}">{{ alignment.overall_status }}</span>
         </div>
@@ -32,13 +32,13 @@
           <div>
             <span>Why</span>
             <strong>
-              {% if next_tax_review %}{{ next_tax_review.status }}: {{ next_tax_review.what_gainz_found }}{% else %}Gainz keeps calculated totals separate from confirmed filed totals.{% endif %}
+              {% if next_tax_review %}{{ next_tax_review.status }}: {{ next_tax_review.what_basistrace_found }}{% else %}BasisTrace keeps calculated totals separate from confirmed filed totals.{% endif %}
             </strong>
           </div>
           <div>
             <span>Best next action</span>
             <strong>
-              {% if next_tax_review %}{{ next_tax_review.what_gainz_needs }}{% else %}Scan local evidence or confirm suggested filed totals only when they match filed records.{% endif %}
+              {% if next_tax_review %}{{ next_tax_review.what_basistrace_needs }}{% else %}Scan local evidence or confirm suggested filed totals only when they match filed records.{% endif %}
             </strong>
           </div>
         </div>
@@ -79,7 +79,7 @@
         </div>
 
         <p class="text-muted mb-0">
-          Gainz separates calculated transaction totals, filed totals you record, local evidence references, payment evidence, and user confirmations. This is documentation support only, not tax, legal, or financial advice.
+          BasisTrace separates calculated transaction totals, filed totals you record, local evidence references, payment evidence, and user confirmations. This is documentation support only, not tax, legal, or financial advice.
         </p>
 
         {% if evidence_inventory.review_rows %}
@@ -95,12 +95,12 @@
               <dd>{{ next_tax_review.status }}</dd>
             </div>
             <div>
-              <dt>What Gainz found</dt>
-              <dd>{{ next_tax_review.what_gainz_found }}</dd>
+              <dt>What BasisTrace found</dt>
+              <dd>{{ next_tax_review.what_basistrace_found }}</dd>
             </div>
             <div>
-              <dt>What Gainz needs</dt>
-              <dd>{{ next_tax_review.what_gainz_needs }}</dd>
+              <dt>What BasisTrace needs</dt>
+              <dd>{{ next_tax_review.what_basistrace_needs }}</dd>
             </div>
           </dl>
           <div class="guided-review-actions">
@@ -125,13 +125,18 @@
 </div>
 {% endif %}
 
-{% if saved_evidence is not none %}
+{% if evidence_upload_error %}
+<p class="alert alert-danger" role="alert" tabindex="-1" data-focus-on-load>{{ evidence_upload_error }}</p>
+{% endif %}
+
+{% include 'document_import_receipt.html' %}
+{% if saved_evidence is not none and not imported_document %}
 <div class="row">
   <div class="col-md-12">
     <div class="alert alert-success" role="alert">
       Tax evidence inventory updated. {{ saved_evidence }} item{% if saved_evidence != "1" %}s{% endif %} added or refreshed.
       {% if skipped_evidence_folders and skipped_evidence_folders != "0" %}
-      Gainz skipped {{ skipped_evidence_folders }} likely app/output folder{% if skipped_evidence_folders != "1" %}s{% endif %} during the scan.
+      BasisTrace skipped {{ skipped_evidence_folders }} likely app/output folder{% if skipped_evidence_folders != "1" %}s{% endif %} during the scan.
       {% endif %}
       {% if scan_completed_years %}
       <p class="mb-0 mt-2">
@@ -153,7 +158,7 @@
   <div class="col-md-12">
     <div class="alert {% if research_year %}alert-warning{% else %}alert-success{% endif %}" role="alert">
       {% if research_year %}
-      Suggested filed totals for {{ research_year }} were marked Needs Research. Gainz saved a research evidence note and did not record filed totals from that suggestion.
+      Suggested filed totals for {{ research_year }} were marked Needs Research. BasisTrace saved a research evidence note and did not record filed totals from that suggestion.
       {% else %}
       Suggested filed totals review saved.
       {% endif %}
@@ -177,7 +182,7 @@
 <div class="row">
   <div class="col-md-12">
     <div class="alert alert-warning" role="alert">
-      Gainz could not import that filed totals CSV. Check that it has a year column and proceeds, cost basis, and gain/loss columns.
+      BasisTrace could not import that filed totals CSV. Check that it has a year column and proceeds, cost basis, and gain/loss columns.
     </div>
   </div>
 </div>
@@ -189,7 +194,7 @@
       <div class="card-body">
         <h5 id="suggested-filed-totals" class="card-title">Confirm Suggested Filed Totals</h5>
         <p class="text-muted">
-          Gainz can scan local CSV, XLSX, and readable PDF evidence for possible filed totals. These are suggestions only. Confirm only when the values match official filed records; use Needs Research for ambiguous values.
+          These amounts are unverified. Confirm spreadsheet totals only against official filed records. For PDFs, check the original page and record individual document facts.
         </p>
         <div class="table-responsive">
           <table class="table table-striped table-bordered" style="width:100%">
@@ -214,9 +219,9 @@
                 <td>
                   {{ candidate.year or "Unassigned" }}
                   <input form="{{ suggested_form_id }}" type="hidden" name="year" value="{{ candidate.year }}">
+                  <input form="{{ suggested_form_id }}" type="hidden" name="evidence_id" value="{{ candidate.evidence_id }}">
                   <input form="{{ suggested_form_id }}" type="hidden" name="source_reference" value="{{ candidate.source_path or candidate.source_label }}">
-                  <input form="{{ suggested_form_id }}" type="hidden" name="source_note" value="{{ candidate.notes }}">
-                  <input form="{{ suggested_form_id }}" type="hidden" name="filing_status" value="Filed">
+                  <input form="{{ suggested_form_id }}" type="hidden" name="source_sha256" value="{{ candidate.source_sha256 }}">
                 </td>
                 <td>
                   <strong>{{ candidate.source_label }}</strong><br>
@@ -231,6 +236,15 @@
                   {% endif %}
                 </td>
                 <td><span class="gainz-status-badge {{ candidate.confidence_class }}">{{ candidate.confidence }}</span></td>
+                {% if candidate.review_only %}
+                <td>{{ candidate.reported_proceeds_display or 'Not extracted' }}</td>
+                <td>{{ candidate.reported_cost_basis_display or 'Not extracted' }}</td>
+                <td>{{ candidate.reported_gain_loss_display or 'Not extracted' }}</td>
+                <td>Not extracted</td>
+                <td>{{ candidate.combined_suggestions_count }}</td>
+                <td>{{ candidate.notes }}</td>
+                <td><a href="{{ url_for('tax_filing_review_blueprint.evidence_facts', evidence_id=candidate.evidence_id, guided=1 if guided_mode else 0) }}">Review document facts</a></td>
+                {% else %}
                 {% set candidate_is_ambiguous = candidate.confidence != 'High' or (candidate.combined_suggestions_count or 1) > 1 %}
                 <td><input form="{{ suggested_form_id }}" name="reported_proceeds" type="number" step="0.01" class="form-control" value="{{ candidate.reported_proceeds if candidate.reported_proceeds is not none and not candidate_is_ambiguous else '' }}" placeholder="{% if candidate_is_ambiguous and candidate.reported_proceeds is not none %}Suggested {{ candidate.reported_proceeds }}{% endif %}"></td>
                 <td><input form="{{ suggested_form_id }}" name="reported_cost_basis" type="number" step="0.01" class="form-control" value="{{ candidate.reported_cost_basis if candidate.reported_cost_basis is not none and not candidate_is_ambiguous else '' }}" placeholder="{% if candidate_is_ambiguous and candidate.reported_cost_basis is not none %}Suggested {{ candidate.reported_cost_basis }}{% endif %}"></td>
@@ -239,11 +253,14 @@
                 <td>{{ candidate.combined_suggestions_count or 1 }}</td>
                 <td>
                   <input form="{{ suggested_form_id }}" name="notes" type="text" class="form-control" placeholder="Optional review note">
+                  <label><input form="{{ suggested_form_id }}" type="checkbox" class="gainz-native-checkbox" name="verified_filing" required> I verified these amounts and filing status against the filed return for {{ candidate.year }}.</label>
                   <small class="text-muted">{{ candidate.notes }}</small>
                 </td>
                 <td>
                   <form id="{{ suggested_form_id }}" method="POST" action="{{ url_for('tax_filing_review_blueprint.confirm_suggested_filed_totals', guided=1) if guided_mode else url_for('tax_filing_review_blueprint.confirm_suggested_filed_totals') }}"></form>
-                  {% if candidate_is_ambiguous %}
+                  {% if ';' in (candidate.evidence_id or '') %}
+                  <a href="#record-filed-totals">Record verified totals manually</a>
+                  {% elif candidate_is_ambiguous %}
                   <button form="{{ suggested_form_id }}" type="submit" class="btn btn-sm btn-warning btn-block" formaction="{{ url_for('tax_filing_review_blueprint.mark_suggested_filed_totals_needs_research', guided=1) if guided_mode else url_for('tax_filing_review_blueprint.mark_suggested_filed_totals_needs_research') }}" formnovalidate>Needs Research</button>
                   <button form="{{ suggested_form_id }}" type="submit" class="btn btn-sm btn-outline-primary btn-block">Confirm / Edit</button>
                   {% else %}
@@ -251,6 +268,7 @@
                   <button form="{{ suggested_form_id }}" type="submit" class="btn btn-sm btn-outline-warning btn-block" formaction="{{ url_for('tax_filing_review_blueprint.mark_suggested_filed_totals_needs_research', guided=1) if guided_mode else url_for('tax_filing_review_blueprint.mark_suggested_filed_totals_needs_research') }}" formnovalidate>Needs Research</button>
                   {% endif %}
                 </td>
+                {% endif %}
               </tr>
               {% else %}
               <tr>
@@ -287,7 +305,7 @@
       <div class="card-body">
         <h5 id="tax-evidence-inventory" class="card-title">Tax Evidence Inventory</h5>
         <p class="text-muted">
-          Add filed returns, Form 8949, Schedule D, payment receipts, crypto workbooks, broker forms, transaction CSVs, estimates, or zero/not-applicable confirmations. Gainz classifies evidence first, then surfaces reviewable suggested totals when it can read clear source values.
+          Add filed returns, Form 8949, Schedule D, payment receipts, crypto workbooks, broker forms, transaction CSVs, estimates, or zero/not-applicable confirmations. BasisTrace classifies evidence first, then surfaces reviewable suggested totals when it can read clear source values.
         </p>
 
         <div class="row">
@@ -308,13 +326,13 @@
                 </div>
               </div>
               <small class="form-text text-muted">
-                Reference only: Gainz lists the local file path, but does not copy the file. Copied: Gainz includes the file in the audit packet. Scans default to reference only.
+                Reference only: BasisTrace lists the local file path, but does not copy the file. Copied: BasisTrace includes the file in the audit packet. Scans default to reference only.
               </small>
               <details class="gainz-advanced-details mt-3">
                 <summary>Skipped likely app/output folders</summary>
                 <div class="gainz-import-detail-body">
                   <p class="mb-2">
-                    Gainz skips common product-review, download, upload, export, and prior packet folders by default so evidence scans do not multiply generated artifacts.
+                    BasisTrace skips common product-review, download, upload, export, and prior packet folders by default so evidence scans do not multiply generated artifacts.
                   </p>
                   <ul class="gainz-plain-list">
                     {% for folder in default_evidence_scan_exclude_folders %}
@@ -391,7 +409,7 @@
                 </div>
                 <div class="col-md-5">
                   <label for="evidence_file">Upload Local Copy</label>
-                  <input id="evidence_file" name="evidence_file" type="file" class="form-control">
+                  <input id="evidence_file" name="evidence_file" type="file" class="form-control" accept="{{ evidence_upload_accept }}">
                 </div>
               </div>
               <div class="row mt-3">
@@ -419,19 +437,19 @@
         </div>
 
         <div class="audit-packet-list">
-          <h6>What Gainz Found / What Gainz Needs</h6>
+          <h6>What BasisTrace Found / What BasisTrace Needs</h6>
           <div class="table-responsive">
             <table id="tax_evidence_inventory_table" class="table table-striped table-bordered" style="width:100%">
               <thead>
                 <tr>
                   <th>Year</th>
-                  <th>Gainz Calculated Totals</th>
+                  <th>BasisTrace Calculated Totals</th>
                   <th>Filed Return / Account Evidence</th>
                   <th>Payment Evidence</th>
                   <th>Crypto Totals Evidence</th>
                   <th>Status</th>
-                  <th>What Gainz Found</th>
-                  <th>What Gainz Needs</th>
+                  <th>What BasisTrace Found</th>
+                  <th>What BasisTrace Needs</th>
                 </tr>
               </thead>
               <tbody>
@@ -443,8 +461,8 @@
                   <td>{{ row.payment_evidence }}</td>
                   <td>{{ row.crypto_total_evidence }}</td>
                   <td><span class="gainz-status-badge {{ row.status_class }}">{{ row.status }}</span></td>
-                  <td>{{ row.what_gainz_found }}</td>
-                  <td>{{ row.what_gainz_needs }}</td>
+                  <td>{{ row.what_basistrace_found }}</td>
+                  <td>{{ row.what_basistrace_needs }}</td>
                 </tr>
                 {% else %}
                 <tr>
@@ -476,7 +494,7 @@
                 <tr>
                   <td>{{ record.year or "Unassigned" }}</td>
                   <td>{{ record.evidence_type_label }}</td>
-                  <td>{{ record.evidence_label }}</td>
+                  <td>{{ record.evidence_label }}<br><a href="{{ url_for('tax_filing_review_blueprint.evidence_facts', evidence_id=record.evidence_id, guided=1 if guided_mode else 0) }}">Review document facts / assign tax years</a></td>
                   <td>{{ record.evidence_path or "Reference only" }}</td>
                   <td>
                     {% if record.copy_to_packet %}
@@ -507,7 +525,7 @@
     <div class="card">
       <div class="card-body">
         <h5 id="record-filed-totals" class="card-title">Record Filed Totals</h5>
-        <p class="text-muted">Enter the totals from your filed return or tax software, plus a reference to the filing/payment evidence you keep outside Gainz.</p>
+        <p class="text-muted">Enter the totals from your filed return or tax software, plus a reference to the filing/payment evidence you keep outside BasisTrace.</p>
         <form method="POST" action="{{ url_for('tax_filing_review_blueprint.save_tax_year_record', guided=1) if guided_mode else url_for('tax_filing_review_blueprint.save_tax_year_record') }}">
           <div class="row">
             <div class="col-md-2">
@@ -532,7 +550,7 @@
               <input id="reported_gain_loss" name="reported_gain_loss" type="number" step="0.01" class="form-control" required>
             </div>
             <div class="col-md-2">
-              <label for="tax_paid">Tax Paid</label>
+              <label for="tax_paid">Documented payment amount</label>
               <input id="tax_paid" name="tax_paid" type="number" step="0.01" class="form-control" placeholder="0.00">
             </div>
             <div class="col-md-2">
@@ -545,6 +563,16 @@
               </select>
             </div>
           </div>
+          <details class="gainz-interview-details">
+            <summary>Scope, short/long-term totals, and payment meaning</summary>
+            <div class="gainz-details-body gainz-inline-form-grid">
+              <div class="form-group"><label for="totals_scope">Filed totals cover</label><select class="form-control" id="totals_scope" name="totals_scope"><option value="unconfirmed">Scope not confirmed</option><option value="all_capital_assets">All capital assets (Schedule D)</option><option value="crypto_only">Crypto only</option></select></div>
+              <div class="form-group"><label for="reported_short_gain_loss">Filed short-term gain/loss</label><input class="form-control" id="reported_short_gain_loss" name="reported_short_gain_loss" type="number" step="0.01"></div>
+              <div class="form-group"><label for="reported_long_gain_loss">Filed long-term gain/loss</label><input class="form-control" id="reported_long_gain_loss" name="reported_long_gain_loss" type="number" step="0.01"></div>
+              <div class="form-group"><label for="tax_paid_scope">Payment amount represents</label><select class="form-control" id="tax_paid_scope" name="tax_paid_scope"><option value="unconfirmed">Not confirmed; leave amount blank</option><option value="federal_remittance">Federal remittance</option><option value="state_remittance">State remittance</option><option value="crypto_allocation">Documented crypto-only allocation</option><option value="refund">Refund</option></select></div>
+              <p>Liability, withholding, remittances, refunds, and account balance are different facts. A zero IRS account balance is settlement evidence, not a crypto-specific payment. Keep each supporting reference and its meaning in the notes.</p>
+            </div>
+          </details>
           <div class="row mt-3">
             <div class="col-md-5">
               <label for="evidence_reference">Evidence Reference</label>
@@ -569,6 +597,10 @@
     <div class="card">
       <div class="card-body">
         <h5 class="card-title">Year Alignment</h5>
+        {% for row in alignment.rows %}<details class="gainz-interview-details"><summary>{{ row.year }}: short-/long-term comparison and scope</summary><div class="gainz-details-body">
+          <p>Filed totals scope: {{ row.totals_scope }}. Payment amount meaning: {{ row.tax_paid_scope }}. Numeric differences are investigation targets, not proof of unpaid tax.</p>
+          {% for name, comparison in [('Short-term', row.short_term_comparison), ('Long-term', row.long_term_comparison)] %}<p>{{ name }} gain/loss (USD): BasisTrace {{ comparison.calculated if comparison.calculated is not none else 'Withheld' }}; filed {{ comparison.filed if comparison.filed is not none else 'Not confirmed' }}; difference {{ comparison.difference if comparison.difference is not none else 'Not compared' }}.</p>{% endfor %}
+        </div></details>{% endfor %}
         <p class="text-muted">A year can align only after basis links are complete and filed totals are recorded.</p>
         <div class="table-responsive">
           <table id="tax_filing_alignment_table" class="table table-striped table-bordered" style="width:100%">
@@ -577,12 +609,12 @@
                 <th>Year</th>
                 <th>Status</th>
                 <th>8949 Rows</th>
-                <th>Gainz Gain/Loss</th>
+                <th>BasisTrace Gain/Loss</th>
                 <th>Filed Gain/Loss</th>
                 <th>Difference</th>
-                <th>Gainz Proceeds</th>
+                <th>BasisTrace Proceeds</th>
                 <th>Filed Proceeds</th>
-                <th>Gainz Cost Basis</th>
+                <th>BasisTrace Cost Basis</th>
                 <th>Filed Cost Basis</th>
                 <th>Tax Paid</th>
                 <th>Evidence</th>
@@ -626,7 +658,7 @@
         <h5 class="card-title">What To Review Next</h5>
         <div class="row">
           <div class="col-md-4">
-            <p><strong>Totals differ:</strong> compare the filed return, Form 8949 attachment, and Gainz export for that year.</p>
+            <p><strong>Totals differ:</strong> compare the filed return, Form 8949 attachment, and BasisTrace export for that year.</p>
           </div>
           <div class="col-md-4">
             <p><strong>Basis review needed:</strong> finish Auto Link or inspect sells before comparing filed totals.</p>
@@ -635,7 +667,7 @@
             <p><strong>Payment not recorded:</strong> enter the paid amount or explain why no separate crypto payment was due.</p>
           </div>
         </div>
-        <a class="btn btn-sm btn-outline-primary" href="/stats">Open Stats & Charts</a>
+        <a class="btn btn-sm btn-outline-primary" href="/stats">Open Portfolio Review</a>
         <a class="btn btn-sm btn-outline-secondary" href="/export">Generate Audit Packet</a>
       </div>
     </div>

@@ -1,0 +1,15 @@
+{% if guided_interview.has_transactions %}
+<details class="gainz-interview-details gainz-research-path">
+  <summary>I cannot answer this yet</summary>
+  <div class="gainz-details-body">
+    <p>Keep unanswered questions and source defects visible. You can gather evidence or create a draft research handoff without inventing a balance or tax treatment.</p>
+    <form method="post" action="{{ url_for('import_transactions_blueprint.continue_research') }}">
+      <input type="hidden" name="return_to" value="{{ request.full_path }}">
+      {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <button type="submit" class="btn btn-outline-primary" name="destination" value="evidence">Continue gathering evidence</button>
+      <button type="submit" class="btn btn-outline-secondary" name="destination" value="packet">Prepare a research packet</button>
+    </form>
+    {% if session.get('gainz_research_return') %}<a href="{{ session.get('gainz_research_return') }}">Return to the unanswered question</a>{% endif %}
+  </div>
+</details>
+{% endif %}

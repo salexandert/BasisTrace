@@ -49,6 +49,7 @@ class AuditPacketService:
         "PACKET_STATUS.md",
         "CPA_HANDOFF.md",
         "FOR_CPAS.md",
+        "CPA_REVIEW_BRIEF.md",
         "PRIVACY_AND_EVIDENCE_HANDLING.md",
     }
     REQUIRED_REPORT_FILES = {
@@ -67,6 +68,7 @@ class AuditPacketService:
         "packet_inventory.csv",
         "SHA256SUMS.txt",
         "audit_packet_summary.json",
+        "cpa_review_brief.json",
     }
     REQUIRED_WORKBOOK_SHEETS = {
         "Packet Status",
@@ -81,7 +83,7 @@ class AuditPacketService:
     def create_packet(self, transactions):
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         readiness = get_audit_readiness_summary(transactions)
-        packet_prefix = "gainz_audit_packet" if readiness["is_ready"] else "gainz_audit_packet_DRAFT"
+        packet_prefix = "basistrace_audit_packet" if readiness["is_ready"] else "basistrace_audit_packet_DRAFT"
         self.packet_root.mkdir(parents=True, exist_ok=True)
         packet_dir = self._unique_packet_path(self.packet_root / f"{packet_prefix}_{timestamp}")
         staging_dir = self.packet_root / f".{packet_dir.name}.building-{uuid.uuid4().hex[:8]}"
@@ -135,7 +137,7 @@ class AuditPacketService:
             packet_path=report_dest,
             packet_dir=packet_dir,
             category="generated_report",
-            role="Gainz Excel export generated for this audit packet",
+            role="BasisTrace Excel export generated for this audit packet",
             status="GENERATED",
         )
         report_manifest_row["source_path"] = str(
@@ -188,9 +190,19 @@ class AuditPacketService:
         self._write_import_warnings(packet_dir, transactions)
         self._write_import_row_receipts(packet_dir, transactions)
         self._write_source_overlap_review(packet_dir, transactions)
-        self._write_reconciliation_work_order(packet_dir, readiness, transactions)
+        from app.services.source_controls_service import source_coverage, duplicate_candidates
+        (packet_dir / '03_manifests' / 'source_controls.json').write_text(json.dumps({
+            'coverage': source_coverage(transactions),
+            'duplicate_candidates_and_decisions': duplicate_candidates(transactions, include_reviewed=True),
+        }, indent=2, default=str), encoding='utf-8')
+        from app.services.evidence_provenance_service import document_facts
+        (packet_dir / '03_manifests' / 'evidence_field_provenance.json').write_text(json.dumps([
+            fact for record in transactions.tax_evidence_records for fact in document_facts(record)
+        ], indent=2), encoding='utf-8')
+        self._write_reconciliation_work_order(packet_dir, readiness, transactions, manifest_rows=manifest_rows)
         self._write_cpa_resolution_workpapers(packet_dir, readiness, transactions)
-        self._write_unknown_gap_memos(packet_dir, readiness, transactions)
+        self._write_unknown_gap_memos(packet_dir, readiness, transactions, manifest_rows=manifest_rows)
+        self._write_revision_history(packet_dir, transactions)
         self._write_packet_status_files(packet_dir, readiness, manifest_rows, transactions)
         self._write_cpa_handoff(packet_dir, readiness, manifest_rows, transactions)
         self._write_for_cpas(packet_dir, readiness, manifest_rows, transactions)
@@ -221,11 +233,11 @@ class AuditPacketService:
         receipt = self.packet_root / f"FAILED_INCOMPLETE_{intended_packet_name}.txt"
         receipt.write_text(
             "\n".join([
-                "Gainz audit packet generation failed.",
+                "BasisTrace audit packet generation failed.",
                 "No normal-looking packet folder was published.",
                 f"Intended packet: {intended_packet_name}",
                 f"Error type: {type(exc).__name__}",
-                "Review the Gainz application log, correct the issue, and generate again.",
+                "Review the BasisTrace application log, correct the issue, and generate again.",
                 "",
             ]),
             encoding="utf-8",
@@ -318,12 +330,15 @@ class AuditPacketService:
         lines = [
             "# Draft Output: Not Filing Ready",
             "",
-            "This audit packet was generated while Gainz still had unresolved review items.",
+            "This audit packet was generated while BasisTrace still had unresolved review items.",
             "Use it for reconciliation review only. Do not treat it as filing-ready until blockers and warnings are resolved or documented.",
             "",
             f"Readiness status: {readiness['status']}",
             f"Summary: {readiness['summary']}",
             f"Next action: {readiness['next_action']}",
+            f"Calculation scope: {(readiness.get('calculation_scope') or {}).get('status', 'Linked records only')}",
+            f"Sale transactions missing basis: {(readiness.get('calculation_scope') or {}).get('sales_missing_basis_count', 0)}",
+            f"Excluded quantities by asset: {json.dumps((readiness.get('calculation_scope') or {}).get('excluded_quantities', {}))}",
             "",
             "Open blockers:",
         ]
@@ -378,6 +393,10 @@ class AuditPacketService:
                 row for row in manifest_rows
                 if row["category"] == "tax_evidence" and row["status"] == "MISSING"
             ]),
+            "missing_transaction_sources": len([
+                row for row in manifest_rows
+                if row['category'] == 'source_file' and row['status'] == 'MISSING'
+            ]),
         }
 
     def _write_packet_status_files(self, packet_dir, readiness, manifest_rows, transactions):
@@ -389,7 +408,7 @@ class AuditPacketService:
         )
         assumptions = material_assumption_rows(transactions)
         status_lines = [
-            "# Gainz Packet Status",
+            "# BasisTrace Packet Status",
             "",
             f"Packet contract version: {self.PACKET_CONTRACT_VERSION}",
             f"Status: {status}",
@@ -397,9 +416,17 @@ class AuditPacketService:
             f"Summary: {readiness['summary']}",
             f"Next action: {readiness['next_action']}",
             "",
+            "## Calculation Scope",
+            "",
+            f"- Scope: {(readiness.get('calculation_scope') or {}).get('status', 'Linked records only')}",
+            f"- Source issues: {(readiness.get('calculation_scope') or {}).get('source_issue_count', 0)}",
+            f"- Sale transactions missing basis: {(readiness.get('calculation_scope') or {}).get('sales_missing_basis_count', 0)}",
+            f"- Excluded acquisition quantities by asset: {json.dumps((readiness.get('calculation_scope') or {}).get('excluded_quantities', {}))}",
+            "",
             "## Evidence Handling",
             "",
             f"- Copied transaction source files: {counts['copied_transaction_sources']}",
+            f"- Missing transaction source files: {counts['missing_transaction_sources']}",
             f"- Copied tax evidence files: {counts['copied_tax_evidence']}",
             f"- Reference-only tax evidence records: {counts['reference_only_evidence']}",
             f"- Missing tax evidence file paths: {counts['missing_evidence']}",
@@ -456,58 +483,107 @@ class AuditPacketService:
             [f"- **{row['title']}** ({row['status']}): {row['detail']}" for row in assumptions]
             or ["- None recorded"]
         )
+        from app.services.cpa_review_service import cpa_review_brief
+        brief = cpa_review_brief(transactions, readiness)
+        years_label = ", ".join(str(y) for y in brief.get("years_covered") or []) or "None established yet"
+        top_questions = brief.get("taxpayer_requests") or []
+
         status_lines.extend([
+            "",
+            "## Revision History",
+            "",
+            f"- Active local revision: {getattr(transactions, 'revision_num', 0)}",
+            f"- Saved revisions recorded in `01_reports/revision_history.csv`: {len(self._revision_saves(transactions))}",
             "",
             "## Important",
             "",
-            "Gainz is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
+            "BasisTrace is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
             "Review generated files and source records with a qualified tax professional before filing.",
             "",
         ])
         readme_lines = [
-            "# Read This First",
+            "# Read This First — What Still Needs Judgment",
             "",
-            "This folder is a Gainz audit packet generated from local transaction records and review decisions.",
+            "This one-page cover summarizes what a CPA or preparer can review without opening BasisTrace.",
             "",
-            f"Packet status: {status}",
-            f"Readiness summary: {readiness['summary']}",
+            f"- **Packet status:** {status}",
+            f"- **Years covered:** {years_label}",
+            f"- **Active local revision:** {getattr(transactions, 'revision_num', 0)} (full log in `01_reports/revision_history.csv`)",
+            f"- **Readiness summary:** {readiness['summary']}",
             "",
-            "## Start Here",
+            "## Highest-Impact Open Questions",
             "",
-            "1. Open `PACKET_STATUS.md` for the exact blocker, warning, and evidence counts.",
-            "2. Open `FOR_CPAS.md` for the CPA-facing review order.",
-            "3. Open `CPA_HANDOFF.md` for the generation notes.",
-            "4. Open `PRIVACY_AND_EVIDENCE_HANDLING.md` before sharing the packet.",
-            "5. Review `01_reports/reconciliation_work_order.csv` for the itemized work queue.",
-            "6. Review `01_reports/unknown_gap_memos.md` for unresolved items that are documented for research or CPA review.",
-            "7. Review `01_reports/import_economics.csv` for gross values, fees, and net tax amounts preserved from source files.",
+        ]
+        if top_questions:
+            for q in top_questions[:8]:
+                src = q.get("source") or "Case summary"
+                if q.get("source_row"):
+                    src += f", row {q['source_row']}"
+                delivery = q.get("evidence_delivery_status") or "NOT_ATTACHED"
+                if q.get("evidence_packet_path"):
+                    delivery = f"{delivery} (`{q['evidence_packet_path']}`)"
+                readme_lines.append(
+                    f"- **[{q['item_id']}] {q['category']} ({q['asset'] or 'Case'} {q['year'] or ''})** — {q['question']} "
+                    f"| Evidence: {src} [{delivery}] | {q.get('impact_explanation') or 'Unknown impact'}"
+                )
+            if len(top_questions) > 8:
+                readme_lines.append(f"- Plus {len(top_questions) - 8} additional item(s) in `CPA_REVIEW_BRIEF.md` and `01_reports/reconciliation_work_order.csv`.")
+        else:
+            readme_lines.append("- No open judgment questions were flagged. Review `CPA_REVIEW_BRIEF.md` and `01_reports/holdings_reconciliation.csv` before filing.")
+
+        readme_lines.extend([
+            "",
+            "## Executive Gap Summary",
+            "",
+        ])
+        if brief.get("executive_gap_summary"):
+            readme_lines.append("| Category | Open Items | Assets | Years | Known Calc-Change Estimate (Not Tax Owed) | Unknown Impact Items |")
+            readme_lines.append("|---|---:|---|---|---:|---:|")
+            for item in brief["executive_gap_summary"]:
+                est = f"${item['known_impact_usd']:,.2f}" if item["known_impact_usd"] > 0 else "N/A"
+                readme_lines.append(
+                    f"| {item['category']} | {item['count']} | {', '.join(item['assets']) or '—'} | "
+                    f"{', '.join(item['years']) or '—'} | {est} | {item['unknown_impact_count']} |"
+                )
+        else:
+            readme_lines.append("No open gap categories.")
+
+        readme_lines.extend([
+            "",
+            "## Quick Review Order (No App Needed)",
+            "",
+            "1. `CPA_REVIEW_BRIEF.md` — year-by-year scope, ranked questions, and evidence links.",
+            "2. `01_reports/holdings_reconciliation.csv` — dated, unknown, and confirmed-zero balances separated.",
+            "3. `01_reports/reconciliation_work_order.csv` & `01_reports/unknown_gap_memos.md` — exception log with source rows and open questions.",
+            "4. `01_reports/revision_history.csv` & `01_reports/import_economics.csv` — local save trail and preserved gross/fee/net amounts.",
+            "5. `PACKET_STATUS.md`, `FOR_CPAS.md`, `CPA_HANDOFF.md`, and `PRIVACY_AND_EVIDENCE_HANDLING.md` — full status and privacy manifests.",
             "",
             "## Folder Map",
             "",
-            "- `01_reports/`: generated workbook, Form 8949-style CSVs, holdings reconciliation, tax evidence inventory, and work order outputs.",
+            "- `01_reports/`: generated workbook, Form 8949-style CSVs, holdings reconciliation, revision history, tax evidence inventory, and work order outputs.",
             "- `02_source_files/`: copied transaction source files and explicitly copied tax evidence files.",
             "- `03_manifests/`: evidence manifest, packet inventory, hashes, and JSON summaries.",
             "- `00_memos/`: methodology and draft-status notes.",
             "",
-            "## Evidence Handling",
+            "## Evidence Handling (Included vs. Reference-Only)",
             "",
-            f"- Copied transaction source files: {counts['copied_transaction_sources']}",
-            f"- Copied tax evidence files: {counts['copied_tax_evidence']}",
-            f"- Reference-only tax evidence records: {counts['reference_only_evidence']}",
-            f"- Missing tax evidence file paths: {counts['missing_evidence']}",
+            f"- Copied transaction source files (`COPIED` in `02_source_files/`): {counts['copied_transaction_sources']}",
+            f"- Copied tax evidence files (`COPIED` in `02_source_files/`): {counts['copied_tax_evidence']}",
+            f"- Reference-only tax evidence records (`REFERENCE_ONLY`, listed but NOT copied): {counts['reference_only_evidence']}",
+            f"- Missing tax evidence file paths (`MISSING`): {counts['missing_evidence']}",
             "",
             "Reference-only evidence is listed for review but is not copied into this packet.",
             "",
             "## Material Inputs And Assumptions",
             "",
-        ]
+        ])
         readme_lines.extend(
             [f"- **{row['title']}** ({row['status']}): {row['detail']}" for row in assumptions]
             or ["- None recorded"]
         )
         readme_lines.extend([
             "",
-            "Gainz is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
+            "BasisTrace is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
             "If sharing this packet with a tax professional, start with `FOR_CPAS.md`.",
             "",
         ])
@@ -533,8 +609,8 @@ class AuditPacketService:
             "",
             "## How This Packet Was Generated",
             "",
-            "- Gainz generated this packet locally from imported transaction records, user-entered holdings, review decisions, and tax evidence references stored on this computer.",
-            "- The workbook in `01_reports/` was generated from the current Gainz save.",
+            "- BasisTrace generated this packet locally from imported transaction records, user-entered holdings, review decisions, and tax evidence references stored on this computer.",
+            "- The workbook in `01_reports/` was generated from the current BasisTrace save.",
             "- Transaction source files that still existed on disk were copied into `02_source_files/`.",
             "- Tax evidence is reference-only by default. Tax evidence files are copied only when the user explicitly marks them for packet copy.",
             "- Open blockers and warning decisions are preserved in `README_FIRST.md`, `PACKET_STATUS.md`, and the reconciliation work order files.",
@@ -565,12 +641,17 @@ class AuditPacketService:
         )
         lines.extend([
             "",
-            "Gainz is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
+            "BasisTrace is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
             "",
         ])
         (packet_dir / "CPA_HANDOFF.md").write_text("\n".join(lines), encoding="utf-8")
 
     def _write_for_cpas(self, packet_dir, readiness, manifest_rows, transactions):
+        from app.services.cpa_review_service import cpa_review_brief, cpa_review_markdown
+        brief = cpa_review_brief(transactions, readiness)
+        (packet_dir / 'CPA_REVIEW_BRIEF.md').write_text(cpa_review_markdown(brief), encoding='utf-8')
+        (packet_dir / '03_manifests' / 'cpa_review_brief.json').write_text(
+            json.dumps(brief, indent=2, default=str), encoding='utf-8')
         counts = self._manifest_evidence_counts(manifest_rows)
         status = (
             packet_review_status(True).upper()
@@ -582,8 +663,8 @@ class AuditPacketService:
         lines = [
             "# For CPAs",
             "",
-            "This file is a concise orientation note for a tax professional reviewing a Gainz packet.",
-            "Gainz is documentation support only. It does not provide legal, financial, accounting, filing, or tax advice.",
+            "This file is a concise orientation note for a tax professional reviewing a BasisTrace packet.",
+            "BasisTrace is documentation support only. It does not provide legal, financial, accounting, filing, or tax advice.",
             "",
             "## Packet Status",
             "",
@@ -597,6 +678,7 @@ class AuditPacketService:
             "## Suggested Review Order",
             "",
             "1. `PACKET_STATUS.md` for readiness, blockers, warnings, and evidence counts.",
+            "   `CPA_REVIEW_BRIEF.md` summarizes year-specific limits and exact records to request.",
             "2. `01_reports/reconciliation_work_order.csv` for the itemized unresolved work queue.",
             "3. `01_reports/cpa_resolution_workpapers.csv` for separately documented event, proceeds, basis, evidence, and reviewer fields.",
             "4. `01_reports/import_economics.csv` for source gross values, fees, and net tax amounts.",
@@ -629,7 +711,7 @@ class AuditPacketService:
             "",
             "- Whether sends, receives, lost assets, transfers, conversions, and missing records were classified correctly.",
             "- Whether imported CSVs represent complete exchange, wallet, and brokerage history for the reviewed years.",
-            "- Whether the user's filed totals and payment evidence align with generated Gainz totals.",
+            "- Whether the user's filed totals and payment evidence align with generated BasisTrace totals.",
             "- Whether unresolved blockers make this packet draft-only.",
             "- Whether a disposition-date valuation supports proceeds or amount realized; it should not be reused as acquisition basis.",
             "",
@@ -649,14 +731,15 @@ class AuditPacketService:
         lines = [
             "# Privacy And Evidence Handling",
             "",
-            "Gainz is private offline crypto tax reconciliation software. This packet was generated locally on the user's computer.",
+            "BasisTrace is private offline crypto tax reconciliation software. This packet was generated locally on the user's computer.",
             "",
             "## Network And Storage Model",
             "",
-            "- Gainz does not require a hosted account, exchange API sync, wallet sync, or transaction-history upload for this workflow.",
+            "- BasisTrace does not require a hosted account, exchange API sync, wallet sync, or transaction-history upload for this workflow.",
+            "- The optional current-price refresh is off by default. When explicitly confirmed, it requests public asset-to-USD tickers and sends asset symbols only, not quantities, source files, holdings, or tax data.",
             "- Imported CSVs, saves, exports, audit packets, and evidence references are local files.",
             "- Local files remain on this computer unless the user shares, uploads, syncs, or backs them up through another service.",
-            "- The local Gainz password gates the browser UI. It does not encrypt local CSV, XLSX, JSON, Markdown, or packet files.",
+            "- The local BasisTrace password gates the browser UI. It does not encrypt local CSV, XLSX, JSON, Markdown, or packet files.",
             "",
             "## Evidence Handling In This Packet",
             "",
@@ -667,7 +750,7 @@ class AuditPacketService:
             "",
             "Reference only means the local file path or label is listed in the packet, but the file itself is not copied.",
             "Copied means the file is included inside `02_source_files/` and appears in `03_manifests/evidence_manifest.csv` with hashes.",
-            "Missing means Gainz had a saved local path for the evidence file, but the file was not present when the packet was generated.",
+            "Missing means BasisTrace had a saved local path for the evidence file, but the file was not present when the packet was generated.",
             "",
             "## Before Sharing",
             "",
@@ -764,13 +847,13 @@ class AuditPacketService:
     def _write_methodology(self, packet_dir, transactions):
         assets = ", ".join(sorted(transactions.assets)) if transactions.assets else "None"
         content = [
-            "# Gainz Audit Packet",
+            "# BasisTrace Audit Packet",
             "",
-            "This packet was generated locally by Gainz.",
+            "This packet was generated locally by BasisTrace.",
             "",
-            "Gainz links sale records to earlier buy lots according to the user's selected method. Unlinked sells, unexplained sends, and unexplained receives should be reviewed against source records before using generated reports.",
+            "BasisTrace links sale records to earlier buy lots according to the user's selected method. Unlinked sells, unexplained sends, and unexplained receives should be reviewed against source records before using generated reports.",
             "Imported USD fees are included in disposal proceeds or acquisition cost when the source file provides them. `01_reports/import_economics.csv` shows source gross, fee, and net values.",
-            "Any user-recorded professional calculation treatment is item-specific, shown in the professional resolution workpaper, accompanied by a before/after receipt, and reversible in Gainz.",
+            "Any user-recorded professional calculation treatment is item-specific, shown in the professional resolution workpaper, accompanied by a before/after receipt, and reversible in BasisTrace.",
             "",
             f"Transaction count: {len(transactions.transactions)}",
             f"Assets: {assets}",
@@ -804,7 +887,7 @@ class AuditPacketService:
                 "\n".join([
                     "# Form 8949 Totals Suppressed",
                     "",
-                    "Gainz found source import rows that failed quantity/value consistency checks.",
+                    "BasisTrace found unresolved source interpretation, completeness, or valuation issues.",
                     "No Form 8949 detail or totals are published in this packet because downstream calculations are not reliable.",
                     "Correct or re-import the failed source rows, then regenerate the packet.",
                     "",
@@ -877,6 +960,7 @@ class AuditPacketService:
             "input_reliability_status",
             "source_leg",
             "source_notes",
+            "source_event_type", "source_value_meaning",
         ]
         with open(packet_dir / "01_reports" / "import_economics.csv", "w", newline="", encoding="utf-8") as file:
             writer = csv.DictWriter(file, fieldnames=fieldnames)
@@ -916,6 +1000,9 @@ class AuditPacketService:
             "evidence_reference",
             "notes",
             "next_action",
+            'totals_scope', 'tax_paid_scope',
+            'short_calculated', 'short_filed', 'short_difference',
+            'long_calculated', 'long_filed', 'long_difference',
         ]
         with open(packet_dir / "01_reports" / "tax_filing_alignment.csv", "w", newline="", encoding="utf-8") as file:
             writer = csv.DictWriter(file, fieldnames=fieldnames)
@@ -939,6 +1026,9 @@ class AuditPacketService:
                     "evidence_reference": row["evidence_reference"],
                     "notes": row["notes"],
                     "next_action": row["next_action"],
+                    'totals_scope': row['totals_scope'], 'tax_paid_scope': row['tax_paid_scope'],
+                    **{f'{term}_{field}': self._format_optional_money(row[f'{term}_term_comparison'][field])
+                       for term in ('short', 'long') for field in ('calculated', 'filed', 'difference')},
                 })
 
         (packet_dir / "03_manifests" / "tax_filing_alignment.json").write_text(
@@ -959,9 +1049,10 @@ class AuditPacketService:
                     "payment_evidence",
                     "crypto_total_evidence",
                     "status",
-                    "what_gainz_found",
-                    "what_gainz_needs",
+                    "what_basistrace_found",
+                    "what_basistrace_needs",
                     "next_action",
+                    "filing_facts",
                 ],
             )
             writer.writeheader()
@@ -973,9 +1064,10 @@ class AuditPacketService:
                     "payment_evidence": row["payment_evidence"],
                     "crypto_total_evidence": row["crypto_total_evidence"],
                     "status": row["status"],
-                    "what_gainz_found": row["what_gainz_found"],
-                    "what_gainz_needs": row["what_gainz_needs"],
+                    "what_basistrace_found": row.get("what_basistrace_found") or row.get("what_gainz_found", ""),
+                    "what_basistrace_needs": row.get("what_basistrace_needs") or row.get("what_gainz_needs", ""),
                     "next_action": row["next_action"],
+                    "filing_facts": json.dumps(row.get('filing_facts', {})),
                 })
 
         with open(packet_dir / "01_reports" / "tax_evidence_items.csv", "w", newline="", encoding="utf-8") as file:
@@ -1075,6 +1167,10 @@ class AuditPacketService:
                 })
 
     def _write_holdings_reports(self, packet_dir, transactions):
+        from utils import get_review_balance_context
+        balance_ctx = get_review_balance_context(transactions)
+        balance_cutoff = str(balance_ctx.get("balance_cutoff") or "")
+        balance_unverified = bool(balance_ctx.get("balance_unverified"))
         reconciliation_rows = get_multi_asset_holdings_reconciliation_table_data(transactions)
         with open(packet_dir / "01_reports" / "holdings_reconciliation.csv", "w", newline="", encoding="utf-8") as file:
             writer = csv.writer(file)
@@ -1087,8 +1183,25 @@ class AuditPacketService:
                 "difference_vs_declared",
                 "status",
                 "next_action",
+                "balance_status",
+                "balance_as_of_date",
             ])
-            writer.writerows(reconciliation_rows)
+            for row in reconciliation_rows:
+                declared_str = str(row[1]).strip()
+                if balance_unverified and declared_str == "N/A":
+                    bal_status = "Unknown (retrieval task open)"
+                elif declared_str == "N/A":
+                    bal_status = "Not entered"
+                else:
+                    try:
+                        val = float(declared_str.replace(",", ""))
+                    except ValueError:
+                        val = None
+                    if val is not None and abs(val) <= 1e-12:
+                        bal_status = "Confirmed zero"
+                    else:
+                        bal_status = "Dated balance"
+                writer.writerow(list(row) + [bal_status, balance_cutoff if declared_str != "N/A" else ""])
 
         with open(packet_dir / "01_reports" / "current_holdings_lots.csv", "w", newline="", encoding="utf-8") as file:
             writer = csv.DictWriter(
@@ -1140,12 +1253,17 @@ class AuditPacketService:
                     "review_updated_at",
                     "next_action",
                     "warning",
+                    "original_event_type", "imported_type", "related_concerns", "raw_warnings",
                 ],
             )
             writer.writeheader()
             for row in import_warning_audit_rows(transactions):
                 writer.writerow({
                     "source": row["source"],
+                    "original_event_type": row.get('raw_row_type', ''),
+                    "imported_type": row.get('imported_type', ''),
+                    "related_concerns": json.dumps(row.get('concerns', [row.get('issue', '')])),
+                    "raw_warnings": json.dumps(row.get('raw_warnings', [row.get('raw', '')])),
                     "row": row["row"],
                     "active_status": row["active_status"],
                     "date": row["row_date"],
@@ -1172,6 +1290,7 @@ class AuditPacketService:
                     "quantity",
                     "unlinked_quantity",
                     "source",
+                    "source_row",
                     "status",
                     "message",
                     "note",
@@ -1185,6 +1304,7 @@ class AuditPacketService:
         fieldnames = [
             "source",
             "source_sha256",
+            "header_row", "data_start_row", "column_mapping_json", "mapping_schema",
             "source_row",
             "source_transaction_id",
             "original_type",
@@ -1195,6 +1315,8 @@ class AuditPacketService:
             "reason",
             "affects_calculations",
             "input_reliability_status",
+            "imported_type", "quantity", "gross_usd", "fee_usd", "net_usd",
+            "repair_receipt", "previous_type", "recalculation_revision",
         ]
         with open(packet_dir / "01_reports" / "import_row_receipts.csv", "w", newline="", encoding="utf-8") as file:
             writer = csv.DictWriter(file, fieldnames=fieldnames, extrasaction="ignore")
@@ -1235,7 +1357,60 @@ class AuditPacketService:
                     "next_action": row["next_action"],
                 })
 
-    def _write_reconciliation_work_order(self, packet_dir, readiness, transactions):
+    def _manifest_evidence_link(self, row, manifest_rows):
+        source_file = str(row.get("source_file") or "").strip()
+        first_name = os.path.basename(source_file.split(",")[0].strip()) if source_file else ""
+        for entry in manifest_rows or []:
+            if entry.get("category") not in {"source_file", "tax_evidence"}:
+                continue
+            entry_base = os.path.basename(str(entry.get("source_path") or ""))
+            if first_name and entry_base == first_name:
+                return entry.get("status", ""), entry.get("packet_relative_path", "")
+        if row.get("evidence_reference"):
+            return "REFERENCE_ONLY", ""
+        return "NOT_ATTACHED", ""
+
+    def _revision_saves(self, transactions):
+        view = str(getattr(transactions, "view", "") or "").strip()
+        existing_saves = getattr(transactions, "saves", None)
+        if not view and existing_saves == []:
+            return []
+        if hasattr(transactions, "load_saves"):
+            return transactions.load_saves() or []
+        return list(existing_saves or [])
+
+    def _write_revision_history(self, packet_dir, transactions):
+        saves = self._revision_saves(transactions)
+        current_view = os.path.abspath(str(getattr(transactions, "view", "") or "")) if getattr(transactions, "view", "") else ""
+        with open(packet_dir / "01_reports" / "revision_history.csv", "w", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(
+                file,
+                fieldnames=[
+                    "revision_num",
+                    "saved_filename",
+                    "modified_at",
+                    "description",
+                    "is_active_revision",
+                ],
+            )
+            writer.writeheader()
+            for save in saves:
+                modified = save.get("modified_time")
+                modified_str = (
+                    datetime.fromtimestamp(modified).isoformat(sep=" ", timespec="seconds")
+                    if modified
+                    else ""
+                )
+                save_abs = os.path.abspath(str(save.get("value") or "")) if save.get("value") else ""
+                writer.writerow({
+                    "revision_num": save.get("revision_num", ""),
+                    "saved_filename": os.path.basename(str(save.get("value") or "")),
+                    "modified_at": modified_str,
+                    "description": save.get("description") or "",
+                    "is_active_revision": "Yes" if (current_view and save_abs == current_view) else "No",
+                })
+
+    def _write_reconciliation_work_order(self, packet_dir, readiness, transactions, manifest_rows=None):
         rows = reconciliation_work_order_rows(readiness, transactions)
         fieldnames = [
             "item_id",
@@ -1247,6 +1422,9 @@ class AuditPacketService:
             "date",
             "quantity",
             "source_file",
+            "source_row",
+            "evidence_delivery_status",
+            "evidence_packet_path",
             "suspected_issue",
             "next_action",
             "status",
@@ -1277,8 +1455,8 @@ class AuditPacketService:
             "resolution_status_label",
             "professional_attestation",
             "review_updated_at",
-            "what_gainz_knows",
-            "what_gainz_does_not_know",
+            "what_basistrace_knows",
+            "what_basistrace_does_not_know",
             "likely_explanations",
             "evidence_to_look_for",
             "plain_language_questions",
@@ -1289,9 +1467,12 @@ class AuditPacketService:
             writer.writeheader()
             for row in rows:
                 csv_row = dict(row)
+                delivery_status, packet_rel = self._manifest_evidence_link(row, manifest_rows)
+                csv_row["evidence_delivery_status"] = delivery_status
+                csv_row["evidence_packet_path"] = packet_rel
                 for field in (
-                    "what_gainz_knows",
-                    "what_gainz_does_not_know",
+                    "what_basistrace_knows",
+                    "what_basistrace_does_not_know",
                     "likely_explanations",
                     "evidence_to_look_for",
                     "plain_language_questions",
@@ -1351,9 +1532,13 @@ class AuditPacketService:
             for row in rows:
                 writer.writerow({field: row.get(field, "") for field in fieldnames})
 
-    def _write_unknown_gap_memos(self, packet_dir, readiness, transactions):
+    def _write_unknown_gap_memos(self, packet_dir, readiness, transactions, manifest_rows=None):
         rows = reconciliation_work_order_rows(readiness, transactions)
         memo_rows = unresolved_gap_memo_rows(rows)
+        for memo in memo_rows:
+            delivery_status, packet_rel = self._manifest_evidence_link(memo, manifest_rows)
+            memo["evidence_delivery_status"] = delivery_status
+            memo["evidence_packet_path"] = packet_rel
         fieldnames = [
             "item_id",
             "blocker_type",
@@ -1361,6 +1546,9 @@ class AuditPacketService:
             "year",
             "date",
             "source_file",
+            "source_row",
+            "evidence_delivery_status",
+            "evidence_packet_path",
             "amount_or_quantity_affected",
             "current_decision",
             "resolution_status",
@@ -1382,7 +1570,7 @@ class AuditPacketService:
             "next_action",
         ]
         with open(packet_dir / "01_reports" / "unknown_gap_memos.csv", "w", newline="", encoding="utf-8") as file:
-            writer = csv.DictWriter(file, fieldnames=fieldnames)
+            writer = csv.DictWriter(file, fieldnames=fieldnames, extrasaction="ignore")
             writer.writeheader()
             writer.writerows(memo_rows)
 
@@ -1392,9 +1580,11 @@ class AuditPacketService:
         )
 
     def _write_inventory(self, packet_dir):
+        inventory_path = packet_dir / '03_manifests' / 'packet_inventory.csv'
+        checksum_path = packet_dir / '03_manifests' / 'SHA256SUMS.txt'
         rows = []
         for path in sorted(packet_dir.rglob("*")):
-            if path.is_file():
+            if path.is_file() and path not in {inventory_path, checksum_path}:
                 rows.append(
                     {
                         "packet_relative_path": str(path.relative_to(packet_dir)),
@@ -1403,14 +1593,15 @@ class AuditPacketService:
                     }
                 )
 
-        with open(packet_dir / "03_manifests" / "packet_inventory.csv", "w", newline="", encoding="utf-8") as file:
+        with open(inventory_path, "w", newline="", encoding="utf-8") as file:
             writer = csv.DictWriter(file, fieldnames=["packet_relative_path", "sha256", "size_bytes"])
             writer.writeheader()
             writer.writerows(rows)
 
-        with open(packet_dir / "03_manifests" / "SHA256SUMS.txt", "w", encoding="utf-8") as file:
+        with open(checksum_path, "w", encoding="utf-8") as file:
             for row in rows:
                 file.write(f"{row['sha256']}  {row['packet_relative_path'].replace(os.sep, '/')}\n")
+            file.write(f"{self._sha256(inventory_path)}  03_manifests/packet_inventory.csv\n")
 
     def _write_summary(
         self,
@@ -1457,8 +1648,13 @@ class AuditPacketService:
             "reconciliation_checklist": readiness["checklist"],
             "work_order_review_summary": readiness.get("work_order_review_summary", {}),
             "reconciliation_work_order_rows": reconciliation_work_order_rows(readiness, transactions),
+            "open_questions_count": len(unresolved_gap_memo_rows(reconciliation_work_order_rows(readiness, transactions))),
+            "cpa_request_count": len([row for row in reconciliation_work_order_rows(readiness, transactions) if row.get("blocker_type") != "No open blockers"]),
+            "revision_num": getattr(transactions, "revision_num", 0),
+            "revision_history_count": len(self._revision_saves(transactions)),
             "material_assumptions": material_assumption_rows(transactions),
             "input_reliability": readiness.get("input_reliability", {}),
+            "calculation_scope": readiness.get('calculation_scope', {}),
         }
         (packet_dir / "03_manifests" / "audit_packet_summary.json").write_text(
             json.dumps(summary, indent=2, default=str),

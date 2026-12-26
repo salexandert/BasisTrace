@@ -17,12 +17,12 @@
             <h1 class="gainz-page-title">Offline / Privacy Mode</h1>
             <p class="card-category">Private offline crypto tax reconciliation without uploading transaction history.</p>
             <p class="mb-0">
-              Gainz runs in your browser at <code>127.0.0.1</code> and stores imported CSVs, saves, exports, and audit packets as local files on this computer.
+              BasisTrace runs in your browser at <code>127.0.0.1</code> and stores imported CSVs, saves, exports, and audit packets as local files on this computer.
               Website, support, and download links only open externally when you click them.
             </p>
           </div>
-          <form method="POST" action="{{ url_for('privacy_blueprint.open_data_folder') }}">
-            <button type="submit" class="btn btn-primary btn-round">Open Local Data Folder</button>
+          <form method="POST" action="{{ url_for('privacy_blueprint.open_data_folder') }}" class="gainz-hero-action-form">
+            <button type="submit" class="btn btn-primary btn-round gainz-hero-action">Open Local Data Folder</button>
           </form>
         </div>
         {% if opened %}
@@ -41,47 +41,17 @@
       <div class="card-body">
         <h2 class="gainz-section-title">Privacy Proof Checklist</h2>
         <p class="text-muted">
-          These are the practical checks behind Gainz's private offline workflow.
+          These are the practical checks behind BasisTrace's private offline workflow.
         </p>
-        <div class="table-responsive">
-          <table class="table table-sm table-striped">
-            <thead>
-              <tr>
-                <th>Proof Point</th>
-                <th>What To Check</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>Local web address</strong></td>
-                <td>Gainz runs at <code>127.0.0.1</code>, which points back to this computer.</td>
-              </tr>
-              <tr>
-                <td><strong>No hosted account required</strong></td>
-                <td>The app account is stored in the local database listed below.</td>
-              </tr>
-              <tr>
-                <td><strong>No exchange or wallet sync required</strong></td>
-                <td>The core workflow uses CSV imports and manual review instead of API keys or wallet connections.</td>
-              </tr>
-              <tr>
-                <td><strong>Reference-only evidence by default</strong></td>
-                <td>Tax evidence paths are listed for review and copied into packets only when you explicitly choose packet copy.</td>
-              </tr>
-              <tr>
-                <td><strong>Packet privacy notes</strong></td>
-                <td>Generated audit packets include <code>PRIVACY_AND_EVIDENCE_HANDLING.md</code> and <code>FOR_CPAS.md</code>.</td>
-              </tr>
-              <tr>
-                <td><strong>Local password scope</strong></td>
-                <td>The local password gates the browser UI, but it does not encrypt files on disk.</td>
-              </tr>
-              <tr>
-                <td><strong>External links are user initiated</strong></td>
-                <td>Website, support, donation, and GitHub links open only when clicked.</td>
-              </tr>
-            </tbody>
-          </table>
+        <dl class="gainz-definition-list" aria-label="Privacy proof checklist">
+          <div><dt>Local web address</dt><dd>BasisTrace runs at <code>127.0.0.1</code>, which points back to this computer.</dd></div>
+          <div><dt>No hosted account required</dt><dd>The app account is stored in the local database listed below.</dd></div>
+          <div><dt>No exchange or wallet sync required</dt><dd>The core workflow uses CSV imports and manual review instead of API keys or wallet connections.</dd></div>
+          <div><dt>Reference-only evidence by default</dt><dd>Tax evidence paths are listed for review and copied into packets only when you explicitly choose packet copy.</dd></div>
+          <div><dt>Packet privacy notes</dt><dd>Generated audit packets include <code>PRIVACY_AND_EVIDENCE_HANDLING.md</code> and <code>FOR_CPAS.md</code>.</dd></div>
+          <div><dt>Local password scope</dt><dd>The local password gates the browser UI, but it does not encrypt files on disk.</dd></div>
+          <div><dt>External links are user initiated</dt><dd>Website, support, donation, and GitHub links open only when clicked.</dd></div>
+        </dl>
         </div>
       </div>
     </div>
@@ -92,31 +62,19 @@
   <div class="col-md-12">
     <div class="card">
       <div class="card-body">
-        <h2 class="gainz-section-title">What Gainz Stores Locally</h2>
+        <h2 class="gainz-section-title">What BasisTrace Stores Locally</h2>
         <p class="text-muted">
-          The local Gainz password gates the browser UI. It does not encrypt the CSV, XLSX, JSON, Markdown, or audit packet files stored on disk.
+          The local BasisTrace password gates the browser UI. It does not encrypt the CSV, XLSX, JSON, Markdown, or audit packet files stored on disk.
           Protect these folders like other sensitive tax records.
         </p>
-        <div class="table-responsive">
-          <table class="table table-sm table-striped">
-            <thead>
-              <tr>
-                <th>Item</th>
-                <th>Local Path</th>
-                <th>Purpose</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in storage_rows %}
-              <tr>
-                <td><strong>{{ row.label }}</strong></td>
-                <td><code>{{ row.path }}</code></td>
-                <td>{{ row.detail }}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
+        <dl class="gainz-definition-list gainz-storage-list" aria-label="Local BasisTrace storage locations">
+          {% for row in storage_rows %}
+          <div>
+            <dt>{{ row.label }}</dt>
+            <dd><code>{{ row.path }}</code><span>{{ row.detail }}</span></dd>
+          </div>
+          {% endfor %}
+        </dl>
       </div>
     </div>
   </div>
@@ -126,13 +84,13 @@
   <div class="col-md-6">
     <div class="card">
       <div class="card-body">
-        <h2 class="gainz-section-title">What Gainz Does Not Upload</h2>
+        <h2 class="gainz-section-title">What BasisTrace Does Not Upload</h2>
         <ul class="gainz-plain-list">
-          <li>No hosted Gainz account is required.</li>
+          <li>No hosted BasisTrace account is required.</li>
           <li>No exchange API connection is required.</li>
           <li>No wallet address sync is required.</li>
-          <li>No transaction history is uploaded to Gainz.</li>
-          <li>No tax evidence files are sent to a cloud parser by Gainz.</li>
+          <li>No transaction history is uploaded to BasisTrace.</li>
+          <li>No tax evidence files are sent to a cloud parser by BasisTrace.</li>
           <li>Tax evidence scans default to reference-only records.</li>
           <li>Audit packets copy tax evidence only when you explicitly select packet copy.</li>
         </ul>
@@ -162,8 +120,10 @@
         <h2 class="gainz-section-title">Network Access</h2>
         <ul class="gainz-plain-list">
           <li>The normal reconciliation workflow runs locally at <code>127.0.0.1</code>.</li>
+          <li>Current-price refresh is optional and off by default. When you confirm it, BasisTrace requests public asset-to-USD ticker prices from Coinbase Exchange.</li>
+          <li>The optional price request sends asset symbols such as <code>BTC-USD</code> only. It does not send quantities, source files, transactions, holdings, or tax data.</li>
           <li>Website, GitHub, support, donation, and update links may use the network when clicked.</li>
-          <li>If your browser loads external links, that happens outside the local Gainz data workflow.</li>
+          <li>If your browser loads external links, that happens outside the local BasisTrace data workflow.</li>
         </ul>
       </div>
     </div>
@@ -173,7 +133,7 @@
       <div class="card-body">
         <h2 class="gainz-section-title">Synced Folders</h2>
         <ul class="gainz-plain-list">
-          <li>Gainz keeps files local to the path shown above.</li>
+          <li>BasisTrace keeps files local to the path shown above.</li>
           <li>If that path is inside OneDrive, iCloud, Dropbox, or another sync folder, that provider may sync the files.</li>
           <li>Use a non-synced folder for outputs you do not want backed up or shared by another service.</li>
         </ul>
@@ -185,11 +145,187 @@
       <div class="card-body">
         <h2 class="gainz-section-title">Delete Local Data</h2>
         <ul class="gainz-plain-list">
-          <li>Close Gainz first so files are not in use.</li>
+          <li>Close BasisTrace first so files are not in use.</li>
           <li>Back up anything you need to keep.</li>
           <li>Delete the local data folder, saved exports, and any audit packet folders you created.</li>
-          <li>Clearing the local data folder removes app saves and account metadata for that Gainz install.</li>
+          <li>Clearing the local data folder removes app saves and account metadata for that BasisTrace install.</li>
         </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% set ai = local_ai if local_ai is defined and local_ai else {} %}
+{% set ai_ready = ai.get('ready') or ai.get('available') or ai.get('installed') %}
+{% set ai_policy = ai.get('network_policy') or 'offline_subprocess_only' %}
+<div class="row" id="local-ai-status">
+  <div class="col-md-12">
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start">
+          <div>
+            <h2 class="gainz-section-title">Optional Local AI Status</h2>
+            <p class="text-muted mb-0">
+              BasisTrace never calls cloud LLMs or downloads models automatically.
+            </p>
+          </div>
+          <span class="gainz-status-badge {% if ai_ready %}status-verified{% else %}status-needs-user-research{% endif %}">
+            {% if ai_ready %}Ready (offline subprocess){% else %}Off / Not installed (zero network activity){% endif %}
+          </span>
+        </div>
+        <dl class="gainz-definition-list mt-3" aria-label="Optional Local AI status">
+          <div>
+            <dt>Status</dt>
+            <dd>{% if ai_ready %}Ready (offline subprocess){% else %}Off / Not installed (zero network activity){% endif %}</dd>
+          </div>
+          <div>
+            <dt>Network policy</dt>
+            <dd><code>{{ ai_policy }}</code></dd>
+          </div>
+          {% if ai.get('model_name') %}
+          <div>
+            <dt>Configured local model</dt>
+            <dd><code>{{ ai.get('model_name') }}</code></dd>
+          </div>
+          {% endif %}
+          <div>
+            <dt>SHA-256 verified</dt>
+            <dd>{% if ai.get('sha256_verified') %}Yes{% else %}Not verified / not set{% endif %}</dd>
+          </div>
+          {% if ai.get('reason') %}
+          <div>
+            <dt>Detail</dt>
+            <dd>{{ ai.get('reason') }}</dd>
+          </div>
+          {% endif %}
+          <div>
+            <dt>Optional environment variables</dt>
+            <dd><code>BASISTRACE_LOCAL_AI_BIN</code>, <code>BASISTRACE_LOCAL_AI_MODEL</code>, <code>BASISTRACE_LOCAL_AI_MODEL_SHA256</code></dd>
+          </div>
+        </dl>
+        <p class="text-muted mb-3 mt-2">
+          Any optional local helper runs strictly as a local offline subprocess on this computer. When not installed or turned off, BasisTrace performs zero network activity and the full reconciliation workflow works without it.
+        </p>
+        <div class="border rounded p-3 bg-light" id="local-ai-selftest">
+          <h3 class="h6 mb-2">Test local offline guide / AI Q&amp;A</h3>
+          <form id="local-ai-ask-form" data-ask-url="{{ url_for('privacy_blueprint.local_ai_ask') }}" class="mb-2">
+            <div class="form-group mb-2">
+              <label for="local-ai-question">Ask a factual workflow question (never sent off this device)</label>
+              <input id="local-ai-question" name="question" type="text" class="form-control" maxlength="300" autocomplete="off" spellcheck="false" placeholder="e.g. coinbase missing cost basis">
+            </div>
+            <button type="submit" class="btn btn-outline-primary btn-sm" id="local-ai-ask-button">Ask locally</button>
+          </form>
+          <div id="local-ai-ask-result" role="status" aria-live="polite" class="small mt-2"></div>
+        </div>
+        <script>
+        (() => {
+          const form = document.getElementById("local-ai-ask-form");
+          const input = document.getElementById("local-ai-question");
+          const result = document.getElementById("local-ai-ask-result");
+          const button = document.getElementById("local-ai-ask-button");
+          if (!form || !input || !result) return;
+          form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const question = input.value.trim();
+            result.replaceChildren();
+            if (!question) {
+              const p = document.createElement("p");
+              p.textContent = "Enter a question first.";
+              result.appendChild(p);
+              return;
+            }
+            if (button) button.disabled = true;
+            const loading = document.createElement("p");
+            loading.textContent = "Checking local offline guides...";
+            result.appendChild(loading);
+            try {
+              const resp = await fetch(form.dataset.askUrl, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({question}),
+              });
+              const data = await resp.json();
+              result.replaceChildren();
+              const answer = document.createElement("p");
+              answer.className = "mb-1 font-weight-bold";
+              answer.textContent = data.answer || "No verified answer returned.";
+              result.appendChild(answer);
+              if (Array.isArray(data.citations) && data.citations.length) {
+                const cites = document.createElement("p");
+                cites.className = "text-muted mb-1";
+                cites.textContent = "Citations: " + data.citations.map((c) => c.ref).join(", ");
+                result.appendChild(cites);
+              }
+              if (Array.isArray(data.guides) && data.guides.length) {
+                const list = document.createElement("ul");
+                list.className = "mb-0";
+                for (const guide of data.guides) {
+                  const li = document.createElement("li");
+                  const strong = document.createElement("strong");
+                  strong.textContent = (guide.title || guide.guide_slug || "Guide") + (guide.heading ? " — " + guide.heading : "") + ": ";
+                  li.appendChild(strong);
+                  li.appendChild(document.createTextNode(guide.excerpt || ""));
+                  list.appendChild(li);
+                }
+                result.appendChild(list);
+              }
+            } catch (_err) {
+              result.replaceChildren();
+              const errP = document.createElement("p");
+              errP.textContent = "Could not query the local helper. Refresh and try again.";
+              result.appendChild(errP);
+            } finally {
+              if (button) button.disabled = false;
+            }
+          });
+        })();
+        </script>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row" id="synthetic-support-fixture">
+  <div class="col-md-12">
+    <div class="card">
+      <div class="card-body">
+        <h2 class="gainz-section-title">Safe Synthetic Support Fixture Generator</h2>
+        <p class="text-muted">
+          Reproduce a CSV parsing issue locally without editing real financial data by hand. BasisTrace reads only allowlisted schema and formatting characteristics in memory, replaces every date, quantity, balance, USD amount, ID, address, and note with invented values, and excludes filenames, paths, and metadata. Nothing is uploaded or posted automatically.
+        </p>
+        <form method="POST" action="{{ url_for('privacy_blueprint.synthetic_fixture_preview') }}" enctype="multipart/form-data" class="mb-3">
+          <div class="form-group">
+            <label for="synthetic_source_csv">Choose a local CSV to inspect in memory</label>
+            <input id="synthetic_source_csv" name="source_csv" type="file" accept=".csv,text/csv" class="form-control-file" required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-round">Generate local synthetic preview</button>
+        </form>
+
+        {% if synthetic_fixture %}
+        <div class="border rounded p-3 bg-light" id="synthetic-fixture-preview-box">
+          <h3 class="h6 mb-2">
+            {% if synthetic_fixture.fallback_to_blank_template %}
+            Blank synthetic template fallback (original file could not be reproduced safely)
+            {% else %}
+            Exact preview of what would leave your device if you choose to save and share it
+            {% endif %}
+          </h3>
+          {% if synthetic_fixture.reason %}
+          <p class="alert alert-warning py-2">{{ synthetic_fixture.reason }}</p>
+          {% endif %}
+          <ul class="small mb-2">
+            {% for note in synthetic_fixture.redacted_fields %}
+            <li>{{ note }}</li>
+            {% endfor %}
+          </ul>
+          <pre id="synthetic-fixture-csv" class="bg-white border p-2" style="max-height:18rem;overflow:auto;white-space:pre;">{{ synthetic_fixture.csv_text }}</pre>
+          <form method="POST" action="{{ url_for('privacy_blueprint.synthetic_fixture_download') }}" class="d-inline">
+            <input type="hidden" name="csv_text" value="{{ synthetic_fixture.csv_text }}">
+            <button type="submit" class="btn btn-primary">Save synthetic CSV locally</button>
+          </form>
+          <a href="{{ url_for('privacy_blueprint.index') }}" class="btn btn-link">Cancel</a>
+        </div>
+        {% endif %}
       </div>
     </div>
   </div>

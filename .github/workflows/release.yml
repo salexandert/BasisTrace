@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+      - "pilot-v*"
   workflow_dispatch:
 
 permissions:
@@ -75,19 +76,19 @@ jobs:
         run: >-
           python scripts/test_downloaded_release_zip.py
           --version "${{ needs.validate.outputs.version }}"
-          --local-zip dist/Gainz-Windows.zip
-          --local-checksum dist/Gainz-Windows.zip.sha256
+          --local-zip dist/BasisTrace-Windows.zip
+          --local-checksum dist/BasisTrace-Windows.zip.sha256
           --launch
 
       - name: Upload Windows artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Gainz-Windows-v${{ needs.validate.outputs.version }}
+          name: BasisTrace-Windows-v${{ needs.validate.outputs.version }}
           path: |
-            dist/Gainz-Windows.zip
-            dist/Gainz-Windows.zip.sha256
-            dist/Gainz-Windows-v${{ needs.validate.outputs.version }}.zip
-            dist/Gainz-Windows-v${{ needs.validate.outputs.version }}.zip.sha256
+            dist/BasisTrace-Windows.zip
+            dist/BasisTrace-Windows.zip.sha256
+            dist/BasisTrace-Windows-v${{ needs.validate.outputs.version }}.zip
+            dist/BasisTrace-Windows-v${{ needs.validate.outputs.version }}.zip.sha256
 
   macos:
     needs: validate
@@ -124,12 +125,12 @@ jobs:
       - name: Upload macOS artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Gainz-macOS-v${{ needs.validate.outputs.version }}
+          name: BasisTrace-macOS-v${{ needs.validate.outputs.version }}
           path: |
-            dist/Gainz-macOS.zip
-            dist/Gainz-macOS.zip.sha256
-            dist/Gainz-macOS-v${{ needs.validate.outputs.version }}.zip
-            dist/Gainz-macOS-v${{ needs.validate.outputs.version }}.zip.sha256
+            dist/BasisTrace-macOS.zip
+            dist/BasisTrace-macOS.zip.sha256
+            dist/BasisTrace-macOS-v${{ needs.validate.outputs.version }}.zip
+            dist/BasisTrace-macOS-v${{ needs.validate.outputs.version }}.zip.sha256
 
   publish:
     needs:
@@ -149,16 +150,16 @@ jobs:
         shell: bash
         run: |
           cat > release_notes.md <<EOF
-          # Gainz ${{ needs.validate.outputs.version }}
+          # BasisTrace ${{ needs.validate.outputs.version }}
 
-          Gainz is a private offline crypto tax audit packet and reconciliation tool.
+          Private, offline crypto tax reconciliation. Bring your exchange and wallet records together, investigate missing history, and prepare a draft for your tax professional.
 
           ## Downloads
 
-          - Windows: download \`Gainz-Windows.zip\`, unzip it, and double-click \`Gainz.exe\`.
-          - macOS: download \`Gainz-macOS.zip\`, unzip it, and open \`Gainz.app\`.
+          - Windows: download \`BasisTrace-Windows.zip\`, unzip it, and double-click \`BasisTrace.exe\`.
+          - macOS: download \`BasisTrace-macOS.zip\`, unzip it, and open \`BasisTrace.app\`.
 
-          Windows may show a SmartScreen warning and macOS may show an operating-system trust prompt. Only run releases downloaded from this repository or cryptogainz.store, and verify the attached SHA-256 checksum first.
+          Windows may show a SmartScreen warning and macOS may show an operating-system trust prompt. Only run releases downloaded from this repository or basistrace.app, and verify the attached SHA-256 checksum first.
 
           ## Verification
 
@@ -166,28 +167,39 @@ jobs:
 
           ## Important
 
-          Gainz is documentation support. It is not tax, legal, or financial advice. Review outputs with a qualified tax professional before filing.
+          BasisTrace is documentation support. It is not tax, legal, or financial advice. Review outputs with a qualified tax professional before filing.
           EOF
 
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GAINZ_TAG: ${{ needs.validate.outputs.tag }}
+          GAINZ_VERSION: ${{ needs.validate.outputs.version }}
         shell: bash
         run: |
+          release_args=(
+            --title "BasisTrace ${GAINZ_VERSION}"
+            --notes-file release_notes.md
+            --latest
+          )
+          if [[ "${GAINZ_TAG}" == pilot-v* ]]; then
+            release_args=(
+              --title "BasisTrace ${GAINZ_VERSION} (CPA Pilot)"
+              --notes-file release_notes.md
+              --prerelease
+            )
+          fi
           gh release create "$GAINZ_TAG" \
             --repo "${{ github.repository }}" \
-            release-artifacts/Gainz-Windows.zip \
-            release-artifacts/Gainz-Windows.zip.sha256 \
-            "release-artifacts/Gainz-Windows-v${{ needs.validate.outputs.version }}.zip" \
-            "release-artifacts/Gainz-Windows-v${{ needs.validate.outputs.version }}.zip.sha256" \
-            release-artifacts/Gainz-macOS.zip \
-            release-artifacts/Gainz-macOS.zip.sha256 \
-            "release-artifacts/Gainz-macOS-v${{ needs.validate.outputs.version }}.zip" \
-            "release-artifacts/Gainz-macOS-v${{ needs.validate.outputs.version }}.zip.sha256" \
-            --title "Gainz ${{ needs.validate.outputs.version }}" \
-            --notes-file release_notes.md \
-            --latest
+            release-artifacts/BasisTrace-Windows.zip \
+            release-artifacts/BasisTrace-Windows.zip.sha256 \
+            "release-artifacts/BasisTrace-Windows-v${GAINZ_VERSION}.zip" \
+            "release-artifacts/BasisTrace-Windows-v${GAINZ_VERSION}.zip.sha256" \
+            release-artifacts/BasisTrace-macOS.zip \
+            release-artifacts/BasisTrace-macOS.zip.sha256 \
+            "release-artifacts/BasisTrace-macOS-v${GAINZ_VERSION}.zip" \
+            "release-artifacts/BasisTrace-macOS-v${GAINZ_VERSION}.zip.sha256" \
+            "${release_args[@]}"
 
   post-release-smoke:
     needs:

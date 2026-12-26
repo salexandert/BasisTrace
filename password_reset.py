@@ -22,7 +22,7 @@ def get_config_class(config_mode=None):
     try:
         return config_dict[mode]
     except KeyError as exc:
-        raise ValueError(f"Unknown Gainz config mode: {config_mode}") from exc
+        raise ValueError(f"Unknown BasisTrace config mode: {config_mode}") from exc
 
 
 def reset_local_login(config_class: Type = None):

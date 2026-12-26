@@ -1,14 +1,14 @@
 {
-  "version": "0.2.51",
-  "generated_date": "2026-08-26",
-  "sha256": "cb19881828071c9d6f613167c71bbbd9814f1799de1ce631b41f6498a94dbebc",
-  "scenario": "Synthetic partial-basis BCH sale with a fee-inclusive Coinbase import, documented FIFO basis first, and an exact professional-directed conservative treatment for the unsupported remainder.",
+  "version": "0.2.53",
+  "generated_date": "2026-12-25",
+  "sha256": "e591db5c51a0dc1270f306c8186d1bd88f6bc6acaa5ece26553e5c4ed3572a06",
+  "scenario": "Synthetic partial-basis BTC sale with a fee-inclusive Coinbase import, documented FIFO basis first, and an exact professional-directed conservative treatment for the unsupported remainder.",
   "totals": {
-    "proceeds": 495.0,
+    "proceeds": 803.2,
     "cost_basis": 25.5,
-    "gain_loss": 469.5,
-    "short_term_gain_loss": 297.0,
-    "long_term_gain_loss": 172.5,
+    "gain_loss": 777.7,
+    "short_term_gain_loss": 481.92,
+    "long_term_gain_loss": 295.78,
     "source_fees": 5.5
   }
 }

@@ -106,7 +106,7 @@ def test_public_text_files_do_not_reference_private_local_data():
 
 
 def test_synthetic_sample_packet_brief_checksums_and_private_paths():
-    sample = REPO_ROOT / 'docs/assets/pilot/gainz-synthetic-audit-packet-sample.zip'
+    sample = REPO_ROOT / 'docs/assets/downloads/gainz-synthetic-audit-packet-sample.zip'
     metadata = json.loads(sample.with_suffix('.json').read_text(encoding='utf-8'))
     assert hashlib.sha256(sample.read_bytes()).hexdigest() == metadata['sha256']
     with zipfile.ZipFile(sample) as archive:
@@ -152,15 +152,18 @@ def test_generated_wiki_pages_use_public_docs(tmp_path):
 
     expected_pages = {
         "Home.md",
-        "Using-Gainz-From-Import-To-Audit-Packet.md",
         "Using-BasisTrace-From-Import-To-Audit-Packet.md",
         "Guides.md",
         "Docs-And-Website-Publishing.md",
     }
     generated_pages = {path.name for path in output_dir.glob("*.md")}
     assert generated_pages == expected_pages
-    for filename in ("Home.md", "Guides.md", "Using-Gainz-From-Import-To-Audit-Packet.md"):
+    assert "Using-Gainz-From-Import-To-Audit-Packet.md" not in generated_pages
+    assert "Using-BasisTrace-From-Import-To-Audit-Packet.md" in generated_pages
+    for filename in ("Home.md", "Guides.md"):
         assert "|Using-BasisTrace-From-Import-To-Audit-Packet]]" in (output_dir / filename).read_text(encoding="utf-8")
+    assert " — BasisTrace.app]" not in (output_dir / "Guides.md").read_text(encoding="utf-8")
+    assert " — BasisTrace.app]" not in (output_dir / "Home.md").read_text(encoding="utf-8")
 
     combined_text = "\n".join(
         path.read_text(encoding="utf-8") for path in sorted(output_dir.glob("*.md"))

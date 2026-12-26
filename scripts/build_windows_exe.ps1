@@ -1,3 +1,4 @@
+param([string]$OutputSubdirectory = '', [switch]$Incremental)
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -14,23 +15,36 @@ else {
     "python"
 }
 $version = (Get-Content -LiteralPath (Join-Path $repoRoot "VERSION") -Raw).Trim()
+& $python -c "import sys, urllib3, certifi; assert sys.version_info >= (3, 10), 'Use Python 3.10+ and install requirements.txt'; assert tuple(map(int, urllib3.__version__.split('.'))) >= (2, 8, 0), 'Install requirements.txt: urllib3 2.8.0+ is required for security fixes'; assert tuple(map(int, certifi.__version__.split('.'))) >= (2026, 10, 19), 'Install requirements.txt: certifi 2026.10.19+ is required for GHSA-6q48-6c7w-9gw2'"
+if ($LASTEXITCODE -ne 0) { throw "Packaging dependency preflight failed. No release was built." }
+& $python -c "import pypdf; assert tuple(map(int, pypdf.__version__.split('.'))) >= (7, 2, 0), 'Install requirements.txt: pypdf 7.2.0+ is required for local PDF evidence extraction'"
+if ($LASTEXITCODE -ne 0) { throw "PDF dependency preflight failed. No release was built." }
 $distDir = Join-Path $repoRoot "dist"
-$packageName = "Gainz-Windows-v$version"
+if ($OutputSubdirectory) {
+    if ($OutputSubdirectory -notmatch '^[a-zA-Z0-9_-]+$') { throw 'Use a simple output subdirectory name.' }
+    $distDir = Join-Path $distDir $OutputSubdirectory
+}
+$packageName = "BasisTrace-Windows-v$version"
 $packageDir = Join-Path $distDir $packageName
 $versionedZip = Join-Path $distDir "$packageName.zip"
-$latestZip = Join-Path $distDir "Gainz-Windows.zip"
+$latestZip = Join-Path $distDir "BasisTrace-Windows.zip"
 $iconPath = Join-Path $repoRoot "gainz_logo.ico"
 
 if (-not (Test-Path -LiteralPath $iconPath)) {
-    throw "Missing Gainz icon asset: $iconPath"
+    throw "Missing BasisTrace icon asset: $iconPath"
 }
+$cleanArgs = @()
+if (-not $Incremental) { $cleanArgs += '--clean' }
 
 & $python -m PyInstaller `
     --noconfirm `
-    --clean `
+    @cleanArgs `
     --onefile `
     --windowed `
-    --name Gainz `
+    --exclude-module pytest `
+    --exclude-module pip_audit `
+    --name BasisTrace `
+    --distpath $distDir `
     --icon $iconPath `
     --add-data "VERSION;." `
     --add-data "app_version.py;." `
@@ -53,15 +67,19 @@ if (-not (Test-Path -LiteralPath $iconPath)) {
     --hidden-import app.home.routes `
     --hidden-import app.import_transactions.routes `
     --hidden-import app.model.routes `
+    --hidden-import app.results.routes `
+    --hidden-import app.privacy.routes `
+    --hidden-import app.tax_filing_review.routes `
     --hidden-import app.setting.routes `
     --hidden-import app.stats.routes `
+    --hidden-import pypdf `
     launcher.py
 
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller failed with exit code $LASTEXITCODE. No release package was created."
 }
 
-$exePath = Join-Path $distDir "Gainz.exe"
+$exePath = Join-Path $distDir "BasisTrace.exe"
 if (-not (Test-Path -LiteralPath $exePath)) {
     throw "PyInstaller completed without creating the expected executable: $exePath"
 }
@@ -91,7 +109,7 @@ if ($env:GAINZ_WINDOWS_PFX_BASE64) {
         if ($LASTEXITCODE -ne 0) {
             throw "Windows code signing failed."
         }
-        Write-Host "Signed dist\Gainz.exe"
+        Write-Host "Signed dist\BasisTrace.exe"
     }
     finally {
         if (Test-Path -LiteralPath $certificatePath) {
@@ -118,6 +136,7 @@ $packageReadme = Join-Path $packageDir "README.md"
 Copy-Item -LiteralPath (Join-Path $repoRoot "README.md") -Destination $packageReadme
 Add-Content -LiteralPath $packageReadme -Value "`nCurrent packaged version: $version"
 Copy-Item -LiteralPath (Join-Path $repoRoot "LICENSE") -Destination $packageDir
+Copy-Item -LiteralPath (Join-Path $repoRoot "docs\OFFLINE.md") -Destination $packageDir
 Copy-Item -LiteralPath (Join-Path $repoRoot "VERSION") -Destination $packageDir
 
 if (Test-Path -LiteralPath $versionedZip) {
@@ -129,10 +148,33 @@ Copy-Item -LiteralPath $versionedZip -Destination $latestZip -Force
 $versionedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $versionedZip).Hash.ToLowerInvariant()
 $latestHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $latestZip).Hash.ToLowerInvariant()
 Set-Content -LiteralPath "$versionedZip.sha256" -Value "$versionedHash  $packageName.zip"
-Set-Content -LiteralPath "$latestZip.sha256" -Value "$latestHash  Gainz-Windows.zip"
+Set-Content -LiteralPath "$latestZip.sha256" -Value "$latestHash  BasisTrace-Windows.zip"
+
+$wix = Get-Command wix.exe -ErrorAction SilentlyContinue
+$wxsPath = Join-Path $repoRoot "packaging\BasisTrace.wxs"
+if ($wix -and (Test-Path -LiteralPath $wxsPath)) {
+    $msiVersion = ($version -split '-')[0]
+    $versionedMsi = Join-Path $distDir "$packageName.msi"
+    $latestMsi = Join-Path $distDir "BasisTrace-Windows.msi"
+    & $wix.Source build $wxsPath `
+        -d "ProductVersion=$msiVersion" `
+        -d "ExePath=$exePath" `
+        -d "IconPath=$iconPath" `
+        -d "ReadmePath=$packageReadme" `
+        -d "OfflineGuidePath=$(Join-Path $packageDir 'OFFLINE.md')" `
+        -d "LicensePath=$(Join-Path $packageDir 'LICENSE')" `
+        -o $versionedMsi
+    if ($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $versionedMsi)) {
+        Copy-Item -LiteralPath $versionedMsi -Destination $latestMsi -Force
+        $msiHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $versionedMsi).Hash.ToLowerInvariant()
+        Set-Content -LiteralPath "$versionedMsi.sha256" -Value "$msiHash  $packageName.msi"
+        Set-Content -LiteralPath "$latestMsi.sha256" -Value "$msiHash  BasisTrace-Windows.msi"
+        Write-Host "Packaged dist\$packageName.msi"
+    }
+}
 
 Write-Host ""
-Write-Host "Built dist\Gainz.exe"
+Write-Host "Built dist\BasisTrace.exe"
 Write-Host "Packaged dist\$packageName.zip"
-Write-Host "Packaged dist\Gainz-Windows.zip"
-Write-Host "Double-click Gainz.exe to start the desktop launcher."
+Write-Host "Packaged dist\BasisTrace-Windows.zip"
+Write-Host "Double-click BasisTrace.exe to start the desktop launcher."

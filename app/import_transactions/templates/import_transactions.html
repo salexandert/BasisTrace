@@ -11,11 +11,15 @@
 {% set import_form_url = url_for('import_transactions_blueprint.import_wizard', guided=1) if guided_import else url_for('import_transactions_blueprint.import_wizard') %}
 {% set imported_count = data_summary.transaction_count|default(0) %}
 {% set unresolved_warning_count = data_summary.unresolved_import_warning_count|default(0) %}
-{% set first_import_warning = data_summary.unresolved_import_warning_rows[0] if data_summary.unresolved_import_warning_rows else none %}
+{% set unreviewed_warning_count = data_summary.unreviewed_import_warning_count|default(unresolved_warning_count) %}
+{% set collecting = guided_import and (guided_add_source or not guided_sources_complete) %}
+{% set first_import_warning = data_summary.unreviewed_import_warning_rows[0] if data_summary.unreviewed_import_warning_rows and not collecting else none %}
+{% set movement = guided_import and first_import_warning and first_import_warning.row_type in ['Send', 'Receive'] %}
 {% set first_import_decision_option = first_import_warning.decision_options[0] if first_import_warning and first_import_warning.decision_options else none %}
 {% set source_overlap_count = data_summary.source_overlaps|default([])|length %}
 {% set input_reliability_failure_count = data_summary.input_reliability_failure_count|default(0) %}
-{% set can_continue_import = imported_count and unresolved_warning_count == 0 and input_reliability_failure_count == 0 %}
+{% set can_confirm_sources = imported_count and (collecting or unreviewed_warning_count == 0) and input_reliability_failure_count == 0 %}
+{% set review_complete = guided_import and not collecting and can_confirm_sources %}
 
 <!-- Page Description and Instructions -->
 <div class="row">
@@ -24,29 +28,46 @@
       <div class="card-body">
         <div class="gainz-import-hero">
           <div>
-            <p class="gainz-stage-kicker">{% if guided_import %}Step 1 of 4{% else %}Import{% endif %}</p>
-            <h1 class="gainz-page-title">{% if guided_import %}Step 1: Import Data{% else %}Import Data{% endif %}</h1>
+            {% if saved_review %}
+            <form method="post" action="{{ url_for('import_transactions_blueprint.undo_movement') }}">
+              <span role="status" tabindex="-1" data-focus-on-load>Decision saved: {{ saved_review }}. {{ unreviewed_warning_count }} question{{ '' if unreviewed_warning_count == 1 else 's' }} left.</span>
+              {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+              <button type="submit" class="btn btn-link" name="undo_token" value="{{ undo_token }}">Undo last decision</button>
+            </form>
+            {% elif reopened_review %}
+            <p role="status">Question reopened. Your previous answer is in the earlier revision.</p>
+            {% elif request.args.get('undo') %}
+            <p role="alert">Could not undo this decision. Check the current revision and review history.</p>
+            {% endif %}
+            {% if movement %}
+            {% if not saved_review %}<p class="gainz-stage-kicker">{{ unreviewed_warning_count }} open question{{ '' if unreviewed_warning_count == 1 else 's' }}</p>{% endif %}
+            <h1 class="gainz-page-title">{{ 'Where did this withdrawal go?' if first_import_warning.row_type == 'Send' else 'Where did this deposit come from?' }}</h1>
+            {% elif review_complete %}
+            <h1 class="gainz-page-title">Source review complete</h1>
+            <p>Next, tell BasisTrace what you held on the review date. If you don't know, you can leave the balance unknown.</p>
+            {% if unresolved_warning_count %}
+            <p role="status">{{ unresolved_warning_count }} reviewed item{{ '' if unresolved_warning_count == 1 else 's' }} still {{ 'needs' if unresolved_warning_count == 1 else 'need' }} evidence. The packet remains draft-only.</p>
+            {% endif %}
+            {% else %}
+            <p class="gainz-stage-kicker">{% if guided_import %}{% if first_import_warning %}Review one warning at a time{% elif guided_add_source %}Add another source{% elif imported_count %}Confirm your source list{% else %}Question 1 of 1{% endif %}{% else %}Import{% endif %}</p>
+            <h1 class="gainz-page-title">{% if guided_import %}{% if first_import_warning %}What happened in this source row?{% elif guided_add_source %}Which source file should BasisTrace add?{% elif imported_count %}Do you have another source file to add?{% else %}Which source file should BasisTrace review first?{% endif %}{% else %}Import Data{% endif %}</h1>
             <p class="mb-2">
-              Start with exchange CSVs, demo data, or known source-backed manual rows. Gainz will ask for column review only when it cannot confidently map a file.
+              Start with exchange CSVs, demo data, or known source-backed manual rows. BasisTrace will ask for column review only when it cannot confidently map a file.
             </p>
-            <p class="mb-0 text-muted">Upload one CSV at a time. After each import, Gainz shows imported, skipped, and warning counts.</p>
-          </div>
-          {% if guided_import %}
-          <div class="gainz-import-hero-actions">
-            <a class="btn btn-outline-primary btn-round" href="{{ url_for('home_blueprint.index', stage=1) }}">Back to Guided Reconciliation</a>
-            {% if can_continue_import %}
-            <a class="btn btn-primary btn-round" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Continue to Declare Holdings</a>
+            <p class="mb-0 text-muted">Choose a CSV or a folder. For folders, review the file list and confirm which CSVs to import.</p>
             {% endif %}
           </div>
-          {% endif %}
         </div>
-        {% if guided_import %}
+        {% if request.args.get('source_status') == 'review_required' %}
+        <div class="gainz-inline-error" role="alert" tabindex="-1" data-focus-on-load>Review the remaining source warning or integrity failure before confirming that the source list is complete.</div>
+        {% endif %}
+        {% if guided_import and false %}
         <div id="import_current_decision" class="gainz-current-decision" role="region" aria-label="Current decision">
           <div>
             <span>Current task</span>
             <strong id="import_current_task">
               {% if unresolved_warning_count and first_import_warning %}
-              Decide what row {{ first_import_warning.row }} represents
+              {{ first_import_warning.current_task or ("Decide what row " ~ first_import_warning.row ~ " represents") }}
               {% elif source_overlap_count %}
               Review possible duplicate source files
               {% elif imported_count %}
@@ -60,13 +81,13 @@
             <span>Why</span>
             <strong id="import_current_why">
               {% if unresolved_warning_count and first_import_warning %}
-              {{ first_import_warning.card_title or first_import_warning.issue or "Gainz found an import warning." }}
+              {{ first_import_warning.card_title or first_import_warning.issue or "BasisTrace found an import warning." }}
               {% elif source_overlap_count %}
-              Gainz found files that may cover the same activity.
+              BasisTrace found files that may cover the same activity.
               {% elif imported_count %}
               Source rows are loaded and no unresolved import warnings are blocking this step.
               {% else %}
-              Gainz needs source transactions before holdings or reports can be reviewed.
+              BasisTrace needs source transactions before holdings or reports can be reviewed.
               {% endif %}
             </strong>
           </div>
@@ -74,18 +95,19 @@
             <span>Best next action</span>
             <strong id="import_current_best_action">
               {% if unresolved_warning_count and first_import_warning %}
-              {{ first_import_decision_option.label if first_import_decision_option else "Answer the warning card below." }}
+              {{ first_import_warning.best_next_action or (first_import_decision_option.label if first_import_decision_option else "Answer the warning card below.") }}
               {% elif source_overlap_count %}
               Open source review and confirm whether one file duplicates another.
               {% elif imported_count %}
               Continue to Declare Holdings when all intended CSVs are loaded.
               {% else %}
-              Try demo data or upload one exchange CSV.
+              Try demo data, choose a CSV, or review a folder of exports.
               {% endif %}
             </strong>
           </div>
         </div>
         {% endif %}
+        {% if not movement and not review_complete %}
         <details class="gainz-import-secondary-details mt-3">
           <summary>Supported import notes</summary>
           <div class="gainz-import-detail-body">
@@ -97,6 +119,7 @@
             </p>
           </div>
         </details>
+        {% endif %}
       </div>
     </div>
   </div>
@@ -107,12 +130,14 @@
 <div class="row">
   <div class="col-md-12">
     <div class="card gainz-import-primary-card">
-      <div class="card-body">
-        <div class="d-flex flex-wrap align-items-center justify-content-between mb-3">
+      <div class="card-body{% if guided_import %} gainz-source-interview-body{% endif %}">
+        {% if not movement and not review_complete %}
+        <div class="d-flex flex-wrap align-items-center justify-content-between mb-3 gainz-source-heading">
           <div>
-            <h2 class="gainz-section-title mb-1">{% if guided_import %}Step 1.1: Start With Source Data{% else %}Start With Source Data{% endif %}</h2>
-            <p class="text-muted mb-0">Try the synthetic demo data or upload one exchange CSV.</p>
+            <h2 id="import_source_heading" class="gainz-section-title mb-1">{% if guided_import %}{% if first_import_warning %}Review the source evidence{% elif imported_count %}Source files in this review{% else %}Start with source data{% endif %}{% else %}Start With Source Data{% endif %}</h2>
+            <p id="import_source_description" class="text-muted mb-0">{% if imported_count %}Add only records that contain new activity.{% else %}Choose a file or folder from your computer.{% endif %}</p>
           </div>
+          {% if not imported_count or not guided_import %}
           <div class="d-flex flex-wrap align-items-center">
             <button
               type="button"
@@ -131,30 +156,129 @@
               data-loading-label="Loading Missing-Basis Demo..."
             >Try Missing-Basis Demo</button>
           </div>
+          {% endif %}
         </div>
+        {% endif %}
+        {% if guided_import and not movement and not guided_add_source %}
+        <p id="previous-receipt-label" hidden>Previously saved files, before this upload</p>
+        <div id="gainz_source_receipt" class="gainz-source-receipt" role="status" aria-label="Saved source receipt" {% if not imported_count %}hidden{% endif %}>
+          <div><span>Transaction legs</span><strong id="gainz_source_receipt_imported">{{ imported_count }}</strong></div>
+          <div><span>Sources</span><strong id="gainz_source_receipt_sources">{{ data_summary.source_count }}</strong></div>
+          <div><span>Open questions</span><strong id="gainz_source_receipt_warnings">{{ unreviewed_warning_count }}</strong></div>
+          <div><span>Possible overlaps</span><strong id="gainz_source_receipt_overlaps">{{ source_overlap_count }}</strong></div>
+        </div>
+        {% if collecting %}
+        {% set custody_map = data_summary.custody_map or {} %}
+        {% set map_counts = custody_map.get('status_counts', {}) %}
+        <section id="source-coverage" aria-label="Source date coverage and custody map" {% if not imported_count %}hidden{% endif %}>
+          <strong>Dates in your files</strong>
+          <p id="pending-questions">{{ data_summary.pending_questions }}</p>
+          <ul id="coverage-lines">{% for line in data_summary.coverage_lines %}<li>{{ line }}</li>{% endfor %}</ul>
+          <p>A quiet month may mean no activity. Check whether you have another export for that period.</p>
+
+          <div id="custody-transfer-map" class="mt-3 p-3 border rounded bg-white" {% if not custody_map.get('account_year_rows') %}hidden{% endif %}>
+            <h4 class="h6 mb-1">Custody &amp; Transfer Map (preview)</h4>
+            <p class="text-muted small mb-2">
+              Readable rows are separated from unresolved ownership. Matching amounts across files are a clue, not proof of ownership.
+            </p>
+            <div class="d-flex flex-wrap mb-2" id="custody-map-status-badges" role="status">
+              <span class="badge badge-warning mr-2 mb-1">Unmatched movements: <strong id="custody-unmatched-count">{{ map_counts.get('unmatched', 0) }}</strong></span>
+              <span class="badge badge-info mr-2 mb-1">Possible matches (unconfirmed): <strong id="custody-possible-count">{{ map_counts.get('possible_matches', 0) }}</strong></span>
+              <span class="badge badge-success mr-2 mb-1">Confirmed transfers: <strong id="custody-confirmed-count">{{ map_counts.get('confirmed_transfers', 0) }}</strong></span>
+            </div>
+
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered mb-2" aria-label="Inflows and outflows grouped by source and year">
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th class="custody-map-year-col">Year</th>
+                    <th>Outflows (Send)</th>
+                    <th>Inflows (Receive)</th>
+                  </tr>
+                </thead>
+                <tbody id="custody-account-year-rows">
+                  {% for row in custody_map.get('account_year_rows', []) %}
+                  <tr>
+                    <td>{{ row.source_alias }} ({{ row.source_name }})</td>
+                    <td class="custody-map-year-col">{{ row.year }}</td>
+                    <td>{{ row.outflow_count }} ({{ row.outflow_summary }})</td>
+                    <td>{{ row.inflow_count }} ({{ row.inflow_summary }})</td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+
+            <div id="custody-coverage-gaps" {% if not custody_map.get('coverage_gaps') %}hidden{% endif %}>
+              <strong>Coverage gaps that may explain unmatched movements</strong>
+              <ul id="custody-coverage-gap-list" class="mb-2">
+                {% for gap in custody_map.get('coverage_gaps', []) %}
+                <li>{{ gap.message }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            <div id="question-summary-by-source" {% if not custody_map.get('question_summary') %}hidden{% endif %}>
+              <strong>Estimated questions by source, year, and type</strong>
+              <ul id="question-summary-list" class="mb-2">
+                {% for item in custody_map.get('question_summary', []) %}
+                <li>{{ item.source_name }} ({{ item.year }}) — {{ item.question }}: {{ item.count }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+
+            <details id="custody-accessible-list">
+              <summary>Accessible movement status list (Unmatched / Possible matches / Confirmed transfers)</summary>
+              <ul id="custody-movement-status-list" class="mt-2 mb-0">
+                {% for item in custody_map.get('possible_matches', [])[:25] %}
+                <li><strong>{{ item.status_label }}:</strong> {{ item.direction }} {{ item.quantity }} {{ item.asset }} on {{ item.event_day }} ({{ item.source_alias }}, row {{ item.row }}) — {{ item.detail }}</li>
+                {% endfor %}
+                {% for item in custody_map.get('confirmed_transfers', [])[:25] %}
+                <li><strong>{{ item.status_label }}:</strong> {{ item.direction }} {{ item.quantity }} {{ item.asset }} on {{ item.event_day }} ({{ item.source_alias }}, row {{ item.row }}) — {{ item.detail }}</li>
+                {% endfor %}
+                {% for item in custody_map.get('unmatched_movements', [])[:25] %}
+                <li><strong>{{ item.status_label }}:</strong> {{ item.direction }} {{ item.quantity }} {{ item.asset }} on {{ item.event_day }} ({{ item.source_alias }}, row {{ item.row }}) — {{ item.detail }}</li>
+                {% endfor %}
+              </ul>
+            </details>
+          </div>
+
+          <details id="candidate-checks" class="mt-2" {% if not data_summary.candidate_lines %}hidden{% endif %}>
+            <summary>Possible matches across files (<span id="candidate-count">{{ data_summary.candidate_lines|default([])|length }}</span>)</summary>
+            <p>These suggestions do not decide ownership. Matching amounts are a clue, not proof.</p>
+            <ul id="candidate-lines">{% for line in data_summary.candidate_lines %}<li>{{ line }}</li>{% endfor %}</ul>
+          </details>
+          <p id="candidate-changes" role="status"></p>
+        </section>
+        {% endif %}
+        {% endif %}
         <div id="import_upload_result" class="alert alert-info" role="alert" style="display: none;"></div>
         <div
           id="import_warning_workflow"
-          class="import-warning-workflow alert alert-warning"
-          role="alert"
+          class="import-warning-workflow {{ 'gainz-movement' if movement else 'alert alert-warning' }}"
+          role="region" aria-label="Source review"
           data-review-url="{{ url_for('import_transactions_blueprint.import_warning_review') }}"
-          {% if not data_summary.unresolved_import_warning_count %}style="display: none;"{% endif %}
+          {% if not first_import_warning %}style="display: none;"{% endif %}
         >
+          {% if movement %}
+          {% include "_movement_question.html" %}
+          {% else %}
           <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-start">
             <div>
-              <strong>{% if guided_import %}Step 1.2: Import warnings need review.{% else %}Import warnings need review.{% endif %}</strong>
+              <strong>Import warning needs a decision.</strong>
               <p class="mb-2">
                 Some rows were skipped or imported with assumptions. Review one warning at a time before using generated reports or audit packets.
               </p>
             </div>
           </div>
           {% set first_warning = first_import_warning %}
-          <div id="import_warning_first_panel" class="guided-review-panel mt-3" {% if not data_summary.unresolved_import_warning_rows %}style="display: none;"{% endif %}>
-            {% if data_summary.unresolved_import_warning_rows %}
+          <div id="import_warning_first_panel" class="guided-review-panel mt-3" {% if not data_summary.unreviewed_import_warning_rows %}style="display: none;"{% endif %}>
+            {% if first_warning %}
             <h3>{% if first_warning.decision %}Current warning: {{ first_warning.review_status }}{% else %}{{ first_warning.card_title or "Import warning to review" }}{% endif %}</h3>
             {% if first_warning.decision %}
             <div class="alert alert-warning" role="status">
-              A review decision is recorded, but this warning still blocks filing-ready output until the source row is fixed, documented, or sent for research.
+              {{ first_warning.decision_follow_up or "A review decision is recorded, but this warning still blocks filing-ready output until the source row is fixed, documented, or sent for research." }}
             </div>
             {% endif %}
             <p class="mb-2">{{ first_warning.summary or "Review this row before using generated reports." }}</p>
@@ -176,8 +300,14 @@
                 <dd>{{ first_warning.quantity or "N/A" }} {{ first_warning.asset or "" }}</dd>
               </div>
               <div>
-                <dt>USD amount</dt>
-                <dd>{{ first_warning.raw_usd_amount or "$0" }}</dd>
+                <dt>Source USD value</dt>
+                <dd>{{ first_warning.raw_usd_amount or "Not provided" }}{% if first_warning.row_type == 'Send' %} (not sale proceeds){% endif %}</dd>
+              </div>
+              <div>
+                <dt>Imported as</dt><dd>{{ first_warning.imported_type or first_warning.row_type or 'Not imported' }}</dd>
+              </div>
+              <div>
+                <dt>Date</dt><dd>{{ first_warning.row_date or 'Not provided' }}</dd>
               </div>
               <div>
                 <dt>Note</dt>
@@ -188,8 +318,12 @@
                 <dd>{{ first_warning.decision_label }}{% if first_warning.review_note %}: {{ first_warning.review_note }}{% endif %}</dd>
               </div>
             </dl>
+            {% if first_warning.concern_count|default(1) > 1 %}<p>Concerns for this source event: {{ first_warning.concerns|join('; ') }}</p>{% endif %}
             {% if first_warning.nearby_summary %}
             <div class="alert alert-light" role="status">{{ first_warning.nearby_summary }}</div>
+            {% endif %}
+            {% if first_warning.matching_receive_summary %}
+            <div class="alert alert-info" role="status">{{ first_warning.matching_receive_summary }}</div>
             {% endif %}
             <p class="import-warning-question"><strong>{{ first_warning.question or "What happened?" }}</strong></p>
             <div class="guided-review-actions mt-2" role="group" aria-label="Import warning decisions">
@@ -205,7 +339,7 @@
               {% endfor %}
               <button type="button" class="btn btn-sm btn-outline-secondary import-warning-show-repair-button">The CSV imported incorrectly</button>
             </div>
-            <input type="text" class="form-control form-control-sm import-warning-note-input mt-3" value="{{ first_warning.review_note }}" placeholder="Optional note">
+            <input type="text" class="form-control form-control-sm import-warning-note-input mt-3" value="{{ first_warning.review_note }}" placeholder="Optional: destination, what you received, USD value source, or research note">
             <details class="gainz-advanced-details mt-3 import-warning-source-details">
               <summary>Show source path</summary>
               <div class="gainz-import-detail-body">
@@ -235,6 +369,7 @@
             </details>
             {% endif %}
           </div>
+          {% endif %}
           <details class="gainz-advanced-details mt-3">
             <summary>Show all import warning rows</summary>
             <div class="table-responsive gainz-import-detail-body">
@@ -313,6 +448,7 @@
             </div>
           </details>
         </div>
+        {% if guided_import %}<details class="gainz-interview-details gainz-imported-values-details"><summary>View imported values and parser integrity</summary>{% endif %}
         <section
           id="import_economics_confirmation"
           class="gainz-import-economics-confirmation"
@@ -321,8 +457,8 @@
         >
           <div class="d-flex flex-wrap align-items-start justify-content-between">
             <div>
-              <h2 id="import_economics_heading" class="gainz-section-title mb-1">{% if guided_import %}Step 1.3: {% endif %}Confirm Imported Values</h2>
-              <p class="mb-2">Check a few source rows before continuing. Gainz keeps quantity, gross USD value, source fee, and total cost or net proceeds as separate values.</p>
+              <h2 id="import_economics_heading" class="gainz-section-title mb-1">Confirm imported values</h2>
+              <p class="mb-2">Check a few source rows before continuing. BasisTrace keeps quantity, gross USD value, source fee, and total cost or net proceeds as separate values.</p>
             </div>
             <div class="gainz-import-economics-counts" aria-label="Imported value summary">
               <span><strong id="import_economics_count">{{ data_summary.import_economics_count }}</strong> imported rows</span>
@@ -377,34 +513,79 @@
           </div>
           <p class="text-muted mb-0">Showing up to 12 recent rows. A blocking integrity failure must be corrected before FIFO, holdings reconciliation, or tax totals can be trusted.</p>
         </section>
+        {% if guided_import %}</details>{% endif %}
+        {% if movement %}
+        <a class="btn btn-link" href="{{ url_for('import_transactions_blueprint.import_wizard', guided=1, add=1) }}">Add a file to investigate this movement</a>
+        {% else %}
         <div
           id="import_continue_panel"
-          class="alert {% if can_continue_import %}alert-success{% else %}alert-warning{% endif %} gainz-import-continue-panel"
+          class="alert {% if can_confirm_sources %}alert-success{% else %}alert-warning{% endif %} gainz-import-continue-panel"
           role="status"
-          {% if not imported_count %}style="display: none;"{% endif %}
+          data-guided-import="{{ '1' if guided_import else '0' }}"
+          data-collecting="{{ '1' if collecting else '0' }}"
+          data-guided-add-source="{{ '1' if guided_add_source else '0' }}"
+          {% if not imported_count or (guided_import and guided_add_source) %}style="display: none;"{% endif %}
         >
           <div>
-            <strong>{% if guided_import %}Step 1.4: {% endif %}{% if can_continue_import %}Import data is ready for the next step.{% else %}Import data is loaded, but review is still needed.{% endif %}</strong>
+            <strong>{% if guided_import and can_confirm_sources and not guided_add_source %}{% if guided_sources_complete %}Source list saved.{% else %}Do you have another source file to add?{% endif %}{% elif can_confirm_sources %}Source review decisions are complete.{% else %}Import data is loaded, but review is still needed.{% endif %}</strong>
+            <p id="import_continue_receipt" class="mb-1" {% if not data_summary.import_receipt_count or not imported_count %}hidden{% endif %}>
+              Current save: revision <span id="import_continue_revision">{{ save_summary.revision }}</span>.
+              <a href="#import_receipts_details">Review import receipts</a>
+              (<span id="import_continue_receipt_count">{{ data_summary.import_receipt_count }}</span> recorded outcomes).
+              <a href="{{ url_for('import_transactions_blueprint.source_controls', guided=1 if guided_import else 0) }}">Compare source coverage and possible duplicates</a>.
+            </p>
+            {% set accounting = data_summary.row_accounting|default({}) %}
+            <p id="source_row_counts" class="mb-1" {% if not accounting or not imported_count %}hidden{% endif %}>
+              Source rows checked:
+              <span data-row-count="imported">{{ accounting.get('imported', 0) }}</span> imported,
+              <span data-row-count="intentional">{{ accounting.get('intentional', 0) }}</span> intentionally excluded,
+              <span data-row-count="duplicate">{{ accounting.get('duplicate', 0) }}</span> confirmed duplicates,
+              <span data-row-count="unresolved">{{ accounting.get('unresolved', 0) }}</span> source rows unaccounted for. Ownership questions are counted separately.
+              <span id="unavailable_source_counts" {% if not accounting.get('unavailable_sources') %}hidden{% endif %}>
+                Files that could not be checked: <span data-row-count="unavailable_sources">{{ accounting.get('unavailable_sources', 0) }}</span>.
+              </span>
+            </p>
             <p class="mb-0 import-continue-message">
-              {% if can_continue_import %}
+              {% if guided_import and can_confirm_sources and not guided_add_source %}
+                {% if guided_sources_complete %}BasisTrace saved this answer for the current source rows. Adding, removing, or changing source data will ask you to confirm again.{% else %}Add another exchange, wallet, or app file if one belongs in this review. Otherwise, confirm that the current source list is complete.{% endif %}
+              {% elif can_confirm_sources %}
               Continue when you have loaded the source files you want included in this review pass.
               {% elif input_reliability_failure_count %}
-              Correct or re-import {{ input_reliability_failure_count }} source row{% if input_reliability_failure_count != 1 %}s{% endif %} that failed quantity/value consistency checks before continuing.
+              Correct or re-import {{ input_reliability_failure_count }} source row{% if input_reliability_failure_count != 1 %}s{% endif %} with an unresolved interpretation, completeness, or value problem before relying on tax totals.
+              {% elif guided_import %}
+              Review {{ unreviewed_warning_count }} movement or source question{% if unreviewed_warning_count != 1 %}s{% endif %}{% if data_summary.pending_questions %} ({{ data_summary.pending_questions }}){% endif %} before moving to Current Holdings.
               {% else %}
-              Review {{ unresolved_warning_count }} unresolved import warning{% if unresolved_warning_count != 1 %}s{% endif %} before moving to Declare Holdings.
+              Review {{ unreviewed_warning_count }} import warning{% if unreviewed_warning_count != 1 %}s{% endif %} before moving to Current Holdings.
               {% endif %}
             </p>
           </div>
-          <a
-            class="btn btn-primary btn-round btn-sm import-continue-action"
-            href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}"
-            {% if not can_continue_import %}style="display: none;"{% endif %}
-          >
-            Continue to Declare Holdings
+          {% if guided_import %}
+          <div class="gainz-source-completion-actions">
+            {% if guided_sources_complete and not guided_add_source %}
+            <a class="btn btn-primary import-continue-action" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}" {% if not can_confirm_sources %}style="display: none;"{% endif %}>Continue to Current Holdings</a>
+            {% else %}
+            <form method="POST" action="{{ url_for('import_transactions_blueprint.complete_guided_sources') }}">
+              <button class="btn btn-primary import-continue-action" type="submit" {% if not can_confirm_sources %}style="display: none;"{% endif %}>That's all I have for now</button>
+            </form>
+            {% endif %}
+            <a class="btn btn-link import-add-source-action" href="{{ url_for('import_transactions_blueprint.import_wizard', guided=1, add=1) }}">Add another file</a>
+          </div>
+          {% else %}
+          <a class="btn btn-primary btn-round btn-sm import-continue-action" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}" {% if not can_confirm_sources %}style="display: none;"{% endif %}>Continue to Current Holdings</a>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% if guided_import and guided_add_source %}
+        {% set pending = data_summary.unreviewed_import_warning_rows|first %}
+        <div id="add-source-return" class="gainz-inline-note">
+          <a href="{{ import_form_url }}{% if pending and guided_sources_complete %}#import_warning_first_panel{% endif %}">
+            {% if pending and guided_sources_complete %}Back to {{ pending.source_alias }}, row {{ pending.row }}{% else %}Back to the source list{% endif %}
           </a>
         </div>
+        {% endif %}
+        <div class="gainz-guided-upload-controls" {% if guided_import and imported_count and not guided_add_source %}hidden{% endif %}>
         <div class="gainz-upload-picker" aria-labelledby="upload_exchange_csv_label">
-          <div>
+          <div class="gainz-upload-picker-buttons">
             <label id="upload_exchange_csv_label" for="upload_exchange_csv" class="btn btn-primary btn-round mb-0" role="button" tabindex="0">
               Choose CSV file
             </label>
@@ -416,16 +597,52 @@
               aria-label="Upload exchange CSV"
               aria-describedby="import_selected_file_status"
             >
+            <button type="button" id="choose-folder" class="btn btn-outline-primary btn-round mb-0">Choose folder</button>
+            <input type="file" id="folder-picker" webkitdirectory multiple hidden>
           </div>
           <p id="import_selected_file_status" class="mb-0 text-muted" role="status">
             No file selected yet. You can also click or drop files in the upload area below.
           </p>
         </div>
+        <section id="folder-review" hidden data-url="{{ url_for('import_transactions_blueprint.folder_import') }}">
+          <h4>Review folder contents</h4>
+          <p id="folder-scope" class="mb-2" hidden></p>
+          <label><input type="checkbox" id="folder-recursive" checked> Include subfolders</label>
+          <p role="status" id="folder-status"></p>
+          <ul id="folder-files" class="list-unstyled" style="overflow-wrap:anywhere;max-height:22rem;overflow:auto"></ul>
+          <details id="folder-exceptions-wrap" class="mt-2 mb-2" open hidden>
+            <summary><strong>Files excluded or needing separate review</strong></summary>
+            <ul id="folder-exceptions" class="list-unstyled mt-2" style="overflow-wrap:anywhere;max-height:14rem;overflow:auto"></ul>
+          </details>
+          <button type="button" class="btn btn-primary" id="folder-confirm" disabled>Import selected ready files</button>
+          <button type="button" class="btn btn-link" id="folder-cancel">Cancel</button>
+          <div hidden id="folder-saved" class="mt-2">
+            {% if guided_import %}
+            <form id="folder-finish" hidden method="POST" action="{{ url_for('import_transactions_blueprint.complete_guided_sources') }}" class="d-inline">
+              <button class="btn btn-primary" type="submit">That's all I have for now</button>
+            </form>
+            <button type="button" class="btn btn-outline-primary" id="folder-add-another">Add another folder</button>
+            <a class="btn btn-link" href="{{ url_for('import_transactions_blueprint.import_wizard', guided=1, add=1) }}">Add another file</a>
+            <a class="btn btn-link" href="{{ import_form_url }}">Review sources</a>
+            {% else %}
+            <button type="button" class="btn btn-outline-primary" id="folder-add-another">Add another folder</button>
+            <a class="btn btn-primary" href="{{ import_form_url }}">Review sources and continue</a>
+            {% endif %}
+            <form id="folder-rollback-form" hidden method="POST" action="{{ url_for('history_blueprint.revert') }}" class="d-inline">
+              <input type="hidden" name="revision" id="folder-rollback-revision" value="">
+              <button type="submit" class="btn btn-link" id="folder-rollback-button">Return to previous revision</button>
+            </form>
+            <a class="btn btn-link" href="{{ url_for('history_blueprint.index') }}">Revision history</a>
+          </div>
+        </section>
+        <script defer src="{{ url_for('static', filename='assets/js/folder-import.js') }}"></script>
         <form id="upload_csv_form" action="{{ import_form_url }}" class="dropzone" aria-label="Upload exchange CSV drop zone"></form>
+        </div>
         <section
           id="native_import_preview"
           class="gainz-import-economics-confirmation mt-4"
           data-confirm-url="{{ url_for('import_transactions_blueprint.confirm_native_import') }}"
+          data-cancel-url="{{ url_for('import_transactions_blueprint.cancel_native_import') }}"
           style="display: none;"
           aria-labelledby="native_import_preview_heading"
         >
@@ -442,7 +659,7 @@
           <summary>Column review options</summary>
           <div class="gainz-import-detail-body">
             <p class="text-muted">
-              Use this only when Gainz asks you to choose the header row and map columns, or when you already know the file has unusual headers.
+              Use this only when BasisTrace asks you to choose the header row and map columns, or when you already know the file has unusual headers.
             </p>
             <div class="form-check mb-0">
               <label class="form-check-label" for="import_review_columns_before_import">
@@ -453,20 +670,31 @@
             </div>
           </div>
         </details>
+        {% if guided_import and imported_count %}
+        <details class="gainz-import-secondary-details gainz-replace-demo-details mt-3">
+          <summary>Replace this review with synthetic demo data</summary>
+          <div class="gainz-import-detail-body">
+            <p>This changes the active review to synthetic records and saves a new revision. Use it only for product testing.</p>
+            <button type="button" class="btn btn-outline-danger btn-sm import-demo-button" data-demo-url="{{ url_for('import_transactions_blueprint.import_demo_data') }}" data-demo-name="basic demo data" data-loading-label="Loading Demo Data..." data-replace-loaded="1">Replace with basic demo</button>
+            <button type="button" class="btn btn-outline-danger btn-sm import-demo-button" data-demo-url="{{ url_for('import_transactions_blueprint.import_missing_basis_demo') }}" data-demo-name="missing-basis demo" data-loading-label="Loading Missing-Basis Demo..." data-replace-loaded="1">Replace with missing-basis demo</button>
+          </div>
+        </details>
+        {% endif %}
         <div
           id="import_column_mapper"
           class="mt-4"
           data-preview-url="{{ url_for('import_transactions_blueprint.mapping_preview') }}"
+          data-propose-url="{{ url_for('import_transactions_blueprint.propose_mapping') }}"
           data-import-url="{{ url_for('import_transactions_blueprint.mapped_import') }}"
           style="display: none;"
         >
           <hr>
           <div class="column-review-panel alert alert-warning" role="alert">
             <strong>Column review needed.</strong>
-            <p class="mb-0">Gainz was not confident enough to import this CSV automatically. Choose the header row, preview the columns, map the fields, then import.</p>
+            <p class="mb-0">BasisTrace was not confident enough to import this CSV automatically. Choose the header row, preview the columns, map the fields, then import.</p>
           </div>
           <h5>Choose Header And Columns</h5>
-          <p class="text-muted">Select the row that contains headers, confirm where transaction rows begin, then match your CSV columns to the fields Gainz needs.</p>
+          <p class="text-muted">Select the row that contains headers, confirm where transaction rows begin, then match your CSV columns to the fields BasisTrace needs.</p>
           <div class="row align-items-end">
             <div class="col-md-3">
               <label for="import_header_row">Header row</label>
@@ -479,12 +707,21 @@
             <div class="col-md-3">
               <button type="button" id="import_preview_mapping_button" class="btn btn-outline-secondary btn-sm mt-3">Preview Columns</button>
             </div>
+            <div class="col-md-3">
+              <button type="button" id="import_ai_propose_mapping_button" class="btn btn-outline-primary btn-sm mt-3"
+                      {% if not (local_ai and local_ai.ready) %}disabled title="Configure optional offline local AI in Privacy Mode to enable suggestions"{% endif %}>
+                Suggest columns locally (AI)
+              </button>
+            </div>
           </div>
           <div id="import_header_candidates" class="mt-3"></div>
+          <div id="import_ai_mapping_note" class="alert alert-info mt-3" role="status" style="display: none;"></div>
           <div id="import_mapping_warning" class="alert alert-warning mt-3" style="display: none;"></div>
           <div id="import_mapping_fields" class="row mt-3"></div>
           <div id="import_sample_rows" class="table-responsive mt-3"></div>
-          <button type="button" id="import_submit_mapping_button" class="btn btn-primary btn-sm mt-3">Import With These Columns</button>
+          <div id="mapped_review" tabindex="-1" class="table-responsive" aria-live="polite"></div>
+          <button type="button" id="import_submit_mapping_button" class="btn btn-primary btn-sm mt-3">Review interpreted rows</button>
+          <button type="button" id="cancel_mapping" class="btn btn-link mt-3">Cancel import</button>
         </div>
       </div>
     </div>
@@ -509,14 +746,21 @@
             <strong>{{ data_summary.transaction_count }}</strong>
             <p class="text-muted mb-0">{{ data_summary.asset_count }} asset{% if data_summary.asset_count != 1 %}s{% endif %}</p>
           </div>
-          <div class="audit-readiness-item">
+          <button
+            type="button"
+            id="open_source_review_button"
+            class="audit-readiness-item gainz-import-status-action"
+            aria-controls="source-review"
+            aria-expanded="false"
+          >
             <span>Data Sources</span>
             <strong>{{ data_summary.source_count }}</strong>
             <p class="text-muted mb-0">
               {{ data_summary.link_count }} basis link{% if data_summary.link_count != 1 %}s{% endif %}
               {% if data_summary.source_overlap_count %} &middot; {{ data_summary.source_overlap_count }} overlap review{% if data_summary.source_overlap_count != 1 %}s{% endif %}{% endif %}
             </p>
-          </div>
+            <span class="gainz-import-status-action-label">Review sources</span>
+          </button>
           <div class="audit-readiness-item">
             <span>Import Warnings</span>
             <strong>{{ data_summary.import_warnings|length }}</strong>
@@ -662,16 +906,18 @@
         <div class="row">
           <div class="col-md-7">
         <h2 class="gainz-section-title">Current Data Sources</h2>
+        <a class="btn btn-outline-primary" href="{{ url_for('import_transactions_blueprint.source_repairs', guided=1 if guided_import else 0) }}">Check earlier imports / restore source rows</a>
+        <a class="btn btn-outline-primary" href="{{ url_for('import_transactions_blueprint.source_controls', guided=1 if guided_import else 0) }}">Check source coverage and duplicate events</a>
         <div id="data_source_action_result" class="alert alert-info" role="alert" style="display: none;"></div>
         <div
           id="source_overlap_workflow"
           class="alert alert-warning"
           role="alert"
-          {% if not data_summary.source_overlaps %}style="display: none;"{% endif %}
+          {% if collecting or not data_summary.source_overlaps %}style="display: none;"{% endif %}
         >
           <strong>Possible overlapping source files need review.</strong>
           <p class="mb-2">
-            Gainz found source files that look like they may cover the same activity. This often happens when a full-history export and a year-specific export are both imported.
+            BasisTrace found source files that look like they may cover the same activity. This often happens when a full-history export and a year-specific export are both imported.
           </p>
           {% if data_summary.source_overlaps %}
           {% set first_overlap = data_summary.source_overlaps[0] %}

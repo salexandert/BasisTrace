@@ -4,13 +4,39 @@ import os
 from pathlib import Path
 
 
+def transaction_source_inventory(transactions):
+    """Retain unavailable imported paths without treating manual-entry labels as files."""
+    receipt_paths = {str(row.get('source') or '') for row in
+                     getattr(transactions, 'import_receipts', []) or []}
+    sources = set(receipt_paths)
+    for transaction in getattr(transactions, 'transactions', []) or []:
+        source = str(getattr(transaction, 'source', '') or '')
+        prefix = 'Gainz professional documented disposition from '
+        if source.startswith(prefix):
+            source = source[len(prefix):]
+        source = source.removesuffix(' Reclassified in Gainz App')
+        sources.add(source)
+    rows = []
+    seen = set()
+    for source in sorted(sources):
+        if not source or source.startswith(('Gainz App ', 'Gainz professional basis adjustment ')):
+            continue
+        path = Path(source)
+        exists = path.is_file()
+        if not (exists or path.is_absolute() or source in receipt_paths
+                or (path.suffix and ('/' in source or '\\' in source))):
+            continue
+        identity = os.path.normcase(str(path.resolve()))
+        if identity in seen:
+            continue
+        seen.add(identity)
+        rows.append({'source_path': source, 'name': path.name,
+                     'status': 'AVAILABLE' if exists else 'MISSING'})
+    return rows
+
+
 def transaction_source_paths(transactions):
-    sources = set()
-    for transaction in getattr(transactions, "transactions", []) or []:
-        source = getattr(transaction, "source", "")
-        if source and os.path.exists(str(source)):
-            sources.add(str(source))
-    return sorted(sources)
+    return [row['source_path'] for row in transaction_source_inventory(transactions)]
 
 
 def tax_evidence_packet_counts(transactions):
@@ -61,7 +87,7 @@ def material_assumption_rows(transactions):
             "category": "Imported fee treatment",
             "title": f"Source fees included for {len(fee_transactions)} transaction(s)",
             "detail": (
-                f"Gainz included ${total_fees:.2f} of imported USD fees in proceeds or cost basis. "
+                f"BasisTrace included ${total_fees:.2f} of imported USD fees in proceeds or cost basis. "
                 "Review 01_reports/import_economics.csv for source gross, fee, and net values."
             ),
             "status": "Calculation input",
@@ -117,21 +143,31 @@ def material_assumption_rows(transactions):
 
 
 def get_packet_preview(transactions, readiness, output_dir):
-    source_paths = transaction_source_paths(transactions)
+    from app.services.cpa_review_service import cpa_review_brief
+    source_inventory = transaction_source_inventory(transactions)
+    available_sources = [row for row in source_inventory if row['status'] == 'AVAILABLE']
+    missing_sources = [row for row in source_inventory if row['status'] == 'MISSING']
     evidence_counts = tax_evidence_packet_counts(transactions)
     is_ready = bool(readiness.get("is_ready"))
-    packet_prefix = "gainz_audit_packet" if is_ready else "gainz_audit_packet_DRAFT"
+    packet_prefix = "basistrace_audit_packet" if is_ready else "basistrace_audit_packet_DRAFT"
     unresolved_items = list(readiness.get("blockers") or []) + list(readiness.get("warnings") or [])
     unresolved_groups = list(readiness.get("blocker_groups") or [])
 
     assumptions = material_assumption_rows(transactions)
+    questions = unresolved_gap_memo_rows(reconciliation_work_order_rows(readiness, transactions))
 
     return {
         "status": packet_review_status(is_ready),
         "status_class": readiness.get("status_class", ""),
         "is_draft": not is_ready,
-        "copied_files_count": len(source_paths) + evidence_counts["copied"],
-        "transaction_source_files_count": len(source_paths),
+        "open_questions": [
+            {key: row[key] for key in ("item_id", "asset", "date", "blocker_type", "next_action", "cpa_question")}
+            for row in questions
+        ],
+        "copied_files_count": len(available_sources) + evidence_counts["copied"],
+        "transaction_source_files_count": len(available_sources),
+        "missing_transaction_source_count": len(missing_sources),
+        "missing_transaction_sources": missing_sources,
         "copied_tax_evidence_count": evidence_counts["copied"],
         "reference_only_files_count": evidence_counts["reference_only"],
         "missing_tax_evidence_count": evidence_counts["missing"],
@@ -139,15 +175,18 @@ def get_packet_preview(transactions, readiness, output_dir):
         "unresolved_blockers": unresolved_items,
         "unresolved_blocker_group_count": len(unresolved_groups),
         "unresolved_blocker_groups": unresolved_groups,
+        "calculation_scope": readiness.get('calculation_scope', {}),
         "work_order_review_summary": readiness.get("work_order_review_summary", {}),
         "material_assumption_count": len(assumptions),
         "material_assumptions": assumptions,
         "output_folder": str(output_dir or ""),
         "packet_name": f"{packet_prefix}_YYYY-MM-DD_HH-MM-SS",
+        "cpa_review_brief": cpa_review_brief(transactions, readiness),
     }
 
 
 WORK_ORDER_PRIORITIES = {
+    "Original source file unavailable": (5, "P0 restore source records"),
     "Missing acquisition basis": (10, "P1 missing acquisition basis"),
     "Reviewed import warning blocker": (20, "P2 reviewed import warning blocker"),
     "Import warning decision": (20, "P2 import warning decision"),
@@ -234,12 +273,12 @@ CPA_ACQUISITION_DATE_METHODS = {
 }
 
 CONSERVATIVE_MAX_GAIN_DISCLOSURE = (
-    "Gainz could not reconstruct the acquisition history for this exact quantity. The user recorded "
+    "BasisTrace could not reconstruct the acquisition history for this exact quantity. The user recorded "
     "professional direction to use supported proceeds, $0 adjusted basis, and a "
     "short-term holding-period assumption for its capital-gain calculation. The acquisition date "
     "remains unknown and is left blank in report rows. This generally treats all supported net proceeds "
     "for the unresolved quantity as gain. It may overstate tax, does not establish what actually happened, "
-    "and is not a guarantee of the maximum possible federal, state, or local tax liability. Gainz does not "
+    "and is not a guarantee of the maximum possible federal, state, or local tax liability. BasisTrace does not "
     "verify the reviewer's identity or credentials."
 )
 
@@ -627,7 +666,7 @@ def _investigator_profile(row):
     }
     why_by_type = {
         "Missing acquisition basis": (
-            "Gainz cannot fully support gain/loss for this disposal until earlier acquisition records are found, documented, or intentionally left for professional review."
+            "BasisTrace cannot fully support gain/loss for this disposal until earlier acquisition records are found, documented, or intentionally left for professional review."
         ),
         "Reviewed import warning blocker": (
             "A decision was recorded, but the condition still affects generated reports or audit packet readiness."
@@ -636,7 +675,7 @@ def _investigator_profile(row):
             "Skipped rows or imported rows with missing values can change holdings, proceeds, basis, or evidence review."
         ),
         "Current holdings missing": (
-            "Declared holdings let Gainz compare imported activity against what the user actually holds today."
+            "Declared holdings let BasisTrace compare imported activity against what the user actually holds today."
         ),
         "Holdings explanation needed": (
             "A holdings gap usually means missing transfers, disposals, losses, source files, or classification decisions."
@@ -650,9 +689,9 @@ def _investigator_profile(row):
     }
 
     return {
-        "what_gainz_knows": known,
+        "what_basistrace_knows": known,
         "why_it_matters": why_by_type.get(blocker_type, "This item should be documented before treating the packet as complete."),
-        "what_gainz_does_not_know": unknowns_by_type.get(blocker_type, generic_unknowns),
+        "what_basistrace_does_not_know": unknowns_by_type.get(blocker_type, generic_unknowns),
         "likely_explanations": explanations_by_type.get(blocker_type, ["No supporting evidence has resolved this item yet."]),
         "evidence_to_look_for": evidence_by_type.get(blocker_type, ["Source records, user notes, or professional review documentation."]),
         "plain_language_questions": questions_by_type.get(blocker_type, ["What do you remember, and what files can support it?"]),
@@ -667,6 +706,7 @@ def _apply_gap_investigator(row):
 
 
 def reconciliation_work_order_rows(readiness, transactions=None):
+    from app.services.import_warning_service import review_category
     rows = []
 
     def add_row(
@@ -678,6 +718,7 @@ def reconciliation_work_order_rows(readiness, transactions=None):
         transaction_quantity="",
         target_transaction_uid="",
         source_file="",
+        source_row="",
         suspected_issue="",
         next_action="",
         status="Open",
@@ -697,17 +738,29 @@ def reconciliation_work_order_rows(readiness, transactions=None):
             "transaction_quantity": transaction_quantity,
             "target_transaction_uid": target_transaction_uid,
             "source_file": source_file,
+            "source_row": str(source_row) if source_row not in (None, "", "N/A") else "",
             "suspected_issue": suspected_issue,
             "next_action": next_action,
             "status": status,
         })
 
+    for row in readiness.get('missing_records', {}).get('source_files', []) or []:
+        add_row('Original source file unavailable', source_file=row['source_path'],
+                suspected_issue='The imported source file is no longer available at its recorded path.',
+                next_action='Restore the original source file at the recorded path, or review and re-import the correct source. Do not invent replacement transactions.')
+
+    from utils import get_review_balance_context
+    balance = get_review_balance_context(transactions)
     for row in readiness.get("missing_records", {}).get("current_holdings", []) or []:
+        task = "Enter declared current holdings for this asset."
+        if balance.get("balance_unverified"):
+            task = (f"Find a dated {row.get('asset', '')} balance statement for the review period. "
+                    "Leave the balance unknown until verified; do not assume zero.")
         add_row(
             "Current holdings missing",
             asset=row.get("asset", ""),
             suspected_issue=row.get("message", ""),
-            next_action="Enter declared current holdings for this asset.",
+            next_action=task,
         )
 
     for row in readiness.get("missing_records", {}).get("holdings_explanations", []) or []:
@@ -728,6 +781,7 @@ def reconciliation_work_order_rows(readiness, transactions=None):
             transaction_quantity=row.get("quantity", ""),
             target_transaction_uid=row.get("target_transaction_uid", ""),
             source_file=row.get("source", ""),
+            source_row=row.get("source_row", ""),
             suspected_issue=row.get("message", ""),
             next_action=row.get("note") or "Find earlier acquisition records or leave as needs research with a note.",
             status=row.get("status", "Open"),
@@ -736,12 +790,25 @@ def reconciliation_work_order_rows(readiness, transactions=None):
     for row in readiness.get("unresolved_import_warning_rows", []) or []:
         has_decision = bool(row.get("decision"))
         decision_label = row.get("decision_label") or row.get("review_status") or "Review needed"
+        issue = row.get("issue") or row.get("warning", "")
+        if row.get("row") not in (None, "", "N/A"):
+            issue = f"Row {row['row']}: {review_category(row)}. {issue}"
+        follow_up = row.get("decision_follow_up") or row.get("next_action", "")
+        if row.get("decision") == "unknown_needs_research" and row.get("row_type") in ("Send", "Receive"):
+            history = "receiving wallet" if row["row_type"] == "Send" else "sending account or acquisition"
+            follow_up = (f"Check {history} history for {row.get('row_date') or 'this event'} "
+                         f"({row.get('quantity') or 'quantity unknown'} {row.get('asset', '')}). "
+                         "If unavailable, ask your preparer what other record would help.")
         add_row(
             "Reviewed import warning blocker" if has_decision else "Import warning decision",
+            asset=row.get("asset", ""),
+            date=row.get("row_date", ""),
+            quantity=row.get("quantity", ""),
             source_file=row.get("source", ""),
-            suspected_issue=row.get("issue", "") or row.get("warning", ""),
+            source_row=row.get("row", ""),
+            suspected_issue=issue,
             next_action=(
-                f"Resolve reviewed blocker: {decision_label}. {row.get('next_action', '')}".strip()
+                f"{decision_label}. {follow_up}".strip()
                 if has_decision
                 else row.get("next_action", "") or "Choose a review decision or add a note."
             ),
@@ -761,8 +828,8 @@ def reconciliation_work_order_rows(readiness, transactions=None):
         add_row(
             "Tax evidence review",
             year=str(row.get("year", "")),
-            suspected_issue=row.get("what_gainz_found", "") or row.get("message", ""),
-            next_action=row.get("what_gainz_needs", "") or row.get("message", ""),
+            suspected_issue=row.get("what_basistrace_found") or row.get("what_gainz_found", "") or row.get("message", ""),
+            next_action=row.get("what_basistrace_needs") or row.get("what_gainz_needs", "") or row.get("message", ""),
             status=row.get("status", "Open"),
         )
 
@@ -794,7 +861,7 @@ def reconciliation_work_order_rows(readiness, transactions=None):
 
 def reconciliation_work_order_markdown(rows):
     lines = [
-        "# Gainz Reconciliation Work Order",
+        "# BasisTrace Reconciliation Work Order",
         "",
         "Use this file as a review queue. It is documentation support, not tax, legal, or financial advice.",
         "",
@@ -856,6 +923,7 @@ def unresolved_gap_memo_rows(rows):
             "year": row.get("year", ""),
             "date": row.get("date", ""),
             "source_file": row.get("source_file", ""),
+            "source_row": row.get("source_row", ""),
             "amount_or_quantity_affected": row.get("suspected_issue", ""),
             "current_decision": row.get("review_decision_label") or "Not reviewed",
             "resolution_status": row.get("resolution_status_label") or "Not set",
@@ -871,7 +939,7 @@ def unresolved_gap_memo_rows(rows):
             "evidence_reference": row.get("evidence_reference", ""),
             "user_memory_notes": row.get("review_note", ""),
             "cpa_question": cpa_question,
-            "what_is_missing": _list_to_text(row.get("what_gainz_does_not_know")),
+            "what_is_missing": _list_to_text(row.get("what_basistrace_does_not_know") or row.get("what_gainz_does_not_know")),
             "why_it_matters": row.get("why_it_matters", ""),
             "files_checked": row.get("source_file", ""),
             "candidate_explanations": _list_to_text(row.get("likely_explanations")),
@@ -888,7 +956,7 @@ def unknown_gap_memos_markdown(rows):
         "# Unknown Gap Memos",
         "",
         "A gap is treated as resolved only when it is explained by evidence, corrected with source data, or explicitly documented for research or CPA review.",
-        "These memos preserve uncertainty instead of forcing the user to invent certainty. Gainz is documentation support only, not tax, legal, accounting, or financial advice.",
+        "These memos preserve uncertainty instead of forcing the user to invent certainty. BasisTrace is documentation support only, not tax, legal, accounting, or financial advice.",
         "",
     ]
 
@@ -908,6 +976,7 @@ def unknown_gap_memos_markdown(rows):
             f"- Year: {row['year'] or 'N/A'}",
             f"- Date: {row['date'] or 'N/A'}",
             f"- Source file(s): {row['source_file'] or 'N/A'}",
+            f"- Source row: {row.get('source_row') or 'N/A'}",
             f"- Current decision: {row['current_decision']}",
             f"- Resolution status: {row['resolution_status']}",
             f"- Reviewer: {row['reviewer'] or 'N/A'}",
@@ -938,3 +1007,260 @@ def unknown_gap_memos_markdown(rows):
         ])
 
     return "\n".join(lines)
+
+
+EVIDENCE_LEAD_STATUS_LABELS = {
+    "": "Not checked",
+    "found": "Found",
+    "not_available": "Not available",
+    "ask_cpa": "Ask my CPA",
+}
+
+
+def build_lot_evidence_checklist(row, transactions=None):
+    """Build an ordered lot-specific evidence checklist for a work-order gap."""
+    blocker_type = str(row.get("blocker_type") or "")
+    asset = str(row.get("asset") or "asset")
+    event_date = str(row.get("date") or "this date")
+    qty = str(row.get("quantity") or "the unsupported quantity")
+    source_file = str(row.get("source_file") or "the source file")
+    source_row = str(row.get("source_row") or "")
+    row_ref = f"{source_file}, row {source_row}" if source_row else source_file
+    saved = transactions.get_evidence_leads(row.get("item_id")) if transactions is not None and hasattr(transactions, "get_evidence_leads") else {}
+
+    if blocker_type == "Missing acquisition basis":
+        templates = [
+            (
+                "trade_confirmations",
+                f"Trade confirmations showing how {qty} {asset} was acquired before {event_date}",
+                "Lot-level evidence (primary): establishes original acquisition date and cost basis.",
+                "lot_level",
+            ),
+            (
+                "email_receipts",
+                f"Exchange or app email receipts / order confirmations for {asset} purchases",
+                "Lot-level evidence: helps when an exchange export starts late or omits older fills.",
+                "lot_level",
+            ),
+            (
+                "legacy_statements",
+                f"Legacy exchange or wallet statements (e.g., GDAX, Coinbase Pro, Cash App, hardware wallet) covering before {event_date}",
+                f"Lot-level evidence: compare against {row_ref} to locate missing earlier buys or transfers.",
+                "lot_level",
+            ),
+            (
+                "prior_form_8949",
+                "Prior Form 8949 lot-level detail (comparison check)",
+                "Filed detail comparison: shows how prior disposals of this asset were reported.",
+                "filed_detail",
+            ),
+            (
+                "schedule_d_summary",
+                "Prior Schedule D aggregate summaries (comparison only)",
+                "Aggregate filed totals are kept separate from lot-level evidence and do not prove acquisition basis for a specific lot.",
+                "aggregate_summary",
+            ),
+        ]
+    elif blocker_type in {"Import warning decision", "Reviewed import warning blocker"}:
+        templates = [
+            (
+                "destination_first",
+                f"Establish destination first: receiving wallet or exchange statement around {event_date} for {qty} {asset}",
+                "Destination check: confirms whether the asset moved to another account you own or left your ownership.",
+                "lot_level",
+            ),
+            (
+                "transfer_confirmation",
+                f"Withdrawal or transfer confirmation matching {row_ref}",
+                "Supports own-account transfer matching without guessing from amount alone.",
+                "lot_level",
+            ),
+            (
+                "disposal_proceeds",
+                "Only if the asset left your ownership: documented USD proceeds, invoice, or payment receipt",
+                "Required only when the movement was a sale, spending event, or other disposition.",
+                "lot_level",
+            ),
+        ]
+    else:
+        templates = [
+            (
+                "dated_statement",
+                f"Dated account or wallet statement for {asset}",
+                "Provides a verified balance or transaction period without substituting zero.",
+                "lot_level",
+            ),
+            (
+                "missing_period_export",
+                f"Full-period CSV export from each exchange or wallet holding {asset}",
+                "Checks for earlier or later activity outside the current export range.",
+                "lot_level",
+            ),
+        ]
+
+    leads = []
+    for order, (key, label, guidance, scope) in enumerate(templates, start=1):
+        record = saved.get(key) or {}
+        status = str(record.get("status") or "")
+        leads.append({
+            "order": order,
+            "lead_key": key,
+            "label": label,
+            "guidance": guidance,
+            "scope": scope,
+            "status": status,
+            "status_label": EVIDENCE_LEAD_STATUS_LABELS.get(status, "Not checked"),
+            "note": str(record.get("note") or ""),
+            "updated_at": str(record.get("updated_at") or ""),
+        })
+    return leads
+
+
+def _estimate_row_values(row, transactions):
+    """Distinguish transaction value from supported estimate of calculation impact.
+
+    Neither figure is tax owed. Unknown impact stays None and is never treated as $0.
+    """
+    tx_value = None
+    est_impact = None
+    impact_basis = "Unknown dollar impact (not ranked as $0)."
+
+    target_uid = str(row.get("target_transaction_uid") or "")
+    target_tx = None
+    if target_uid and transactions is not None:
+        target_tx = next(
+            (tx for tx in getattr(transactions, "transactions", []) or [] if str(getattr(tx, "uid", "")) == target_uid),
+            None,
+        )
+
+    if target_tx is not None and row.get("blocker_type") == "Missing acquisition basis":
+        full_qty = abs(float(getattr(target_tx, "quantity", 0) or 0))
+        try:
+            unresolved_qty = abs(float(str(row.get("quantity") or 0).replace(",", "")))
+        except ValueError:
+            unresolved_qty = 0.0
+        net_total = getattr(target_tx, "net_usd_total", None)
+        if net_total is None:
+            net_total = getattr(target_tx, "usd_total", None)
+        if net_total is not None and full_qty > 0:
+            tx_value = round(abs(float(net_total)), 2)
+            share = min(unresolved_qty / full_qty, 1.0) if unresolved_qty > 0 else 1.0
+            est_impact = round(tx_value * share, 2)
+            impact_basis = (
+                f"Transaction value: ${tx_value:,.2f}. Supported estimate of calculation change "
+                f"(unsupported proceeds portion before basis): up to ${est_impact:,.2f}. Neither figure is tax owed."
+            )
+    elif row.get("proceeds_value"):
+        try:
+            parsed = abs(float(str(row.get("proceeds_value")).replace("$", "").replace(",", "")))
+            tx_value = round(parsed, 2)
+            est_impact = round(parsed, 2)
+            impact_basis = (
+                f"Transaction value: ${tx_value:,.2f}. Supported calculation-change estimate: up to ${est_impact:,.2f}. "
+                "Neither figure is tax owed."
+            )
+        except ValueError:
+            pass
+
+    if est_impact is None:
+        band = "unknown"
+    elif est_impact >= 1000.0:
+        band = "high"
+    elif est_impact >= 100.0:
+        band = "medium"
+    else:
+        band = "low"
+
+    return {
+        "transaction_value_usd": tx_value,
+        "estimated_impact_usd": est_impact,
+        "impact_known": est_impact is not None,
+        "impact_band": band,
+        "impact_explanation": impact_basis,
+    }
+
+
+def rank_work_order_rows(
+    rows,
+    transactions=None,
+    sort_mode="leverage",
+    year_filter="",
+    impact_filter="",
+    quick_wins=False,
+):
+    """Rank and filter work-order rows with explicit explanations and unknown-impact visibility."""
+    original = list(rows or [])
+    asset_counts = {}
+    source_counts = {}
+    for row in original:
+        if row.get("review_decision"):
+            continue
+        asset_key = str(row.get("asset") or "").upper()
+        if asset_key:
+            asset_counts[asset_key] = asset_counts.get(asset_key, 0) + 1
+        source_key = str(row.get("source_file") or "").strip()
+        if source_key:
+            source_counts[source_key] = source_counts.get(source_key, 0) + 1
+
+    enriched = []
+    for original_index, row in enumerate(original):
+        item = dict(row)
+        asset_key = str(item.get("asset") or "").upper()
+        source_key = str(item.get("source_file") or "").strip()
+        related_count = max(asset_counts.get(asset_key, 0), source_counts.get(source_key, 0), 1)
+        impact = _estimate_row_values(item, transactions)
+        is_quick_win = item.get("blocker_type") in {
+            "Current holdings missing",
+            "Possible overlapping source files",
+            "Tax evidence review",
+            "Original source file unavailable",
+        }
+        reasons = []
+        if related_count > 1:
+            reasons.append(f"Shares {asset_key or source_key} with {related_count} open gaps; resolving this record may unblock related items.")
+        else:
+            reasons.append(f"{item.get('priority_label') or 'Open gap'} item.")
+        reasons.append(impact["impact_explanation"])
+        if is_quick_win:
+            reasons.append("Quick win: single-step check or balance entry.")
+        item.update({
+            "original_order": original_index + 1,
+            "related_gap_count": related_count,
+            "is_quick_win": is_quick_win,
+            "ranking_reason": " ".join(reasons),
+            "evidence_leads": build_lot_evidence_checklist(item, transactions=transactions),
+            **impact,
+        })
+        enriched.append(item)
+
+    filtered = enriched
+    clean_year = str(year_filter or "").strip()
+    if clean_year:
+        filtered = [row for row in filtered if str(row.get("year") or "") == clean_year]
+    clean_impact = str(impact_filter or "").strip().lower()
+    if clean_impact == "high":
+        filtered = [row for row in filtered if row.get("impact_band") == "high"]
+    elif clean_impact == "unknown":
+        filtered = [row for row in filtered if not row.get("impact_known")]
+    elif clean_impact == "known":
+        filtered = [row for row in filtered if row.get("impact_known")]
+    if quick_wins:
+        filtered = [row for row in filtered if row.get("is_quick_win")]
+
+    if str(sort_mode or "leverage").strip().lower() == "original":
+        return sorted(filtered, key=lambda row: row["original_order"])
+
+    # Default leverage sort: most related gaps first, respecting causal priority
+    # (source integrity -> missing basis -> movements -> holdings), then highest known impact
+    # while keeping unknown impact ahead of low-impact items so unknown is NEVER ranked as $0.
+    def leverage_key(row):
+        impact_rank = 0 if row["impact_band"] == "high" else 1 if row["impact_band"] == "unknown" else 2 if row["impact_band"] == "medium" else 3
+        return (
+            -int(row.get("related_gap_count") or 1),
+            int(row.get("priority") or 80),
+            impact_rank,
+            -(float(row["estimated_impact_usd"]) if row["impact_known"] else 0.0),
+            row["original_order"],
+        )
+
+    return sorted(filtered, key=leverage_key)

@@ -46,9 +46,9 @@ if ((Test-Path -LiteralPath $sampleZipPath) -or (Test-Path -LiteralPath $sampleM
     }
     & $pythonPath (Join-Path $repoRoot "scripts\update_sample_metadata.py") --version $Version
     if ($LASTEXITCODE -ne 0) {
-        throw "Could not update synthetic sample metadata for Gainz $Version."
+        throw "Could not update synthetic sample metadata for BasisTrace $Version."
     }
 }
 
-Write-Host "Gainz version set to $Version"
+Write-Host "BasisTrace version set to $Version"
 Write-Host "Create a release by merging this change, then pushing tag v$Version."

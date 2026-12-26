@@ -1,4 +1,6 @@
 import os
+from contextlib import contextmanager
+from tempfile import TemporaryDirectory
 import zipfile
 import hashlib
 import datetime
@@ -29,6 +31,7 @@ TAX_YEAR_RECORD_COLUMNS = [
     "evidence_reference",
     "notes",
     "updated_at",
+    "totals_scope", "reported_short_gain_loss", "reported_long_gain_loss", "tax_paid_scope",
 ]
 TAX_EVIDENCE_RECORD_COLUMNS = [
     "evidence_id",
@@ -39,12 +42,16 @@ TAX_EVIDENCE_RECORD_COLUMNS = [
     "copy_to_packet",
     "notes",
     "updated_at",
+    "reviewed_facts_json",
+    "detection_reviewed_at",
+    "detection_source_sha256",
 ]
 IMPORT_WARNING_REVIEW_COLUMNS = [
     "warning",
     "decision",
     "note",
     "updated_at",
+    "confirmed_receive_uid",
 ]
 BASIS_REVIEW_NOTE_COLUMNS = [
     "asset",
@@ -91,6 +98,14 @@ WORK_ORDER_REVIEW_COLUMNS = [
     "reversal_note",
     "updated_at",
 ]
+EVIDENCE_LEAD_COLUMNS = [
+    "item_id",
+    "lead_key",
+    "lead_label",
+    "status",
+    "note",
+    "updated_at",
+]
 IMPORT_RECEIPT_COLUMNS = [
     "source",
     "source_sha256",
@@ -104,6 +119,9 @@ IMPORT_RECEIPT_COLUMNS = [
     "reason",
     "affects_calculations",
     "input_reliability_status",
+    "imported_type", "quantity", "gross_usd", "fee_usd", "net_usd",
+    "repair_receipt", "previous_type", "recalculation_revision",
+    "header_row", "data_start_row", "column_mapping_json", "duplicate_of_uid", "mapping_schema",
 ]
 
 
@@ -190,6 +208,7 @@ def _restore_transaction_economics(transaction, row):
             _first_row_value(row, "input_reliability_status") or "NOT_CHECKED"
         ),
         source_leg=_first_row_value(row, "source_leg") or "",
+        source_event_type=_first_row_value(row, "source_event_type") or "",
     )
     return transaction
 
@@ -198,6 +217,28 @@ def _save_dir():
     save_dir = os.path.join(basedir, "saves")
     os.makedirs(save_dir, exist_ok=True)
     return save_dir
+
+
+@contextmanager
+def _revision_paths():
+    directory = _save_dir()
+    with TemporaryDirectory(dir=directory) as staging:
+        staged = os.path.join(staging, 'revision.xlsx')
+        stem = os.path.join(directory, f"saved_{strftime('Y%Y-M%m-D%d_H%H-M%M-S%S')}")
+        suffix = 0
+        while True:
+            destination = f"{stem}_{suffix}.xlsx" if suffix else f"{stem}.xlsx"
+            try:
+                with open(destination, "xb"):
+                    break
+            except FileExistsError:
+                suffix += 1
+        try:
+            yield staged, destination
+            os.replace(staged, destination)
+        except BaseException:
+            os.unlink(destination)
+            raise
 
 
 def _resource_file(filename):
@@ -223,6 +264,7 @@ class Transactions:
         self.tax_year_records = []
         self.tax_evidence_records = []
         self.work_order_reviews = []
+        self.evidence_lead_statuses = []
         self.import_receipts = []
 
         if view is not None:
@@ -302,7 +344,7 @@ class Transactions:
                     })
                     view_num += 1
 
-        saves.sort(key=lambda save: save['modified_time'])
+        saves.sort(key=lambda save: (save['modified_time'], save['revision_num'] or 0))
         self.saves = saves
 
         return saves
@@ -338,6 +380,35 @@ class Transactions:
         self.asset_objects.append(asset_object)
         return asset_object
 
+    def get_market_price(self, asset):
+        asset = asset.upper()
+        for asset_object in self.asset_objects:
+            if asset_object.symbol == asset:
+                return {
+                    "price_usd": getattr(asset_object, "market_price_usd", None),
+                    "as_of": getattr(asset_object, "market_price_as_of", ""),
+                    "source": getattr(asset_object, "market_price_source", ""),
+                }
+
+        return {"price_usd": None, "as_of": "", "source": ""}
+
+    def set_market_price(self, asset, price_usd, as_of="", source=""):
+        asset = asset.upper()
+        price_usd = _float_or_none(price_usd)
+
+        asset_object = next(
+            (item for item in self.asset_objects if item.symbol == asset),
+            None,
+        )
+        if asset_object is None:
+            asset_object = Asset(symbol=asset)
+            self.asset_objects.append(asset_object)
+
+        asset_object.market_price_usd = price_usd
+        asset_object.market_price_as_of = _string_or_empty(as_of) if price_usd else ""
+        asset_object.market_price_source = _string_or_empty(source) if price_usd else ""
+        return asset_object
+
     def load(self, filename=None):
         # Check if the file is a valid zip file
         if not zipfile.is_zipfile(filename):
@@ -366,14 +437,25 @@ class Transactions:
         self.tax_year_records = self._load_tax_year_records(workbook)
         self.tax_evidence_records = self._load_tax_evidence_records(workbook)
         self.work_order_reviews = self._load_work_order_reviews(workbook)
+        self.evidence_lead_statuses = self._load_evidence_lead_statuses(workbook)
         self.import_receipts = self._load_records_sheet(
             workbook,
             "Import Row Receipts",
             IMPORT_RECEIPT_COLUMNS,
         )
+        for receipt in self.import_receipts:
+            for field in ('quantity', 'gross_usd', 'fee_usd', 'net_usd'):
+                receipt[field] = _float_or_none(receipt.get(field))
+            for field in ('source_row', 'recalculation_revision'):
+                value = _float_or_none(receipt.get(field))
+                receipt[field] = int(value) if value is not None else None
+            receipt['affects_calculations'] = _bool_from_cell(receipt.get('affects_calculations'))
 
         # Read Previously saved data into pandas df - Transactions
         trans_df = pd.read_excel(filename, sheet_name='All Transactions', converters = {'my_str_column': list})
+        if trans_df.empty:
+            # Evidence-only revisions written before any import have no transaction headers.
+            trans_df = trans_df.reindex(columns=trans_df.columns.union(['trans_type', 'time_stamp'], sort=False))
         trans_df.reset_index(inplace=True)
 
         # Read Previously saved data into pandas df - Conversions
@@ -462,7 +544,13 @@ class Transactions:
             else LEGACY_ASSET_HOLDINGS_COLUMN
         )
         for index, row in asset_df.iterrows():
-            asset_objects.append(Asset(symbol=row['symbol'], holdings=row[holdings_column]))
+            asset_objects.append(Asset(
+                symbol=row['symbol'],
+                holdings=row[holdings_column],
+                market_price_usd=_optional_cell(row, "market_price_usd"),
+                market_price_as_of=_optional_cell(row, "market_price_as_of"),
+                market_price_source=_optional_cell(row, "market_price_source"),
+            ))
 
         self.asset_objects = asset_objects
         imported_transactions = buys + sells + sends + receives
@@ -639,6 +727,9 @@ class Transactions:
                 "evidence_path": evidence_path,
                 "copy_to_packet": copy_to_packet,
                 "notes": notes,
+                "reviewed_facts_json": _string_or_empty(record.get('reviewed_facts_json')),
+                "detection_reviewed_at": _string_or_empty(record.get('detection_reviewed_at')),
+                "detection_source_sha256": _string_or_empty(record.get('detection_source_sha256')),
                 "updated_at": _string_or_empty(record.get("updated_at")),
             })
 
@@ -677,6 +768,51 @@ class Transactions:
             WORK_ORDER_REVIEW_COLUMNS,
         )
 
+    def _load_evidence_lead_statuses(self, workbook):
+        return self._load_records_sheet(
+            workbook,
+            "Evidence Leads",
+            EVIDENCE_LEAD_COLUMNS,
+        )
+
+    def get_evidence_leads(self, item_id):
+        target = str(item_id or "").strip()
+        if not target:
+            return {}
+        return {
+            str(row.get("lead_key") or ""): dict(row)
+            for row in getattr(self, "evidence_lead_statuses", []) or []
+            if str(row.get("item_id") or "").strip() == target and row.get("lead_key")
+        }
+
+    def set_evidence_lead(self, item_id, lead_key, lead_label, status, note=""):
+        target_item = str(item_id or "").strip()
+        target_key = str(lead_key or "").strip()
+        allowed = {"", "found", "not_available", "ask_cpa"}
+        clean_status = str(status or "").strip().lower()
+        if not target_item or not target_key or clean_status not in allowed:
+            raise ValueError("Invalid evidence lead update.")
+        existing = list(getattr(self, "evidence_lead_statuses", []) or [])
+        updated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        record = {
+            "item_id": target_item,
+            "lead_key": target_key,
+            "lead_label": str(lead_label or target_key).strip(),
+            "status": clean_status,
+            "note": str(note or "").strip(),
+            "updated_at": updated_at,
+        }
+        replaced = False
+        for idx, row in enumerate(existing):
+            if str(row.get("item_id") or "").strip() == target_item and str(row.get("lead_key") or "").strip() == target_key:
+                existing[idx] = record
+                replaced = True
+                break
+        if not replaced:
+            existing.append(record)
+        self.evidence_lead_statuses = existing
+        return record
+
     def _load_tax_year_records(self, workbook):
         if 'Tax Year Records' not in workbook.sheetnames:
             return []
@@ -706,6 +842,10 @@ class Transactions:
                 "reported_cost_basis": _float_or_none(row.get("reported_cost_basis")),
                 "reported_gain_loss": _float_or_none(row.get("reported_gain_loss")),
                 "tax_paid": _float_or_none(row.get("tax_paid")),
+                "totals_scope": _string_or_empty(row.get('totals_scope')) or 'unconfirmed',
+                "reported_short_gain_loss": _float_or_none(row.get('reported_short_gain_loss')),
+                "reported_long_gain_loss": _float_or_none(row.get('reported_long_gain_loss')),
+                "tax_paid_scope": _string_or_empty(row.get('tax_paid_scope')) or 'unconfirmed',
                 "filing_status": _string_or_empty(row.get("filing_status")) or "Filed",
                 "evidence_reference": _string_or_empty(row.get("evidence_reference")),
                 "notes": _string_or_empty(row.get("notes")),
@@ -723,10 +863,11 @@ class Transactions:
 
         return None
 
-    def set_import_warning_review(self, warning, decision="", note=""):
+    def set_import_warning_review(self, warning, decision="", note="", confirmed_receive_uid=""):
         warning = str(warning or "")
         record = {
             "warning": warning,
+            "confirmed_receive_uid": str(confirmed_receive_uid or ""),
             "decision": str(decision or "").strip(),
             "note": str(note or "").strip(),
             "updated_at": strftime("%Y-%m-%d %H:%M:%S"),
@@ -977,7 +1118,12 @@ class Transactions:
         filing_status="Filed",
         evidence_reference="",
         notes="",
+        totals_scope=None,
+        reported_short_gain_loss=None,
+        reported_long_gain_loss=None,
+        tax_paid_scope=None,
     ):
+        previous = self.get_tax_year_record(year) or {}
         record = {
             "year": int(year),
             "reported_proceeds": _float_or_none(reported_proceeds),
@@ -988,6 +1134,10 @@ class Transactions:
             "evidence_reference": evidence_reference or "",
             "notes": notes or "",
             "updated_at": strftime("%Y-%m-%d %H:%M:%S"),
+            "totals_scope": totals_scope or previous.get('totals_scope', 'unconfirmed'),
+            "reported_short_gain_loss": _float_or_none(reported_short_gain_loss) if reported_short_gain_loss is not None else previous.get('reported_short_gain_loss'),
+            "reported_long_gain_loss": _float_or_none(reported_long_gain_loss) if reported_long_gain_loss is not None else previous.get('reported_long_gain_loss'),
+            "tax_paid_scope": tax_paid_scope or previous.get('tax_paid_scope', 'unconfirmed'),
         }
 
         records = [
@@ -1018,6 +1168,9 @@ class Transactions:
         copy_to_packet=False,
         notes="",
         evidence_id=None,
+        reviewed_facts_json=None,
+        detection_reviewed_at=None,
+        detection_source_sha256=None,
     ):
         if year in (None, ""):
             normalized_year = None
@@ -1040,6 +1193,14 @@ class Transactions:
             "updated_at": strftime("%Y-%m-%d %H:%M:%S"),
         }
 
+        existing = next((item for item in getattr(self, 'tax_evidence_records', [])
+                         if item.get('evidence_id') == record['evidence_id']), {})
+        record['reviewed_facts_json'] = (reviewed_facts_json if reviewed_facts_json is not None
+                                         else existing.get('reviewed_facts_json', ''))
+        for field, value in (('detection_reviewed_at', detection_reviewed_at),
+                             ('detection_source_sha256', detection_source_sha256)):
+            record[field] = value if value is not None else existing.get(field, '')
+
         records = [
             existing
             for existing in getattr(self, "tax_evidence_records", []) or []
@@ -1058,8 +1219,6 @@ class Transactions:
         return record
 
     def save(self, description=None):
-        save_as_filename = os.path.join(_save_dir(), f"saved_{strftime('Y%Y-M%m-D%d_H%H-M%M-S%S')}.xlsx")
-
         # Make sure all transactions are properly updated before saving
         for trans in self.transactions:
             trans.update_linked_transactions()
@@ -1121,41 +1280,47 @@ class Transactions:
             })
         links_df = pd.DataFrame(links_data)
 
-        # Write all data to Excel file with pandas for consistent formatting
-        with pd.ExcelWriter(save_as_filename, engine='xlsxwriter') as writer:
-            trans_df.to_excel(writer, sheet_name="All Transactions")
-            conversion_df.to_excel(writer, sheet_name="Conversions")
-            asset_df.to_excel(writer, sheet_name="Assets")
+        with _revision_paths() as (staged, save_as_filename):
+            with pd.ExcelWriter(staged, engine='xlsxwriter') as writer:
+                trans_df.to_excel(writer, sheet_name="All Transactions")
+                conversion_df.to_excel(writer, sheet_name="Conversions")
+                asset_df.to_excel(writer, sheet_name="Assets")
 
-            links_df.to_excel(writer, sheet_name="Links")
-            import_warning_reviews_df.to_excel(writer, sheet_name="Import Warning Reviews", index=False)
-            basis_review_notes_df.to_excel(writer, sheet_name="Basis Review Notes", index=False)
-            tax_year_records_df.to_excel(writer, sheet_name="Tax Year Records", index=False)
-            tax_evidence_records_df.to_excel(writer, sheet_name="Tax Evidence Records", index=False)
-            work_order_reviews_df.to_excel(writer, sheet_name="Work Order Reviews", index=False)
-            import_receipts_df.to_excel(writer, sheet_name="Import Row Receipts", index=False)
+                links_df.to_excel(writer, sheet_name="Links")
+                import_warning_reviews_df.to_excel(writer, sheet_name="Import Warning Reviews", index=False)
+                basis_review_notes_df.to_excel(writer, sheet_name="Basis Review Notes", index=False)
+                tax_year_records_df.to_excel(writer, sheet_name="Tax Year Records", index=False)
+                tax_evidence_records_df.to_excel(writer, sheet_name="Tax Evidence Records", index=False)
+                work_order_reviews_df.to_excel(writer, sheet_name="Work Order Reviews", index=False)
+                if getattr(self, "evidence_lead_statuses", None):
+                    evidence_leads_df = pd.DataFrame(
+                        self.evidence_lead_statuses,
+                        columns=EVIDENCE_LEAD_COLUMNS,
+                    )
+                    evidence_leads_df.to_excel(writer, sheet_name="Evidence Leads", index=False)
+                import_receipts_df.to_excel(writer, sheet_name="Import Row Receipts", index=False)
 
-        # Open file to add description and update revision number
-        workbook = load_workbook(filename=save_as_filename)
+            # Open file to add description and update revision number
+            workbook = load_workbook(filename=staged)
 
-        # Add description sheet
-        sheet = workbook.create_sheet('Description')
-        sheet.cell(row=1, column=1, value=description)
-        revision_num = self.revision_num
-        if revision_num is None:
-            revision_num = 0
-        next_revision_num = revision_num + 1
-        sheet.cell(row=1, column=2, value=next_revision_num)
+            # Add description sheet
+            sheet = workbook.create_sheet('Description')
+            sheet.cell(row=1, column=1, value=description)
+            revision_num = self.revision_num
+            if revision_num is None:
+                revision_num = 0
+            next_revision_num = revision_num + 1
+            sheet.cell(row=1, column=2, value=next_revision_num)
 
-        if getattr(self, 'import_warnings', None):
-            warnings_sheet = workbook.create_sheet('Import Warnings')
-            warnings_sheet.cell(row=1, column=1, value='Warning')
-            for row_num, warning in enumerate(self.import_warnings, start=2):
-                warnings_sheet.cell(row=row_num, column=1, value=warning)
+            if getattr(self, 'import_warnings', None):
+                warnings_sheet = workbook.create_sheet('Import Warnings')
+                warnings_sheet.cell(row=1, column=1, value='Warning')
+                for row_num, warning in enumerate(self.import_warnings, start=2):
+                    warnings_sheet.cell(row=row_num, column=1, value=warning)
 
-        # Save and close
-        workbook.save(save_as_filename)
-        workbook.close()
+            # Save and close
+            workbook.save(staged)
+            workbook.close()
 
         print(f"{'[' + description + ']' if description else ''} Saving to {save_as_filename}")
 
@@ -1185,8 +1350,10 @@ class Transactions:
             ("Readiness status", readiness.get("status", "")),
             ("Summary", readiness.get("summary", "")),
             ("Next action", readiness.get("next_action", "")),
-            ("Generated by", "Gainz local workbook export"),
+            ("Generated by", "BasisTrace local workbook export"),
             ("Important", "Documentation support only. Review source records before filing."),
+            ("Calculation scope", (readiness.get('calculation_scope') or {}).get('status', 'Linked records only')),
+            ("Unlinked sale transactions", (readiness.get('calculation_scope') or {}).get('sales_missing_basis_count', 0)),
         ]
         input_reliability = readiness.get("input_reliability") or {}
         if not input_reliability.get("passed", True):
@@ -1356,6 +1523,7 @@ class Transactions:
             ("input_reliability_status", "Input Reliability"),
             ("source_leg", "Source Leg"),
             ("source_notes", "Source Notes"),
+            ('source_event_type', 'Original Source Event Type'),
         ]
         for column_index, (_field, label) in enumerate(columns, start=1):
             cell = sheet.cell(row=4, column=column_index, value=label)
@@ -1384,7 +1552,7 @@ class Transactions:
         sheet["A1"] = "CALCULATIONS WITHHELD - SOURCE INPUTS NOT RELIABLE"
         sheet["A1"].font = Font(bold=True, size=16)
         sheet["A3"] = (
-            "Gainz did not publish Sales, Gains, or Form 8949 calculation rows because at least "
+            "BasisTrace did not publish Sales, Gains, or Form 8949 calculation rows because at least "
             "one imported source row failed an input-integrity check. Correct or re-import the "
             "source data, then generate a new workbook."
         )
@@ -1406,6 +1574,9 @@ class Transactions:
 
         # Template to use
         workbook = load_workbook(filename=_resource_file('Gainz_Export_Template-DO_NOT_MODIFY.xlsx'))
+        # Do not carry the template editor's identity into a client's workbook.
+        workbook.properties.creator = "BasisTrace"
+        workbook.properties.lastModifiedBy = "BasisTrace"
         self._write_export_status_sheet(workbook, readiness=readiness)
         self._write_cpa_resolution_sheet(workbook)
         self._write_import_economics_sheet(workbook)
@@ -1535,7 +1706,6 @@ class Transactions:
                 workbook.remove(conversions_sheet)
 
 
-            # Gainz Sheet
             column_names = []
             for cell in l_sheet[1]:
                 column_names.append(cell.value)

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="BasisTrace"
+    Manufacturer="BasisTrace"
+    Version="$(var.ProductVersion)"
+    UpgradeCode="8A6A4E6E-5A3B-4E1C-9C64-4821F0B3F8D1"
+    Scope="perUser">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of BasisTrace is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="BasisTraceIcon.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="BasisTraceIcon.ico" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="INSTALLFOLDER" Name="BasisTrace" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="BasisTrace" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="BasisTraceFiles" Directory="INSTALLFOLDER">
+      <Component Id="BasisTraceExe" Guid="*">
+        <File Id="BasisTraceExecutable" Source="$(var.ExePath)" KeyPath="yes" />
+      </Component>
+      <Component Id="BasisTraceReadme" Guid="*">
+        <File Id="ReadmeFile" Source="$(var.ReadmePath)" KeyPath="yes" />
+      </Component>
+      <Component Id="BasisTraceOfflineGuide" Guid="*">
+        <File Id="OfflineGuideFile" Source="$(var.OfflineGuidePath)" KeyPath="yes" />
+      </Component>
+      <Component Id="BasisTraceLicense" Guid="*">
+        <File Id="LicenseFile" Source="$(var.LicensePath)" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="BasisTraceShortcuts" Directory="ApplicationProgramsFolder">
+      <Component Id="StartMenuShortcut" Guid="*">
+        <Shortcut
+          Id="ApplicationStartMenuShortcut"
+          Name="BasisTrace"
+          Description="Private, offline crypto tax reconciliation"
+          Target="[INSTALLFOLDER]BasisTrace.exe"
+          WorkingDirectory="INSTALLFOLDER"
+          Icon="BasisTraceIcon.ico" />
+        <RemoveFolder Id="RemoveApplicationProgramsFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\BasisTrace" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="MainApplication" Title="BasisTrace" Level="1">
+      <ComponentGroupRef Id="BasisTraceFiles" />
+      <ComponentGroupRef Id="BasisTraceShortcuts" />
+    </Feature>
+  </Package>
+</Wix>

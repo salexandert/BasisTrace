@@ -2,13 +2,13 @@
 {% set current_path = request.path %}
 {% set guided_mode = current_path.startswith('/home') or request.args.get('guided') in ['1', 'true', 'yes'] or current_path.startswith('/export/review_queue') %}
 <div class="logo">
-  <a href="{{ url_for('home_blueprint.index') }}" class="simple-text logo-mini" aria-label="Gainz dashboard">
+  <a href="{{ url_for('home_blueprint.index') }}" class="simple-text logo-mini" aria-label="BasisTrace dashboard">
     <div class="logo-image-small">
-      <img src="{{ url_for('static', filename='/assets/img/gainz_logo.jpg') }}" alt="Gainz logo">
+      <img src="{{ url_for('static', filename='/assets/img/gainz_logo.jpg') }}" alt="BasisTrace logo">
     </div>
   </a>
   <a href="{{ url_for('home_blueprint.index') }}" class="simple-text logo-normal">
-    Gainz!
+    BasisTrace
   </a>
 </div>
 <div class="sidebar-wrapper">
@@ -29,6 +29,12 @@
       <a href="{{ url_for('holdings_accounting_blueprint.holdings_accounting') }}" {% if current_path.startswith('/holdings_accounting') %}aria-current="page"{% endif %}>
         <i class="nc-icon nc-ruler-pencil" aria-hidden="true"></i>
         <p>Reconcile</p>
+      </a>
+    </li>
+    <li class="{% if current_path.startswith('/results') %}active{% endif %}">
+      <a href="{{ url_for('results_blueprint.index') }}" {% if current_path.startswith('/results') %}aria-current="page"{% endif %}>
+        <i class="nc-icon nc-single-copy-04" aria-hidden="true"></i>
+        <p>Results</p>
       </a>
     </li>
     <li class="{% if current_path.startswith('/tax_filing_review') %}active{% endif %}">
@@ -61,7 +67,7 @@
     <li class="{% if current_path.startswith('/stats') %}active{% endif %}">
       <a href="{{ url_for('stats_blueprint.index') }}" {% if current_path.startswith('/stats') %}aria-current="page"{% endif %}>
         <i class="nc-icon nc-chart-bar-32" aria-hidden="true"></i>
-        <p>Stats & Charts</p>
+        <p>Portfolio Review</p>
       </a>
     </li>
     <li class="{% if current_path.startswith('/model') %}active{% endif %}">

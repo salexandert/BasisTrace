@@ -5,9 +5,14 @@ import unittest
 from pathlib import Path
 
 import transactions as transactions_module
+from unittest.mock import patch
 from app.auto_link.routes import _preview_auto_link_failures
 from app.model.routes import _model_sale_payload
 from app.services.auto_link_service import AutoLinkService
+from app.services.holdings_performance_service import (
+    fetch_coinbase_usd_prices,
+    get_holdings_performance_summary,
+)
 from app.services.tax_evidence_service import (
     classify_tax_evidence,
     get_tax_evidence_inventory_summary,
@@ -60,6 +65,34 @@ def empty_transactions():
 
 
 class TransactionsEngineTests(unittest.TestCase):
+    def test_failed_revision_write_leaves_only_the_prior_save(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(transactions_module, 'basedir', folder):
+            case = Transactions()
+            prior = Path(case.save('Before import'))
+            original = prior.read_bytes()
+            with patch.object(Workbook, 'save', side_effect=OSError('disk full')):
+                with self.assertRaisesRegex(OSError, 'disk full'):
+                    case.save('Failed import')
+            self.assertEqual([prior], list(prior.parent.iterdir()))
+            self.assertEqual(original, prior.read_bytes())
+            self.assertEqual(str(prior), Transactions().view)
+
+    def test_two_decisions_in_one_second_preserve_both_revisions(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            transactions_module, 'basedir', folder
+        ), patch.object(transactions_module, 'strftime', return_value='Y2026-M12-D01_H10-M00-S00'):
+            case = Transactions()
+            first = Path(case.save('First decision'))
+            original = first.read_bytes()
+            second = Path(case.save('Second decision'))
+            self.assertNotEqual(first, second)
+            self.assertEqual(original, first.read_bytes())
+            os.utime(second, ns=(first.stat().st_atime_ns, first.stat().st_mtime_ns))
+            reopened = Transactions()
+            self.assertEqual(['First decision', 'Second decision'],
+                             [save['description'] for save in reopened.saves])
+            self.assertEqual(str(second), reopened.view)
+
     def test_default_load_uses_most_recent_save_not_highest_revision(self):
         original_basedir = transactions_module.basedir
         original_load = Transactions.load
@@ -132,6 +165,35 @@ class TransactionsEngineTests(unittest.TestCase):
             save_path = Path(save_path)
             self.assertEqual(data_dir / "saves", save_path.parent)
             self.assertTrue(save_path.is_file())
+
+    def test_market_price_snapshot_round_trips_through_revision_save(self):
+        original_basedir = transactions_module.basedir
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            transactions = empty_transactions()
+            transactions.transactions = [
+                Buy("BTC", 0.777, datetime.datetime(2024, 1, 1), 20000, "exchange.csv")
+            ]
+            transactions.set_holdings("BTC", 0.777)
+            transactions.set_market_price(
+                "BTC",
+                60000,
+                "2026-08-29T12:00:00Z",
+                "User-entered current price",
+            )
+
+            try:
+                transactions_module.basedir = temp_dir
+                save_path = Transactions.save(transactions, "Current holdings estimate")
+                restored = Transactions.__new__(Transactions)
+                restored.transactions = restored.load(save_path)
+            finally:
+                transactions_module.basedir = original_basedir
+
+            snapshot = restored.get_market_price("BTC")
+            self.assertEqual(60000, snapshot["price_usd"])
+            self.assertEqual("2026-08-29T12:00:00Z", snapshot["as_of"])
+            self.assertEqual("User-entered current price", snapshot["source"])
 
     def test_assets_excludes_fiat_symbols_but_keeps_transactions(self):
         transactions = empty_transactions()
@@ -236,6 +298,128 @@ class TransactionsEngineTests(unittest.TestCase):
         self.assertEqual("$60.00", chart["points"][0]["cost_basis"])
         self.assertEqual("$180.00", chart["points"][0]["current_value"])
         self.assertEqual(200, chart["points"][1]["y"])
+
+    def test_holdings_performance_separates_supported_and_unknown_basis(self):
+        transactions = empty_transactions()
+        transactions.set_holdings("BTC", 0.777)
+        transactions.set_market_price(
+            "BTC",
+            60000,
+            datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "User-entered current price",
+        )
+        transactions.transactions = [
+            Buy("BTC", 0.5, datetime.datetime(2024, 1, 1), 20000, "exchange.csv"),
+            Receive("BTC", 0.277, datetime.datetime(2024, 2, 1), "wallet.csv", 0),
+        ]
+
+        summary = get_holdings_performance_summary(transactions)
+        row = summary["rows"][0]
+
+        self.assertEqual(46620, row["estimated_market_value"])
+        self.assertEqual(0.5, row["supported_quantity"])
+        self.assertEqual(10000, row["supported_basis"])
+        self.assertAlmostEqual(0.277, row["unsupported_quantity"])
+        self.assertEqual(20000, row["supported_gain_loss"])
+        self.assertEqual(36620, row["conservative_gain_estimate"])
+        self.assertIn("declared 0.777 BTC is worth about $46,620.00", row["summary"])
+        self.assertEqual(1, summary["assets_with_unknown_basis"])
+
+    def test_holdings_performance_uses_latest_imported_price_without_calling_it_live(self):
+        transactions = empty_transactions()
+        transactions.set_holdings("ETH", 1)
+        transactions.transactions = [
+            Buy("ETH", 1, datetime.datetime(2024, 1, 1), 1000, "older.csv"),
+            Sell("ETH", 0.25, datetime.datetime(2024, 3, 1), 2000, "latest.csv"),
+        ]
+
+        summary = get_holdings_performance_summary(transactions)
+        row = summary["rows"][0]
+
+        self.assertEqual(2000, row["current_price"])
+        self.assertEqual("imported", row["price_kind"])
+        self.assertEqual("Latest imported price (not live)", row["price_label"])
+        self.assertTrue(row["price_needs_update"])
+        self.assertEqual(1, summary["imported_price_assets"])
+        self.assertIsNone(row["estimated_market_value"])
+        self.assertEqual(2000, row["reference_market_value"])
+        self.assertEqual(0, summary["priced_asset_count"])
+        self.assertIn("not treating this as today's value", row["summary"])
+
+    def test_holdings_performance_excludes_blocking_lots_from_supported_basis(self):
+        transactions = empty_transactions()
+        transactions.set_holdings("BTC", 1)
+        transactions.set_market_price(
+            "BTC",
+            50000,
+            datetime.date.today().isoformat(),
+            "User-entered current price",
+        )
+        blocked_buy = Buy("BTC", 1, datetime.datetime(2024, 1, 1), 10000, "bad.csv")
+        blocked_buy.input_reliability_status = "BLOCKING"
+        transactions.transactions = [blocked_buy]
+
+        row = get_holdings_performance_summary(transactions)["rows"][0]
+
+        self.assertIsNone(row["supported_basis"])
+        self.assertIn('Withheld', row['supported_basis_display'])
+        self.assertEqual(0, row["supported_quantity"])
+        self.assertEqual(1, row["unsupported_quantity"])
+        self.assertIsNone(row["conservative_gain_estimate"])
+        self.assertEqual(50000, row['estimated_market_value'])
+
+    def test_holdings_performance_includes_preserved_buy_fee_in_supported_cost(self):
+        transactions = empty_transactions()
+        transactions.set_holdings("BTC", 0.5)
+        transactions.set_market_price("BTC", 60000, datetime.date.today().isoformat(), "User-entered current price")
+        buy = Buy("BTC", 0.5, datetime.datetime(2024, 1, 1), 20000, "exchange.csv")
+        buy.set_economics(fee=50, gross_usd_total=10000, net_usd_total=10050)
+        transactions.transactions = [buy]
+
+        row = get_holdings_performance_summary(transactions)["rows"][0]
+
+        self.assertEqual(10050, row["supported_basis"])
+        self.assertEqual(19950, row["supported_gain_loss"])
+        self.assertEqual(19950, row["conservative_gain_estimate"])
+
+    def test_holdings_performance_does_not_treat_receive_spot_as_proven_cost(self):
+        transactions = empty_transactions()
+        transactions.set_holdings("ETH", 1)
+        transactions.set_market_price("ETH", 2000, datetime.date.today().isoformat(), "User-entered current price")
+        transactions.transactions = [
+            Receive("ETH", 1, datetime.datetime(2024, 1, 1), "wallet.csv", 1000)
+        ]
+
+        row = get_holdings_performance_summary(transactions)["rows"][0]
+
+        self.assertEqual(0, row["supported_basis"])
+        self.assertEqual(0, row["supported_quantity"])
+        self.assertEqual(1, row["unsupported_quantity"])
+        self.assertEqual(2000, row["conservative_gain_estimate"])
+
+    def test_coinbase_price_lookup_sends_symbol_only_and_reads_ticker(self):
+        calls = []
+
+        class Response:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"price": "61234.56", "time": "2026-08-29T12:00:00Z"}
+
+        def fake_get(url, headers, timeout):
+            calls.append((url, headers, timeout))
+            return Response()
+
+        prices, errors = fetch_coinbase_usd_prices(["BTC"], request_get=fake_get)
+
+        self.assertEqual({}, errors)
+        self.assertEqual(61234.56, prices["BTC"]["price_usd"])
+        self.assertEqual(
+            "https://api.exchange.coinbase.com/products/BTC-USD/ticker",
+            calls[0][0],
+        )
+        self.assertNotIn("quantity", calls[0][0])
 
     def test_multi_asset_holdings_reconciliation_includes_all_crypto_assets(self):
         transactions = empty_transactions()
@@ -418,6 +602,7 @@ class TransactionsEngineTests(unittest.TestCase):
             evidence_type=classify_tax_evidence("2023_payment_confirmation.pdf"),
             evidence_label="2023_payment_confirmation.pdf",
         )
+        transactions.set_tax_evidence_record(year=2023, evidence_type='form_8949', evidence_label='Synthetic filed Form 8949')
         transactions.set_tax_evidence_record(
             year=2022,
             evidence_type=classify_tax_evidence("2022_crypto_tax_workbook.xlsx"),
@@ -443,7 +628,7 @@ class TransactionsEngineTests(unittest.TestCase):
         self.assertEqual("Return found, crypto totals not found", statuses[2020])
         self.assertEqual("Estimate only", statuses[2025])
         self.assertEqual(3, inventory["metrics"]["years_needing_review"])
-        needs_by_year = {row["year"]: row["what_gainz_needs"] for row in inventory["rows"]}
+        needs_by_year = {row["year"]: row["what_basistrace_needs"] for row in inventory["rows"]}
         self.assertIn("2022: upload/record the filed return PDF", needs_by_year[2022])
 
     def test_suggested_filed_totals_extracts_reviewable_values_from_csv(self):
@@ -470,7 +655,7 @@ class TransactionsEngineTests(unittest.TestCase):
         self.assertEqual(300.0, suggestion["reported_proceeds"])
         self.assertEqual(100.0, suggestion["reported_cost_basis"])
         self.assertEqual(200.0, suggestion["reported_gain_loss"])
-        self.assertEqual(25.0, suggestion["tax_paid"])
+        self.assertIsNone(suggestion["tax_paid"])
         self.assertEqual("High", suggestion["confidence"])
 
     def test_suggested_filed_totals_deduplicates_repeated_conflict_notes(self):
@@ -540,7 +725,7 @@ class TransactionsEngineTests(unittest.TestCase):
         readiness = get_audit_readiness_summary(transactions)
 
         self.assertIn(
-            "1 import warning reviewed but still blocking: Sold, spent, or paid to someone.",
+            "1 import warning reviewed but still blocking: Left my ownership; value still needed.",
             readiness["warnings"],
         )
         self.assertNotIn("Choose review decisions for 1 import warning.", readiness["warnings"])
@@ -554,7 +739,7 @@ class TransactionsEngineTests(unittest.TestCase):
         self.assertTrue(checklist["Import warning decisions recorded"]["complete"])
         self.assertFalse(checklist["Import warning blockers resolved"]["complete"])
         self.assertIn(
-            "Sold, spent, or paid to someone",
+            "Left my ownership; value still needed",
             checklist["Import warning blockers resolved"]["detail"],
         )
 
@@ -590,8 +775,8 @@ class TransactionsEngineTests(unittest.TestCase):
                     {
                         "year": 2022,
                         "status": "Workbook totals found, filed return missing",
-                        "what_gainz_found": "Workbook found.",
-                        "what_gainz_needs": "Upload filed return.",
+                        "what_basistrace_found": "Workbook found.",
+                        "what_basistrace_needs": "Upload filed return.",
                     },
                 ],
             },
@@ -600,7 +785,7 @@ class TransactionsEngineTests(unittest.TestCase):
                     "source": "cash_app_report.csv",
                     "issue": "$0 USD spot price",
                     "decision": "needs_manual_usd_value",
-                    "decision_label": "Sold, spent, or paid to someone",
+                    "decision_label": "Left my ownership; value still needed",
                     "next_action": "Map USD value.",
                 },
             ],
@@ -615,8 +800,8 @@ class TransactionsEngineTests(unittest.TestCase):
         self.assertEqual(20, rows[1]["priority"])
         self.assertTrue(rows[0]["priority_label"].startswith("P1"))
         self.assertTrue(rows[-1]["priority_label"].startswith("P5"))
-        self.assertIn("Blocker type", rows[0]["what_gainz_knows"][0])
-        self.assertTrue(rows[0]["what_gainz_does_not_know"])
+        self.assertIn("Blocker type", rows[0]["what_basistrace_knows"][0])
+        self.assertTrue(rows[0]["what_basistrace_does_not_know"])
         self.assertIn("Missing acquisition before sale.", rows[0]["likely_explanations"])
         self.assertTrue(rows[0]["evidence_to_look_for"])
         self.assertTrue(rows[0]["plain_language_questions"])
@@ -759,7 +944,7 @@ class TransactionsEngineTests(unittest.TestCase):
         self.assertEqual("Needs research", alignment["rows"][0]["status"])
         self.assertEqual(0, alignment["metrics"]["declared_years"])
         self.assertEqual("Needs research", evidence_inventory["rows"][0]["status"])
-        self.assertIn("needs research", evidence_inventory["rows"][0]["what_gainz_found"])
+        self.assertIn("needs research", evidence_inventory["rows"][0]["what_basistrace_found"])
 
     def test_tax_year_records_round_trip_through_save_file(self):
         original_basedir = transactions_module.basedir
@@ -944,6 +1129,7 @@ class TransactionsEngineTests(unittest.TestCase):
         sell.link_transaction(buy, 0.25)
         transactions.transactions = [buy, sell]
         transactions.set_holdings("BTC", 0.75)
+        transactions.set_tax_evidence_record(year=2024, evidence_type='form_8949', evidence_label='Synthetic filed Form 8949')
         transactions.set_tax_year_record(
             2024,
             reported_proceeds=75,
@@ -1132,6 +1318,45 @@ class TransactionsEngineTests(unittest.TestCase):
         self.assertEqual("0.5", fifo["summary"]["quantity_display"])
         self.assertEqual("$125.00", fifo["summary"]["cost_basis_display"])
         self.assertEqual("$25.00", fifo["summary"]["gain_loss_display"])
+        self.assertEqual("0.5", payload["declared_holdings"])
+        self.assertEqual("0.5", payload["supported_quantity"])
+        self.assertEqual("0.5", payload["available_quantity"])
+
+    def test_model_sell_rejects_quantity_above_declared_holdings(self):
+        transactions = empty_transactions()
+        transactions.transactions = [
+            Buy("BTC", 1, datetime.datetime(2021, 1, 1), 250, "buy-source")
+        ]
+        transactions.set_holdings("BTC", 0.5)
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "modeled sale of 0.75 BTC exceeds your declared holdings of 0.5 BTC",
+        ):
+            _model_sale_payload(
+                transactions,
+                "BTC",
+                sale_usd_spot=300,
+                quantity=0.75,
+            )
+
+    def test_model_sell_rejects_quantity_above_supported_lots(self):
+        transactions = empty_transactions()
+        transactions.transactions = [
+            Buy("BTC", 1, datetime.datetime(2021, 1, 1), 250, "buy-source")
+        ]
+        transactions.set_holdings("BTC", 2)
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "fully model only 1 BTC with the current acquisition lots",
+        ):
+            _model_sale_payload(
+                transactions,
+                "BTC",
+                sale_usd_spot=300,
+                quantity=1.5,
+            )
 
     def test_min_gain_auto_link_uses_highest_cost_basis(self):
         transactions = empty_transactions()
