@@ -1,5 +1,5 @@
 {
-  "version": "0.2.54",
+  "version": "0.2.55",
   "generated_date": "2026-12-25",
   "sha256": "e591db5c51a0dc1270f306c8186d1bd88f6bc6acaa5ece26553e5c4ed3572a06",
   "scenario": "Synthetic partial-basis BTC sale with a fee-inclusive Coinbase import, documented FIFO basis first, and an exact professional-directed conservative treatment for the unsupported remainder.",
