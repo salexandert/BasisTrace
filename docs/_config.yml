@@ -3,14 +3,14 @@ brand_name: BasisTrace
 description: Private, offline crypto tax reconciliation. Trace missing cost basis, reconcile uncertain transactions, and prepare an evidence-backed packet for your CPA.
 url: https://basistrace.app
 baseurl: ""
-version: 0.2.52
+version: 0.2.53
 stable_version: 0.2.51
-pilot_version: 0.2.52
+pilot_version: 0.2.53
 github_url: "https://github.com/salexandert/BasisTrace?utm_source=basistrace.app&utm_medium=website&utm_campaign=site_nav"
-download_url: https://github.com/salexandert/BasisTrace/releases/download/pilot-v0.2.52/Gainz-Windows.zip
-checksum_url: https://github.com/salexandert/BasisTrace/releases/download/pilot-v0.2.52/Gainz-Windows.zip.sha256
-macos_download_url: https://github.com/salexandert/BasisTrace/releases/download/pilot-v0.2.52/Gainz-macOS.zip
-macos_checksum_url: https://github.com/salexandert/BasisTrace/releases/download/pilot-v0.2.52/Gainz-macOS.zip.sha256
+download_url: https://github.com/salexandert/BasisTrace/releases/download/pilot-v0.2.53/BasisTrace-Windows.zip
+checksum_url: https://github.com/salexandert/BasisTrace/releases/download/pilot-v0.2.53/BasisTrace-Windows.zip.sha256
+macos_download_url: https://github.com/salexandert/BasisTrace/releases/download/pilot-v0.2.53/BasisTrace-macOS.zip
+macos_checksum_url: https://github.com/salexandert/BasisTrace/releases/download/pilot-v0.2.53/BasisTrace-macOS.zip.sha256
 stable_download_url: https://github.com/salexandert/BasisTrace/releases/download/v0.2.51/Gainz-Windows.zip
 stable_checksum_url: https://github.com/salexandert/BasisTrace/releases/download/v0.2.51/Gainz-Windows.zip.sha256
 stable_macos_download_url: https://github.com/salexandert/BasisTrace/releases/download/v0.2.51/Gainz-macOS.zip
