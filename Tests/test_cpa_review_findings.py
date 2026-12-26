@@ -32,9 +32,13 @@ def test_rebrand_docs_packaging_and_offline_error_pages():
     assert "We track these errors automatically" not in (
         REPO_ROOT / "app/base/templates/errors/page_500.html"
     ).read_text(encoding="utf-8")
-    spec = (REPO_ROOT / "Gainz.spec").read_text(encoding="utf-8")
-    assert "name='BasisTrace'" in spec
-    assert "C:/Development/Gainz" not in spec
+    assert "--name BasisTrace" in (REPO_ROOT / "scripts/build_windows_exe.ps1").read_text(encoding="utf-8")
+    assert "--name BasisTrace" in (REPO_ROOT / "scripts/build_macos_app.sh").read_text(encoding="utf-8")
+    spec_path = REPO_ROOT / "Gainz.spec"
+    if spec_path.is_file():
+        spec = spec_path.read_text(encoding="utf-8")
+        assert "name='BasisTrace'" in spec
+        assert "C:/Development/Gainz" not in spec
     assert (REPO_ROOT / "packaging/BasisTrace.wxs").is_file()
     assert (REPO_ROOT / "packaging/macos_entitlements.plist").is_file()
 
