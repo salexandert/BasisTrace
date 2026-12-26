@@ -1,6 +1,9 @@
 Suggested GitHub repository topics:
 
+basistrace
 crypto-tax
+crypto-tax-reconciliation
+bitcoin-tax
 cost-basis
 tax-reconciliation
 offline-first
