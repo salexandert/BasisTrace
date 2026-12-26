@@ -102,9 +102,73 @@ def test_2a_folder_overlap_parity_existing_source_and_order_independence(tmp_pat
     assert mixed["files"][0]["status"] == "Already imported in this case"
     assert "Possible overlap with existing" in mixed["files"][1]["status"]
     assert "token" not in mixed["files"][1]
+    assert mixed["files"][1]["source_rows"] == 2
+    assert mixed["files"][1]["outgoing"] == 0
+    assert mixed["files"][1]["incoming"] == 0
     assert mixed["files"][2]["status"] == "Ready"
     # Cancel (no tokens committed) leaves revision unchanged
     assert case_seq.revision_num == rev_before
+
+
+def test_2a_disjoint_asset_same_provider_not_blocked_and_overlap_keeps_row_counts(tmp_path):
+    cb_bch = _make_coinbase_standard_csv([
+        "2021-03-15T12:00:00Z,Buy,BCH,0.20,USD,125.00,25.00,25.50,0.50,Synthetic BCH buy\n",
+        "2024-02-01T12:00:00Z,Sell,BCH,0.50,USD,1000.00,500.00,495.00,5.00,Synthetic BCH sell\n",
+    ])
+    cb_xrp_raw = (
+        "Timestamp,Transaction Type,Transaction ID,Asset Acquired,"
+        "Quantity Acquired (Bought; Received; etc),Cost Basis (incl. fees and/or spread) (USD),"
+        "Asset Disposed (Sold; Sent; etc),Quantity Disposed,Proceeds (excl. fees and/or spread) (USD),Notes\n"
+        "2023-12-01 09:59:56 UTC,Send,syn-xrp-out,,,,XRP,2.25,12.34,Synthetic XRP send\n"
+    ).encode("utf-8")
+    cb_bch_alt = _make_coinbase_standard_csv([
+        "2023-06-01T12:00:00Z,Buy,BCH,0.10,USD,150.00,15.00,15.25,0.25,Overlapping BCH export\n",
+    ])
+
+    # Existing BCH span (2021-2024) must NOT block disjoint XRP raw Send (2023-12-01)
+    case = empty_transactions()
+    prev = folder_review([_file_storage("coinbase_bch.csv", cb_bch)], [], case, str(tmp_path / "u1"), "secret")
+    folder_review(
+        [_file_storage("coinbase_bch.csv", cb_bch)],
+        [prev["files"][0]["token"]],
+        case,
+        str(tmp_path / "u1"),
+        "secret",
+    )
+    res_existing = folder_review(
+        [_file_storage("coinbase_xrp.csv", cb_xrp_raw), _file_storage("coinbase_bch_alt.csv", cb_bch_alt)],
+        [],
+        case,
+        str(tmp_path / "u1"),
+        "secret",
+    )
+    xrp_item, bch_alt_item = res_existing["files"]
+    assert xrp_item["status"] == "Ready"
+    assert "token" in xrp_item
+    assert (xrp_item["source_rows"], xrp_item["outgoing"], xrp_item["incoming"]) == (1, 1, 0)
+    assert "Possible overlap with existing" in bch_alt_item["status"]
+    assert "token" not in bch_alt_item
+    assert (bch_alt_item["source_rows"], bch_alt_item["outgoing"], bch_alt_item["incoming"]) == (1, 0, 0)
+
+    # In-batch parity: BCH + XRP raw stays Ready for both; overlapping BCH keeps row counts
+    case_batch = empty_transactions()
+    res_batch = folder_review(
+        [
+            _file_storage("coinbase_bch.csv", cb_bch),
+            _file_storage("coinbase_xrp.csv", cb_xrp_raw),
+            _file_storage("coinbase_bch_alt.csv", cb_bch_alt),
+        ],
+        [],
+        case_batch,
+        str(tmp_path / "u2"),
+        "secret",
+    )
+    bch_b, xrp_b, bch_alt_b = res_batch["files"]
+    assert bch_b["status"] == "Ready"
+    assert xrp_b["status"] == "Ready"
+    assert (xrp_b["source_rows"], xrp_b["outgoing"], xrp_b["incoming"]) == (1, 1, 0)
+    assert "Possible overlap" in bch_alt_b["status"]
+    assert (bch_alt_b["source_rows"], bch_alt_b["outgoing"], bch_alt_b["incoming"]) == (1, 0, 0)
 
 
 def test_2a_legacy_workpaper_csv_routed_as_evidence(tmp_path):

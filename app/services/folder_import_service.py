@@ -173,6 +173,12 @@ def _ranges_overlap(bounds_a, bounds_b):
     return bounds_a[0] <= bounds_b[1] and bounds_b[0] <= bounds_a[1]
 
 
+def _assets_overlap(assets_a, assets_b):
+    if not assets_a or not assets_b:
+        return True
+    return bool(assets_a & assets_b)
+
+
 def _overlap_rank(entry):
     info = entry['info']
     fmt = str(info.get('source') or '').strip().lower()
@@ -231,7 +237,7 @@ def _existing_source_profiles(case):
             if key and key not in receipt_fmts:
                 receipt_fmts[key] = fmt
 
-    by_source = defaultdict(lambda: {'dates': [], 'keys': Counter(), 'fmt': ''})
+    by_source = defaultdict(lambda: {'dates': [], 'keys': Counter(), 'assets': set(), 'fmt': ''})
     for tx in getattr(case, 'transactions', []) or []:
         src = str(getattr(tx, 'source', '') or '')
         if not src:
@@ -239,6 +245,9 @@ def _existing_source_profiles(case):
         profile = by_source[src]
         if not profile['fmt']:
             profile['fmt'] = receipt_fmts.get(src) or receipt_fmts.get(Path(src).name, '')
+        sym = str(getattr(tx, 'symbol', '') or '').strip().upper()
+        if sym:
+            profile['assets'].add(sym)
         ts = getattr(tx, 'time_stamp', None)
         if ts is not None:
             profile['dates'].append(ts.date())
@@ -257,6 +266,7 @@ def _existing_source_profiles(case):
             'family': family,
             'bounds': (min(data['dates']), max(data['dates'])),
             'keys': data['keys'],
+            'assets': data['assets'],
         })
     return profiles
 
@@ -274,7 +284,12 @@ def _mark_overlapping_existing_sources(entries, case):
         if not family or not bounds:
             continue
         match = next(
-            (p for p in profiles if p['family'] == family and _ranges_overlap(bounds, p['bounds'])),
+            (
+                p for p in profiles
+                if p['family'] == family
+                and _ranges_overlap(bounds, p['bounds'])
+                and _assets_overlap(entry.get('assets'), p.get('assets'))
+            ),
             None,
         )
         if match is None:
@@ -282,10 +297,14 @@ def _mark_overlapping_existing_sources(entries, case):
         candidate_keys = entry.get('event_keys') or Counter()
         coincidences = sum(min(count, match['keys'].get(k, 0)) for k, count in candidate_keys.items())
         existing_label = match['label']
+        prev_info = entry['info']
         entry['info'] = {
-            'source': entry['info'].get('source'),
-            'rows': entry['info'].get('rows'),
-            'coverage': entry['info'].get('coverage'),
+            'source': prev_info.get('source'),
+            'rows': prev_info.get('rows'),
+            'source_rows': prev_info.get('source_rows'),
+            'outgoing': prev_info.get('outgoing'),
+            'incoming': prev_info.get('incoming'),
+            'coverage': prev_info.get('coverage'),
             'status': f"Possible overlap with existing {existing_label}",
             'overlap_with': existing_label,
             'candidate_coincidences': coincidences,
@@ -319,15 +338,23 @@ def _mark_overlapping_batch_files(candidates):
         for entry in ordered:
             bounds = _coverage_bounds(entry['info'].get('coverage'))
             primary = next(
-                (item for item in kept if _ranges_overlap(bounds, _coverage_bounds(item['info'].get('coverage')))),
+                (
+                    item for item in kept
+                    if _ranges_overlap(bounds, _coverage_bounds(item['info'].get('coverage')))
+                    and _assets_overlap(entry.get('assets'), item.get('assets'))
+                ),
                 None,
             )
             if primary is not None:
                 primary_name = primary['name']
+                prev_info = entry['info']
                 entry['info'] = {
-                    'source': entry['info'].get('source'),
-                    'rows': entry['info'].get('rows'),
-                    'coverage': entry['info'].get('coverage'),
+                    'source': prev_info.get('source'),
+                    'rows': prev_info.get('rows'),
+                    'source_rows': prev_info.get('source_rows'),
+                    'outgoing': prev_info.get('outgoing'),
+                    'incoming': prev_info.get('incoming'),
+                    'coverage': prev_info.get('coverage'),
                     'status': f"Possible overlap with {primary_name} in this batch",
                     'overlap_with': primary_name,
                     'reason': (
@@ -473,6 +500,11 @@ def folder_review(files, tokens, case, destination, secret):
                         )
                         if k is not None
                     )
+                    entry['assets'] = {
+                        str(getattr(t, 'symbol', '') or '').strip().upper()
+                        for t in candidate.transactions
+                        if str(t.source) == str(path) and str(getattr(t, 'symbol', '') or '').strip()
+                    }
             entries.append(entry)
 
         overlap_warnings = _mark_overlapping_existing_sources(entries, case)
