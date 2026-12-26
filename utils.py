@@ -811,8 +811,8 @@ def _missing_filed_total_records(tax_alignment, tax_evidence_inventory=None):
                 "status": row["status"],
                 "status_class": row["status_class"],
                 "message": row["next_action"],
-                "what_gainz_found": row["what_gainz_found"],
-                "what_gainz_needs": row["what_gainz_needs"],
+                "what_basistrace_found": row.get("what_basistrace_found") or row.get("what_gainz_found", ""),
+                "what_basistrace_needs": row.get("what_basistrace_needs") or row.get("what_gainz_needs", ""),
             }
             for row in tax_evidence_inventory["review_rows"]
         ]

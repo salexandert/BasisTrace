@@ -3793,7 +3793,7 @@ class ImportAndExportTests(unittest.TestCase):
             self.assertIn("item_id", work_order_rows[0])
             self.assertIn("review_decision", work_order_rows[0])
             self.assertIn("cpa_question", work_order_rows[0])
-            self.assertIn("what_gainz_knows", work_order_rows[0])
+            self.assertIn("what_basistrace_knows", work_order_rows[0])
 
             with open(packet_path / "01_reports" / "unknown_gap_memos.csv", newline="", encoding="utf-8") as file:
                 memo_rows = list(csv.DictReader(file))

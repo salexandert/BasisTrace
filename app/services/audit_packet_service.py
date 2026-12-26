@@ -1049,8 +1049,8 @@ class AuditPacketService:
                     "payment_evidence",
                     "crypto_total_evidence",
                     "status",
-                    "what_gainz_found",
-                    "what_gainz_needs",
+                    "what_basistrace_found",
+                    "what_basistrace_needs",
                     "next_action",
                     "filing_facts",
                 ],
@@ -1064,8 +1064,8 @@ class AuditPacketService:
                     "payment_evidence": row["payment_evidence"],
                     "crypto_total_evidence": row["crypto_total_evidence"],
                     "status": row["status"],
-                    "what_gainz_found": row["what_gainz_found"],
-                    "what_gainz_needs": row["what_gainz_needs"],
+                    "what_basistrace_found": row.get("what_basistrace_found") or row.get("what_gainz_found", ""),
+                    "what_basistrace_needs": row.get("what_basistrace_needs") or row.get("what_gainz_needs", ""),
                     "next_action": row["next_action"],
                     "filing_facts": json.dumps(row.get('filing_facts', {})),
                 })
@@ -1455,8 +1455,8 @@ class AuditPacketService:
             "resolution_status_label",
             "professional_attestation",
             "review_updated_at",
-            "what_gainz_knows",
-            "what_gainz_does_not_know",
+            "what_basistrace_knows",
+            "what_basistrace_does_not_know",
             "likely_explanations",
             "evidence_to_look_for",
             "plain_language_questions",
@@ -1471,8 +1471,8 @@ class AuditPacketService:
                 csv_row["evidence_delivery_status"] = delivery_status
                 csv_row["evidence_packet_path"] = packet_rel
                 for field in (
-                    "what_gainz_knows",
-                    "what_gainz_does_not_know",
+                    "what_basistrace_knows",
+                    "what_basistrace_does_not_know",
                     "likely_explanations",
                     "evidence_to_look_for",
                     "plain_language_questions",

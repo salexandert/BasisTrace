@@ -50,13 +50,13 @@
     <div class="gainz-details-body">
       <dl class="gainz-definition-list">
         <div><dt>Calculated activity</dt><dd>{{ selected_year_row.calculated_totals }}</dd></div>
-        <div><dt>Evidence found</dt><dd>{{ selected_year_row.what_gainz_found }}</dd></div>
+        <div><dt>Evidence found</dt><dd>{{ selected_year_row.what_basistrace_found }}</dd></div>
         <div><dt>Current status</dt><dd>{{ selected_year_row.status }}</dd></div>
         {% if selected_year_row.filing_facts %}
         <div><dt>Federal filing</dt><dd>{{ 'Confirmed by reviewed evidence' if selected_year_row.filing_facts.federal_filing_confirmed else 'Transcript found; confirmation needed' if selected_year_row.filing_facts.federal_transcript_found else 'Not confirmed' }}</dd></div>
         <div><dt>Full return / Form 8949 detail</dt><dd>{{ 'Full return present' if selected_year_row.filing_facts.full_return_present else 'Full return missing' }}; {{ 'Form 8949 present' if selected_year_row.filing_facts.form_8949_detail_present else 'Form 8949 detail missing' }}</dd></div>
         <div><dt>Filed totals scope</dt><dd>{{ selected_year_row.filing_facts.filed_totals_scope }}</dd></div>
-        <div><dt>Next evidence needed</dt><dd>{{ selected_year_row.what_gainz_needs }}</dd></div>
+        <div><dt>Next evidence needed</dt><dd>{{ selected_year_row.what_basistrace_needs }}</dd></div>
         {% endif %}
       </dl>
       {% for fact in selected_year_row.field_provenance %}<p>{{ fact.field_label }}: {{ fact.value }}. {{ fact.scope }}; {{ fact.source_locator }}. Recorded by {{ fact.reviewed_by }}. <a href="{{ url_for('tax_filing_review_blueprint.evidence_facts', evidence_id=fact.evidence_id, guided=1) }}">Review document facts</a></p>{% endfor %}

@@ -689,9 +689,9 @@ def _investigator_profile(row):
     }
 
     return {
-        "what_gainz_knows": known,
+        "what_basistrace_knows": known,
         "why_it_matters": why_by_type.get(blocker_type, "This item should be documented before treating the packet as complete."),
-        "what_gainz_does_not_know": unknowns_by_type.get(blocker_type, generic_unknowns),
+        "what_basistrace_does_not_know": unknowns_by_type.get(blocker_type, generic_unknowns),
         "likely_explanations": explanations_by_type.get(blocker_type, ["No supporting evidence has resolved this item yet."]),
         "evidence_to_look_for": evidence_by_type.get(blocker_type, ["Source records, user notes, or professional review documentation."]),
         "plain_language_questions": questions_by_type.get(blocker_type, ["What do you remember, and what files can support it?"]),
@@ -828,8 +828,8 @@ def reconciliation_work_order_rows(readiness, transactions=None):
         add_row(
             "Tax evidence review",
             year=str(row.get("year", "")),
-            suspected_issue=row.get("what_gainz_found", "") or row.get("message", ""),
-            next_action=row.get("what_gainz_needs", "") or row.get("message", ""),
+            suspected_issue=row.get("what_basistrace_found") or row.get("what_gainz_found", "") or row.get("message", ""),
+            next_action=row.get("what_basistrace_needs") or row.get("what_gainz_needs", "") or row.get("message", ""),
             status=row.get("status", "Open"),
         )
 
@@ -939,7 +939,7 @@ def unresolved_gap_memo_rows(rows):
             "evidence_reference": row.get("evidence_reference", ""),
             "user_memory_notes": row.get("review_note", ""),
             "cpa_question": cpa_question,
-            "what_is_missing": _list_to_text(row.get("what_gainz_does_not_know")),
+            "what_is_missing": _list_to_text(row.get("what_basistrace_does_not_know") or row.get("what_gainz_does_not_know")),
             "why_it_matters": row.get("why_it_matters", ""),
             "files_checked": row.get("source_file", ""),
             "candidate_explanations": _list_to_text(row.get("likely_explanations")),

@@ -26,6 +26,15 @@ from transactions import Transactions
 from date_parsing import parse_gainz_datetime
 from app.services.import_service import ImportService, SourceFilenameConflict
 from app.services.mapping_review_service import MappingReviewError, propose_layout
+from app.services.local_ai_service import (
+    ABSTENTION_MESSAGE,
+    TAX_ADVICE_REFUSAL_MESSAGE,
+    answer_movement_question,
+    get_local_ai_status,
+    is_disallowed_tax_advice_query,
+    propose_unfamiliar_csv_mapping,
+    retrieve_local_guide_excerpts,
+)
 from app.services.auto_link_service import AutoLinkService, public_auto_link_result
 from app.services.import_warning_service import (
     review_category,
@@ -710,6 +719,7 @@ def import_wizard():
         reopened_review=session.pop('guided_reopened_review', False),
         undo_token=session.get('guided_undo_token'),
         guided_sources_complete=guided_sources_complete(transactions),
+        local_ai=get_local_ai_status(),
     )
 
 
@@ -776,6 +786,133 @@ def mapping_preview():
     except Exception:
         return _import_error_response("CSV preview")
     return jsonify({"mapping": analysis})
+
+
+@blueprint.route('/ask_movement', methods=['POST'])
+@login_required
+def ask_movement():
+    data = request.get_json(silent=True) or {}
+    question = str(data.get("question") or "").strip()
+    warning_raw = str(data.get("warning_raw") or "").strip()
+    if not question:
+        return jsonify({
+            "supported": False,
+            "abstained": True,
+            "answer": ABSTENTION_MESSAGE,
+            "citations": [],
+            "guides": [],
+            "mode": "empty",
+        })
+
+    disallowed, refusal_reason = is_disallowed_tax_advice_query(question)
+    if disallowed:
+        return jsonify({
+            "supported": False,
+            "abstained": True,
+            "refused": True,
+            "reason": refusal_reason,
+            "answer": TAX_ADVICE_REFUSAL_MESSAGE,
+            "citations": [],
+            "guides": [],
+            "mode": "refused",
+        })
+
+    transactions = current_app.config['transactions']
+    summary = _data_source_summary(transactions)
+    warning_rows = summary.get("import_warning_rows") or []
+    selected = None
+    if warning_raw:
+        selected = next((row for row in warning_rows if str(row.get("raw") or "") == warning_raw), None)
+    if selected is None:
+        selected = summary.get("first_import_warning")
+
+    context_rows = []
+    if isinstance(selected, dict):
+        row_ctx = {
+            "source_alias": selected.get("source_alias") or selected.get("source") or "Source",
+            "row": selected.get("row") if selected.get("row") is not None else "unknown",
+            "row_type": selected.get("row_type") or "",
+            "asset": selected.get("asset") or "",
+            "quantity": selected.get("quantity") or "",
+            "event_day": selected.get("event_day") or "",
+            "concerns": "; ".join(str(c) for c in (selected.get("concerns") or [])),
+        }
+        match = selected.get("transfer_match") or {}
+        if match.get("match_found"):
+            row_ctx["transfer_match"] = (
+                f"{match.get('quantity', '')} {match.get('asset', '')} on {match.get('date', '')} "
+                f"in {match.get('source', '')} (candidate_count={match.get('candidate_count', 1)})"
+            )
+        context_rows.append(row_ctx)
+
+    movement_context = {
+        "rows": context_rows,
+        "coverage": [
+            {
+                "alias": src.get("alias") or "",
+                "first_day": src.get("first_day") or "",
+                "last_day": src.get("last_day") or "",
+            }
+            for src in (summary.get("sources") or [])
+            if src.get("alias")
+        ],
+    }
+
+    guides = retrieve_local_guide_excerpts(question, limit=2)
+    if get_local_ai_status()["ready"]:
+        result = answer_movement_question(question, movement_context)
+        result["guides"] = guides
+        result["mode"] = "local_llm"
+        return jsonify(result)
+
+    if guides:
+        return jsonify({
+            "supported": True,
+            "abstained": False,
+            "answer": guides[0]["excerpt"],
+            "citations": [{"type": "guide", "ref": f"guide:{g['guide_slug']}"} for g in guides],
+            "guides": guides,
+            "mode": "local_guides",
+        })
+
+    return jsonify({
+        "supported": False,
+        "abstained": True,
+        "answer": ABSTENTION_MESSAGE,
+        "citations": [],
+        "guides": [],
+        "mode": "local_guides",
+    })
+
+
+@blueprint.route('/propose_mapping', methods=['POST'])
+@login_required
+def propose_mapping():
+    file_path = session.get("pending_import_file_path")
+    if not file_path or not os.path.exists(file_path):
+        return jsonify({"error": "Upload a CSV before requesting a column suggestion."}), 400
+
+    data = request.get_json(silent=True) or {}
+    if not session.get('pending_mapping_digest') or data.get('source_digest') != session['pending_mapping_digest']:
+        return jsonify(error='Upload the current CSV again before requesting a column suggestion.'), 409
+
+    header_row = data.get("header_row") or 1
+    data_start_row = data.get("data_start_row")
+    service = ImportService(current_app.config['UPLOAD_FOLDER'])
+    try:
+        analysis = service.analyze_import_file(file_path, header_row=header_row, data_start_row=data_start_row)
+        if analysis.get('_source_sha256') != data['source_digest']:
+            raise MappingReviewError('The source changed. Upload it again before requesting a column suggestion.')
+    except MappingReviewError as exc:
+        return jsonify(error=str(exc)), 400
+    except Exception:
+        return _import_error_response("CSV mapping suggestion")
+
+    proposal = propose_unfamiliar_csv_mapping(
+        analysis.get('sample_rows', []),
+        analysis.get('columns', []),
+    )
+    return jsonify(proposal=proposal, local_ai=get_local_ai_status())
 
 
 @blueprint.route('/folder_review', methods=['POST'])

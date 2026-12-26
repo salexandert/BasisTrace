@@ -1731,6 +1731,67 @@ $(document).ready(function () {
         });
     });
 
+    $("#import_ai_propose_mapping_button").on("click", function () {
+        var mapper = $("#import_column_mapper");
+        var proposeUrl = mapper.data("propose-url");
+        if (!proposeUrl) {
+            return;
+        }
+        var note = $("#import_ai_mapping_note").hide().empty();
+        mapper.removeData("confirmation");
+        $("#mapped_review").empty();
+        $("#import_submit_mapping_button").text("Review interpreted rows");
+        mapper.find(":input").prop("disabled", true);
+        $("#import_selected_file_status").text("Requesting offline column suggestion...");
+
+        $.ajax({
+            url: proposeUrl,
+            method: "POST",
+            contentType: "application/json",
+            data: JSON.stringify({
+                source_digest: mapper.data("source-digest"),
+                header_row: $("#import_header_row").val(),
+                data_start_row: $("#import_data_start_row").val()
+            })
+        }).done(function (result) {
+            var proposal = result && result.proposal;
+            if (proposal && proposal.proposed) {
+                if (proposal.header_row) {
+                    $("#import_header_row").val(proposal.header_row);
+                }
+                if (proposal.data_start_row) {
+                    $("#import_data_start_row").val(proposal.data_start_row);
+                }
+                var mapping = proposal.column_mapping || {};
+                $(".import-mapping-select").each(function () {
+                    var field = $(this).data("field");
+                    if (Object.prototype.hasOwnProperty.call(mapping, field)) {
+                        $(this).val(mapping[field]);
+                    }
+                });
+                var message = "Suggested locally — review every column and click Review interpreted rows before importing.";
+                if (Array.isArray(proposal.ambiguity_reasons) && proposal.ambiguity_reasons.length) {
+                    message += " Notes: " + proposal.ambiguity_reasons.join("; ");
+                }
+                note.text(message).show();
+                $("#import_selected_file_status").text("Local suggestion applied for review. No rows saved yet.");
+            } else {
+                var reason = (proposal && proposal.reason) ? proposal.reason : "unavailable";
+                note.text("Local AI could not verify a safe mapping; map columns manually. (" + reason + ")").show();
+                $("#import_selected_file_status").text("Awaiting column review. No rows saved yet.");
+            }
+        }).fail(function (xhr) {
+            var message = "Local AI suggestion failed.";
+            if (xhr.responseJSON && xhr.responseJSON.error) {
+                message += " " + xhr.responseJSON.error;
+            }
+            note.text(message).show();
+            $("#import_selected_file_status").text("Awaiting column review. No rows saved yet.");
+        }).always(function () {
+            mapper.find(":input").prop("disabled", false);
+        });
+    });
+
     $("#import_column_mapper").on("input change", "input,select", function () {
         $("#import_selected_file_status").text("Awaiting column review. No rows saved yet.");
         $("#import_column_mapper").removeData("confirmation");

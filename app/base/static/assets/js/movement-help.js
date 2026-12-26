@@ -19,6 +19,50 @@
         answer.replaceChildren();
         citation.hidden = true;
         if (!paragraphs.length) {
+            if (
+                !unsupported.test(query.value)
+                && typeof fetch === "function"
+                && dialog.dataset
+                && dialog.dataset.askUrl
+                && query.value.trim()
+            ) {
+                answer.textContent = "Checking local guides...";
+                fetch(dialog.dataset.askUrl, {
+                    method: "POST",
+                    headers: {"Content-Type": "application/json"},
+                    body: JSON.stringify({
+                        question: query.value,
+                        warning_raw: dialog.dataset.warning || "",
+                    }),
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        answer.replaceChildren();
+                        const text = (data && data.answer)
+                            ? data.answer
+                            : "I cannot establish that from this row. Check the original record or choose Unsure.";
+                        const main = document.createElement("p");
+                        main.textContent = text;
+                        answer.append(main);
+                        if (data && data.supported && Array.isArray(data.citations) && data.citations.length) {
+                            const citeP = document.createElement("p");
+                            citeP.textContent = "Citations: " + data.citations.map(item => item.ref).join(", ");
+                            answer.append(citeP);
+                        }
+                        if (data && data.supported && Array.isArray(data.guides) && data.guides.length) {
+                            for (const guide of data.guides) {
+                                const guideP = document.createElement("p");
+                                guideP.textContent = (guide.title || guide.guide_slug || "Guide")
+                                    + (guide.heading ? " — " + guide.heading : "");
+                                answer.append(guideP);
+                            }
+                        }
+                    })
+                    .catch(() => {
+                        answer.textContent = "I cannot establish that from this row. Check the original record or choose Unsure.";
+                    });
+                return;
+            }
             answer.textContent = "I cannot establish that from this row. Check the original record or choose Unsure.";
             return;
         }

@@ -280,3 +280,192 @@ def test_run_local_llm_json_handles_timeout_cleanly(monkeypatch, tmp_path):
     assert seen_kwargs["kwargs"]["capture_output"] is True
     assert "--no-display-prompt" in seen_kwargs["command"]
     assert "--temp" in seen_kwargs["command"]
+
+
+def test_optional_local_ai_guide_retrievable():
+    hits = ai.retrieve_local_guide_excerpts("optional local ai sha256", limit=3)
+    assert hits
+    assert hits[0]["guide_slug"] == "optional-local-ai"
+
+
+def test_privacy_local_ai_status_and_ask_route(client, monkeypatch, tmp_path):
+    from Tests.test_cpa_review_brief import client as _unused  # noqa: F401
+
+    _clear_ai_env(monkeypatch)
+    page = client.get("/privacy/")
+    assert page.status_code == 200
+    body = page.get_data(as_text=True)
+    assert "Optional Local AI Status" in body
+    assert "local_ai_ask" in body or "local-ai-ask-form" in body
+    assert "BASISTRACE_LOCAL_AI_MODEL_SHA256" in body
+
+    refused = client.post("/privacy/local_ai_ask", json={"question": "How much tax do I owe?"})
+    assert refused.status_code == 200
+    refused_json = refused.get_json()
+    assert refused_json["refused"] is True
+    assert refused_json["supported"] is False
+    assert refused_json["mode"] == "refused"
+
+    guide_resp = client.post("/privacy/local_ai_ask", json={"question": "coinbase missing cost basis"})
+    assert guide_resp.status_code == 200
+    guide_json = guide_resp.get_json()
+    assert guide_json["supported"] is True
+    assert guide_json["mode"] == "local_guides"
+    assert any(c["ref"] == "guide:coinbase-missing-cost-basis" for c in guide_json["citations"])
+
+    dummy_bin = tmp_path / "llama-cli.exe"
+    dummy_model = tmp_path / "synthetic-qwen.gguf"
+    dummy_bin.write_bytes(b"fake-bin")
+    model_bytes = b"synthetic-weights"
+    dummy_model.write_bytes(model_bytes)
+    monkeypatch.setenv(ai.ENV_BIN, str(dummy_bin))
+    monkeypatch.setenv(ai.ENV_MODEL, str(dummy_model))
+    monkeypatch.setenv(ai.ENV_MODEL_SHA256, hashlib.sha256(model_bytes).hexdigest())
+
+    configured_page = client.get("/privacy/")
+    assert configured_page.status_code == 200
+    configured_body = configured_page.get_data(as_text=True)
+    assert "synthetic-qwen.gguf" in configured_body
+    assert "Yes" in configured_body
+
+    monkeypatch.setattr(
+        "app.privacy.routes.answer_movement_question",
+        lambda q, ctx: {
+            "supported": True,
+            "abstained": False,
+            "answer": "See the local guide for missing cost basis.",
+            "citations": [{"type": "guide", "ref": "guide:coinbase-missing-cost-basis"}],
+            "reason": "verified",
+        },
+    )
+    llm_resp = client.post("/privacy/local_ai_ask", json={"question": "coinbase missing cost basis"})
+    assert llm_resp.status_code == 200
+    llm_json = llm_resp.get_json()
+    assert llm_json["supported"] is True
+    assert llm_json["mode"] == "local_llm"
+
+
+def test_import_ask_movement_route(client, monkeypatch):
+    _clear_ai_env(monkeypatch)
+    refused = client.post(
+        "/import_transactions/ask_movement",
+        json={"question": "Is this transfer taxable?"},
+    )
+    assert refused.status_code == 200
+    refused_json = refused.get_json()
+    assert refused_json["refused"] is True
+    assert refused_json["supported"] is False
+
+    fallback = client.post(
+        "/import_transactions/ask_movement",
+        json={"question": "coinbase missing cost basis"},
+    )
+    assert fallback.status_code == 200
+    fallback_json = fallback.get_json()
+    assert fallback_json["supported"] is True
+    assert fallback_json["mode"] == "local_guides"
+    assert fallback_json["guides"]
+
+    monkeypatch.setattr(
+        "app.import_transactions.routes.get_local_ai_status",
+        lambda: {
+            "enabled": True,
+            "ready": True,
+            "mode": "local_subprocess",
+            "model_name": "synthetic.gguf",
+            "sha256_verified": True,
+            "network_policy": "offline_subprocess_only",
+            "reason": "ready",
+        },
+    )
+    monkeypatch.setattr(
+        "app.import_transactions.routes.answer_movement_question",
+        lambda q, ctx: {
+            "supported": True,
+            "abstained": False,
+            "answer": "Grounded synthetic explanation.",
+            "citations": [{"type": "guide", "ref": "guide:coinbase-missing-cost-basis"}],
+            "reason": "verified",
+        },
+    )
+    llm_resp = client.post(
+        "/import_transactions/ask_movement",
+        json={"question": "coinbase missing cost basis"},
+    )
+    assert llm_resp.status_code == 200
+    llm_json = llm_resp.get_json()
+    assert llm_json["supported"] is True
+    assert llm_json["mode"] == "local_llm"
+    assert llm_json["answer"] == "Grounded synthetic explanation."
+
+
+def test_import_propose_mapping_route_safety(client, monkeypatch, tmp_path):
+    _clear_ai_env(monkeypatch)
+    # Missing pending file returns 400
+    missing = client.post("/import_transactions/propose_mapping", json={"source_digest": "abc"})
+    assert missing.status_code == 400
+
+    csv_path = tmp_path / "synthetic_custom.csv"
+    csv_bytes = (
+        "When,Action,Coin,Units,TotalUSD\n"
+        "2024-01-01T12:00:00Z,Buy,BTC,0.01,450.00\n"
+    ).encode("utf-8")
+    csv_path.write_bytes(csv_bytes)
+    digest = hashlib.sha256(csv_bytes).hexdigest()
+
+    with client.session_transaction() as sess:
+        sess["pending_import_file_path"] = str(csv_path)
+        sess["pending_mapping_digest"] = digest
+
+    # Mismatched digest returns 409
+    stale = client.post("/import_transactions/propose_mapping", json={"source_digest": "wrong"})
+    assert stale.status_code == 409
+
+    # Unconfigured local AI abstains cleanly
+    tx_count_before = len(client.application.config["transactions"].transactions)
+    abstain = client.post(
+        "/import_transactions/propose_mapping",
+        json={"source_digest": digest, "header_row": 1, "data_start_row": 2},
+    )
+    assert abstain.status_code == 200
+    abstain_json = abstain.get_json()
+    assert abstain_json["proposal"]["proposed"] is False
+    assert abstain_json["proposal"]["abstained"] is True
+    assert abstain_json["proposal"]["auto_import"] is False
+
+    # Configured mocked local AI returns human-reviewed proposal only
+    monkeypatch.setattr(
+        "app.import_transactions.routes.propose_unfamiliar_csv_mapping",
+        lambda sample_rows, columns: {
+            "proposed": True,
+            "abstained": False,
+            "header_row": 1,
+            "data_start_row": 2,
+            "column_mapping": {
+                "date": "When",
+                "transaction_type": "Action",
+                "asset_type": "Coin",
+                "asset_amount": "Units",
+                "total": "TotalUSD",
+            },
+            "ambiguity_reasons": [],
+            "requires_human_review": True,
+            "auto_import": False,
+            "reason": "validated_proposal",
+        },
+    )
+    ok = client.post(
+        "/import_transactions/propose_mapping",
+        json={"source_digest": digest, "header_row": 1, "data_start_row": 2},
+    )
+    assert ok.status_code == 200
+    ok_json = ok.get_json()
+    assert ok_json["proposal"]["proposed"] is True
+    assert ok_json["proposal"]["auto_import"] is False
+    assert ok_json["proposal"]["requires_human_review"] is True
+    assert len(client.application.config["transactions"].transactions) == tx_count_before
+    with client.session_transaction() as sess:
+        assert "pending_mapping_preview" not in sess
+
+
+from Tests.test_cpa_review_brief import client  # noqa: E402,F401

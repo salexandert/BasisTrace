@@ -484,8 +484,8 @@ def get_tax_evidence_inventory_summary(transactions, alignment=None):
             "status": status,
             "status_class": status_class,
             "next_action": next_action,
-            "what_gainz_found": _found_summary(records, tax_record, calculated["rows"]),
-            "what_gainz_needs": next_action,
+            "what_basistrace_found": _found_summary(records, tax_record, calculated["rows"]),
+            "what_basistrace_needs": next_action,
             "evidence_count": len(records),
             "filing_facts": {
                 'federal_filing_confirmed': _has_evidence(records, 'federal_filing_confirmed') or

@@ -182,22 +182,104 @@
             <dt>Network policy</dt>
             <dd><code>{{ ai_policy }}</code></dd>
           </div>
-          {% if ai.get('model') %}
+          {% if ai.get('model_name') %}
           <div>
             <dt>Configured local model</dt>
-            <dd><code>{{ ai.get('model') }}</code></dd>
+            <dd><code>{{ ai.get('model_name') }}</code></dd>
           </div>
           {% endif %}
+          <div>
+            <dt>SHA-256 verified</dt>
+            <dd>{% if ai.get('sha256_verified') %}Yes{% else %}Not verified / not set{% endif %}</dd>
+          </div>
           {% if ai.get('reason') %}
           <div>
             <dt>Detail</dt>
             <dd>{{ ai.get('reason') }}</dd>
           </div>
           {% endif %}
+          <div>
+            <dt>Optional environment variables</dt>
+            <dd><code>BASISTRACE_LOCAL_AI_BIN</code>, <code>BASISTRACE_LOCAL_AI_MODEL</code>, <code>BASISTRACE_LOCAL_AI_MODEL_SHA256</code></dd>
+          </div>
         </dl>
-        <p class="text-muted mb-0 mt-2">
+        <p class="text-muted mb-3 mt-2">
           Any optional local helper runs strictly as a local offline subprocess on this computer. When not installed or turned off, BasisTrace performs zero network activity and the full reconciliation workflow works without it.
         </p>
+        <div class="border rounded p-3 bg-light" id="local-ai-selftest">
+          <h3 class="h6 mb-2">Test local offline guide / AI Q&amp;A</h3>
+          <form id="local-ai-ask-form" data-ask-url="{{ url_for('privacy_blueprint.local_ai_ask') }}" class="mb-2">
+            <div class="form-group mb-2">
+              <label for="local-ai-question">Ask a factual workflow question (never sent off this device)</label>
+              <input id="local-ai-question" name="question" type="text" class="form-control" maxlength="300" autocomplete="off" spellcheck="false" placeholder="e.g. coinbase missing cost basis">
+            </div>
+            <button type="submit" class="btn btn-outline-primary btn-sm" id="local-ai-ask-button">Ask locally</button>
+          </form>
+          <div id="local-ai-ask-result" role="status" aria-live="polite" class="small mt-2"></div>
+        </div>
+        <script>
+        (() => {
+          const form = document.getElementById("local-ai-ask-form");
+          const input = document.getElementById("local-ai-question");
+          const result = document.getElementById("local-ai-ask-result");
+          const button = document.getElementById("local-ai-ask-button");
+          if (!form || !input || !result) return;
+          form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const question = input.value.trim();
+            result.replaceChildren();
+            if (!question) {
+              const p = document.createElement("p");
+              p.textContent = "Enter a question first.";
+              result.appendChild(p);
+              return;
+            }
+            if (button) button.disabled = true;
+            const loading = document.createElement("p");
+            loading.textContent = "Checking local offline guides...";
+            result.appendChild(loading);
+            try {
+              const resp = await fetch(form.dataset.askUrl, {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({question}),
+              });
+              const data = await resp.json();
+              result.replaceChildren();
+              const answer = document.createElement("p");
+              answer.className = "mb-1 font-weight-bold";
+              answer.textContent = data.answer || "No verified answer returned.";
+              result.appendChild(answer);
+              if (Array.isArray(data.citations) && data.citations.length) {
+                const cites = document.createElement("p");
+                cites.className = "text-muted mb-1";
+                cites.textContent = "Citations: " + data.citations.map((c) => c.ref).join(", ");
+                result.appendChild(cites);
+              }
+              if (Array.isArray(data.guides) && data.guides.length) {
+                const list = document.createElement("ul");
+                list.className = "mb-0";
+                for (const guide of data.guides) {
+                  const li = document.createElement("li");
+                  const strong = document.createElement("strong");
+                  strong.textContent = (guide.title || guide.guide_slug || "Guide") + (guide.heading ? " — " + guide.heading : "") + ": ";
+                  li.appendChild(strong);
+                  li.appendChild(document.createTextNode(guide.excerpt || ""));
+                  list.appendChild(li);
+                }
+                result.appendChild(list);
+              }
+            } catch (_err) {
+              result.replaceChildren();
+              const errP = document.createElement("p");
+              errP.textContent = "Could not query the local helper. Refresh and try again.";
+              result.appendChild(errP);
+            } finally {
+              if (button) button.disabled = false;
+            }
+          });
+        })();
+        </script>
       </div>
     </div>
   </div>

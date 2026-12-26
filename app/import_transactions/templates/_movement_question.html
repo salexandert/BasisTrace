@@ -73,7 +73,9 @@
       {% endif %}
     {% endfor %}
   </details>
-  <dialog id="movement-help" aria-labelledby="movement-help-title">
+  <dialog id="movement-help" aria-labelledby="movement-help-title"
+          data-ask-url="{{ url_for('import_transactions_blueprint.ask_movement') }}"
+          data-warning="{{ event.raw }}">
     <button type="button" class="btn btn-link float-right" data-close-help>Close</button>
     <h2 id="movement-help-title">About this {{ event.asset }} movement</h2>
     <p>{{ event.source_alias }} &middot; Row {{ event.row }} &middot; {{ event.event_day or 'Date unknown' }}</p>
@@ -81,7 +83,7 @@
     <input type="text" id="movement-query" class="form-control" maxlength="300" autocomplete="off"
            spellcheck="false" placeholder="What record would help?" autofocus>
     <button class="btn btn-primary mt-2" type="button" id="movement-answer-button">Find explanation</button>
-    <p class="small text-muted mt-2">Local guide only. Stays open beside your form; your question is not saved or sent and cannot change a decision.</p>
+    <p class="small text-muted mt-2">Local guide search &amp; optional offline AI subprocess. Never uploads your question or changes a decision.</p>
     <div role="status" id="movement-answer"></div>
     <button type="button" class="btn btn-link" id="movement-citation" hidden></button>
   </dialog>

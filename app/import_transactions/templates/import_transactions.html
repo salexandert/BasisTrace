@@ -684,6 +684,7 @@
           id="import_column_mapper"
           class="mt-4"
           data-preview-url="{{ url_for('import_transactions_blueprint.mapping_preview') }}"
+          data-propose-url="{{ url_for('import_transactions_blueprint.propose_mapping') }}"
           data-import-url="{{ url_for('import_transactions_blueprint.mapped_import') }}"
           style="display: none;"
         >
@@ -706,8 +707,15 @@
             <div class="col-md-3">
               <button type="button" id="import_preview_mapping_button" class="btn btn-outline-secondary btn-sm mt-3">Preview Columns</button>
             </div>
+            <div class="col-md-3">
+              <button type="button" id="import_ai_propose_mapping_button" class="btn btn-outline-primary btn-sm mt-3"
+                      {% if not (local_ai and local_ai.ready) %}disabled title="Configure optional offline local AI in Privacy Mode to enable suggestions"{% endif %}>
+                Suggest columns locally (AI)
+              </button>
+            </div>
           </div>
           <div id="import_header_candidates" class="mt-3"></div>
+          <div id="import_ai_mapping_note" class="alert alert-info mt-3" role="status" style="display: none;"></div>
           <div id="import_mapping_warning" class="alert alert-warning mt-3" style="display: none;"></div>
           <div id="import_mapping_fields" class="row mt-3"></div>
           <div id="import_sample_rows" class="table-responsive mt-3"></div>

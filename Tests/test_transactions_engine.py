@@ -628,7 +628,7 @@ class TransactionsEngineTests(unittest.TestCase):
         self.assertEqual("Return found, crypto totals not found", statuses[2020])
         self.assertEqual("Estimate only", statuses[2025])
         self.assertEqual(3, inventory["metrics"]["years_needing_review"])
-        needs_by_year = {row["year"]: row["what_gainz_needs"] for row in inventory["rows"]}
+        needs_by_year = {row["year"]: row["what_basistrace_needs"] for row in inventory["rows"]}
         self.assertIn("2022: upload/record the filed return PDF", needs_by_year[2022])
 
     def test_suggested_filed_totals_extracts_reviewable_values_from_csv(self):
@@ -775,8 +775,8 @@ class TransactionsEngineTests(unittest.TestCase):
                     {
                         "year": 2022,
                         "status": "Workbook totals found, filed return missing",
-                        "what_gainz_found": "Workbook found.",
-                        "what_gainz_needs": "Upload filed return.",
+                        "what_basistrace_found": "Workbook found.",
+                        "what_basistrace_needs": "Upload filed return.",
                     },
                 ],
             },
@@ -800,8 +800,8 @@ class TransactionsEngineTests(unittest.TestCase):
         self.assertEqual(20, rows[1]["priority"])
         self.assertTrue(rows[0]["priority_label"].startswith("P1"))
         self.assertTrue(rows[-1]["priority_label"].startswith("P5"))
-        self.assertIn("Blocker type", rows[0]["what_gainz_knows"][0])
-        self.assertTrue(rows[0]["what_gainz_does_not_know"])
+        self.assertIn("Blocker type", rows[0]["what_basistrace_knows"][0])
+        self.assertTrue(rows[0]["what_basistrace_does_not_know"])
         self.assertIn("Missing acquisition before sale.", rows[0]["likely_explanations"])
         self.assertTrue(rows[0]["evidence_to_look_for"])
         self.assertTrue(rows[0]["plain_language_questions"])
@@ -944,7 +944,7 @@ class TransactionsEngineTests(unittest.TestCase):
         self.assertEqual("Needs research", alignment["rows"][0]["status"])
         self.assertEqual(0, alignment["metrics"]["declared_years"])
         self.assertEqual("Needs research", evidence_inventory["rows"][0]["status"])
-        self.assertIn("needs research", evidence_inventory["rows"][0]["what_gainz_found"])
+        self.assertIn("needs research", evidence_inventory["rows"][0]["what_basistrace_found"])
 
     def test_tax_year_records_round_trip_through_save_file(self):
         original_basedir = transactions_module.basedir

@@ -3,10 +3,17 @@ import subprocess
 import sys
 from pathlib import Path
 
-from flask import Response, current_app, redirect, render_template, request, url_for
+from flask import Response, current_app, jsonify, redirect, render_template, request, url_for
 from flask_login import login_required
 
-from app.services.local_ai_service import get_local_ai_status
+from app.services.local_ai_service import (
+    ABSTENTION_MESSAGE,
+    TAX_ADVICE_REFUSAL_MESSAGE,
+    answer_movement_question,
+    get_local_ai_status,
+    is_disallowed_tax_advice_query,
+    retrieve_local_guide_excerpts,
+)
 from app.services.synthetic_fixture_service import BLANK_TEMPLATE_CSV, build_synthetic_fixture
 from runtime_paths import data_dir
 
@@ -110,3 +117,58 @@ def synthetic_fixture_download():
             "Content-Disposition": 'attachment; filename="basistrace-synthetic-support-fixture.csv"'
         },
     )
+
+
+@blueprint.route('/local_ai_ask', methods=['POST'])
+@login_required
+def local_ai_ask():
+    data = request.get_json(silent=True) or {}
+    question = str(data.get('question') if isinstance(data, dict) and 'question' in data else (request.form.get('question') or '')).strip()
+    if not question:
+        return jsonify({
+            "supported": False,
+            "abstained": True,
+            "answer": ABSTENTION_MESSAGE,
+            "citations": [],
+            "guides": [],
+            "mode": "empty",
+        })
+
+    disallowed, refusal_reason = is_disallowed_tax_advice_query(question)
+    if disallowed:
+        return jsonify({
+            "supported": False,
+            "abstained": True,
+            "refused": True,
+            "reason": refusal_reason,
+            "answer": TAX_ADVICE_REFUSAL_MESSAGE,
+            "citations": [],
+            "guides": [],
+            "mode": "refused",
+        })
+
+    guides = retrieve_local_guide_excerpts(question, limit=3)
+    if get_local_ai_status()["ready"]:
+        result = answer_movement_question(question, {})
+        result["guides"] = guides
+        result["mode"] = "local_llm"
+        return jsonify(result)
+
+    if guides:
+        return jsonify({
+            "supported": True,
+            "abstained": False,
+            "answer": f"Matched {len(guides)} local offline guide(s). Optional local LLM synthesis is off.",
+            "citations": [{"type": "guide", "ref": f"guide:{g['guide_slug']}"} for g in guides],
+            "guides": guides,
+            "mode": "local_guides",
+        })
+
+    return jsonify({
+        "supported": False,
+        "abstained": True,
+        "answer": ABSTENTION_MESSAGE,
+        "citations": [],
+        "guides": [],
+        "mode": "local_guides",
+    })

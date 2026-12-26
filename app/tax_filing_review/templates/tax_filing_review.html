@@ -32,13 +32,13 @@
           <div>
             <span>Why</span>
             <strong>
-              {% if next_tax_review %}{{ next_tax_review.status }}: {{ next_tax_review.what_gainz_found }}{% else %}BasisTrace keeps calculated totals separate from confirmed filed totals.{% endif %}
+              {% if next_tax_review %}{{ next_tax_review.status }}: {{ next_tax_review.what_basistrace_found }}{% else %}BasisTrace keeps calculated totals separate from confirmed filed totals.{% endif %}
             </strong>
           </div>
           <div>
             <span>Best next action</span>
             <strong>
-              {% if next_tax_review %}{{ next_tax_review.what_gainz_needs }}{% else %}Scan local evidence or confirm suggested filed totals only when they match filed records.{% endif %}
+              {% if next_tax_review %}{{ next_tax_review.what_basistrace_needs }}{% else %}Scan local evidence or confirm suggested filed totals only when they match filed records.{% endif %}
             </strong>
           </div>
         </div>
@@ -96,11 +96,11 @@
             </div>
             <div>
               <dt>What BasisTrace found</dt>
-              <dd>{{ next_tax_review.what_gainz_found }}</dd>
+              <dd>{{ next_tax_review.what_basistrace_found }}</dd>
             </div>
             <div>
               <dt>What BasisTrace needs</dt>
-              <dd>{{ next_tax_review.what_gainz_needs }}</dd>
+              <dd>{{ next_tax_review.what_basistrace_needs }}</dd>
             </div>
           </dl>
           <div class="guided-review-actions">
@@ -461,8 +461,8 @@
                   <td>{{ row.payment_evidence }}</td>
                   <td>{{ row.crypto_total_evidence }}</td>
                   <td><span class="gainz-status-badge {{ row.status_class }}">{{ row.status }}</span></td>
-                  <td>{{ row.what_gainz_found }}</td>
-                  <td>{{ row.what_gainz_needs }}</td>
+                  <td>{{ row.what_basistrace_found }}</td>
+                  <td>{{ row.what_basistrace_needs }}</td>
                 </tr>
                 {% else %}
                 <tr>
