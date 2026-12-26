@@ -36,8 +36,11 @@
   <label for="movement_note">Optional note</label>
   <input id="movement_note" class="form-control import-warning-note-input" type="text">
   <button id="save_movement" type="button" disabled class="btn btn-primary import-warning-decision-button"
-          data-warning="{{ event.raw }}" data-outgoing="{{ 1 if outgoing else 0 }}">Save and continue</button>
+          {% if comparison_id %}data-comparison-id="{{ comparison_id }}" data-return-url="{{ plan_url }}"{% endif %}
+          data-warning="{{ event.raw }}" data-outgoing="{{ 1 if outgoing else 0 }}">{% if comparison_id %}Save answer for {{ event.asset }} {{ event.row_type|lower }}, row {{ event.row }}{% else %}Save and continue{% endif %}</button>
+  {% if not comparison_id %}
   <button type="button" class="btn btn-link import-warning-open-advanced-button">Repair column mapping</button>
+  {% endif %}
   <button class="btn btn-link" type="button" id="ask-movement" aria-haspopup="dialog">Ask about this movement</button>
   <details id="movement-why"><summary>Why am I seeing this?</summary>
     <p>

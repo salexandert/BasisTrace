@@ -1165,6 +1165,7 @@ $(document).on("click", ".import-warning-decision-button", function() {
 
     if (reviewContext.data('saving')) return;
     reviewContext.data('saving', true);
+    var originalLabel = button.text();
     reviewContext.find('.import-warning-decision-button').prop('disabled', true);
     button.prop("disabled", true).text("Saving...");
     var warningSaveStarted = Date.now();
@@ -1180,6 +1181,7 @@ $(document).on("click", ".import-warning-decision-button", function() {
         data: JSON.stringify({
             warning: button.data("warning"),
             guided_event: movement,
+            comparison_id: button.attr("data-comparison-id"),
             confirmed_receive: movement ? $("#confirm_receive:checked").val() : undefined,
             decision: button.data("decision"),
             note: note
@@ -1188,7 +1190,8 @@ $(document).on("click", ".import-warning-decision-button", function() {
         contentType: "application/json",
         success: function(data) {
             if (guided) {
-                window.location.reload();
+                if (button.attr("data-return-url")) window.location.assign(button.attr("data-return-url"));
+                else window.location.reload();
                 return;
             }
             if (data.data_summary) {
@@ -1231,7 +1234,7 @@ $(document).on("click", ".import-warning-decision-button", function() {
             if (movement) $("#movement_choices").prop("disabled", false);
             reviewContext.data('saving', false);
             reviewContext.find('.import-warning-decision-button').prop('disabled', false);
-            button.prop("disabled", false).text(movement ? "Save and continue" : gainzImportWarningDecisionLabel(button.data("decision")));
+            button.prop("disabled", false).text(originalLabel);
         }
     });
 });

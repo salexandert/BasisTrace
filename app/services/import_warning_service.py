@@ -412,6 +412,27 @@ def _format_quantity(value):
             return str(value or "")
 
 
+def is_reward_label(label):
+    return any(word in str(label or "").lower() for word in (
+        "reward", "staking", "stake", "earn", "interest", "airdrop", "fork"))
+
+
+def _movement_facts(tx):
+    stamp = getattr(tx, "time_stamp", None)
+    fee = getattr(tx, "source_fee_amount", None)
+    return {
+        "uid": str(getattr(tx, "uid", "") or ""),
+        "source": _source_name(getattr(tx, "source", "")),
+        "row": getattr(tx, "source_row", None),
+        "timestamp": str(stamp or "Date unknown") + (
+            "" if isinstance(stamp, datetime.datetime) and stamp.utcoffset() is not None else " (zone unknown)"),
+        "fee": f"{_format_exact_quantity(fee)} {getattr(tx, 'fee_currency', '')}" if fee is not None else "Not recorded",
+        "quantity": _format_exact_quantity(tx.quantity),
+        "asset": tx.symbol,
+        "direction": tx.trans_type,
+    }
+
+
 def _matching_receive_context(transactions, row_details, confirmed_uid="", _index=None):
     context = {
         "searched": False,
@@ -424,7 +445,7 @@ def _matching_receive_context(transactions, row_details, confirmed_uid="", _inde
     raw_type = str(row_details.get("raw_row_type", "") or "").lower()
     is_outgoing = row_type == "Send" or "withdraw" in raw_type
     is_incoming = row_type == "Receive" and not is_outgoing
-    if not is_outgoing and not is_incoming:
+    if is_reward_label(raw_type) or (not is_outgoing and not is_incoming):
         return context
 
     asset = str(row_details.get("asset", "") or "").upper()
@@ -459,15 +480,11 @@ def _matching_receive_context(transactions, row_details, confirmed_uid="", _inde
     lo = bisect_left(dates, event_date - window_delta)
     hi = bisect_right(dates, event_date + window_delta)
 
-    best_match = None
-    best_seconds = None
-    best_idx = None
-    best_date = None
-    candidate_count = 0
+    matches = []
     for counterpart_date, idx, source_name, right_qty, transaction, uid in entries[lo:hi]:
         if is_outgoing and ((confirmed_uid and uid != confirmed_uid) or (not confirmed_uid and uid in reserved)):
             continue
-        if source_name == row_source_name:
+        if source_name == row_source_name or is_reward_label(getattr(transaction, "source_event_type", "")):
             continue
         if right_qty is None:
             continue
@@ -478,23 +495,21 @@ def _matching_receive_context(transactions, row_details, confirmed_uid="", _inde
         seconds_apart = abs((counterpart_date - event_date).total_seconds())
         if seconds_apart > window_seconds:
             continue
-        candidate_count += 1
-        if best_seconds is None or seconds_apart < best_seconds or (seconds_apart == best_seconds and idx < best_idx):
-            best_match = transaction
-            best_seconds = seconds_apart
-            best_idx = idx
-            best_date = counterpart_date
+        matches.append((seconds_apart, uid, counterpart_date, transaction))
 
-    if best_match is None:
+    if not matches:
         context["direction"] = direction
         return context
 
-    days_apart = int(best_seconds // (24 * 60 * 60)) if best_seconds is not None else None
+    matches.sort(key=lambda entry: entry[:2])
+    best_seconds, _, best_date, best_match = matches[0]
+    days_apart = int(best_seconds // (24 * 60 * 60))
     return {
         "searched": True,
         "match_found": True,
         "direction": direction,
-        "candidate_count": candidate_count,
+        "candidate_count": len(matches),
+        "candidates": [_movement_facts(entry[3]) for entry in matches],
         "source_row": getattr(best_match, "source_row", None),
         "window_days": TRANSFER_MATCH_WINDOW_DAYS,
         "asset": asset,
@@ -948,6 +963,7 @@ def classify_import_warning(message, transactions=None, _index=None):
         "row": row_number,
         "event_day": event_date.date().isoformat() if (event_date := _comparable_datetime(row_details.get("row_date"))) else "",
         "row_date": row_details.get("row_date", ""),
+        "movement_facts": _movement_facts(saved) if saved else {},
         "row_type": row_details.get("row_type", ""),
         "raw_row_type": row_details.get("raw_row_type", ""),
         "imported_type": row_details.get('imported_type', row_details.get('row_type', '')),

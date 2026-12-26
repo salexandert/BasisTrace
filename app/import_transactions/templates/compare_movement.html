@@ -1,0 +1,36 @@
+{% extends "base_site.html" %}
+{% block title %}Compare records{% endblock %}
+{% block content %}
+{% set plan_url = url_for('import_transactions_blueprint.import_wizard', guided=1) %}
+<section class="card card-body">
+  <a href="{{ plan_url }}">Back to investigation plan</a>
+  {% if not first_import_warning %}
+  <h1 class="gainz-page-title" role="alert">This comparison is no longer current</h1>
+  <p>The records or your answers changed. Open the updated plan before choosing an answer.</p>
+  {% else %}
+  {% set event = first_import_warning %}
+  {% set match = event.transfer_match %}
+  <h1 class="gainz-page-title mt-3">Is this the same {{ event.asset }} transfer?</h1>
+  <p>These records show opposite movements in different files, with similar quantities within {{ match.window_days }} days.
+  {% if match.candidate_count > 1 %}More than one record fits. No match will be linked here.{% else %}Check the accounts and any fee difference before confirming.{% endif %}</p>
+  <div class="audit-readiness-grid">
+    {% for record in [event.movement_facts] + match.candidates %}
+    <div class="audit-readiness-item" style="overflow-wrap:anywhere">
+      <strong>{{ 'Your answer is for' if loop.first else 'Possible match' }}: {{ provider(record.source) }}</strong>
+      <p>{{ record.source }}, row {{ record.row or 'unknown' }}</p>
+      <strong>{{ record.direction|title }} {{ record.quantity }} {{ record.asset }}</strong>
+      <p>{{ record.timestamp }}<br>Fee: {{ record.fee }}</p>
+      {% if not loop.first and record.quantity != event.movement_facts.quantity %}Quantities differ. Check fees and both statements.{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <h2 class="gainz-section-title mt-3">{{ 'Where did this withdrawal go?' if event.row_type == 'Send' else 'Where did this deposit come from?' }}</h2>
+  <div id="import_upload_result" role="status" tabindex="-1"></div>
+  <div id="import_warning_workflow" class="gainz-movement"
+       data-review-url="{{ url_for('import_transactions_blueprint.import_warning_review') }}">
+    {% include "_movement_question.html" %}
+  </div>
+  <a href="{{ url_for('import_transactions_blueprint.import_wizard', guided=1, add=1, compare=comparison_id) }}">Add a file to investigate this movement</a>
+  {% endif %}
+</section>
+{% endblock %}

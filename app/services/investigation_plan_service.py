@@ -7,26 +7,17 @@ verified tax classifications or ownership decisions.
 """
 from collections import Counter, defaultdict
 import hashlib
+import json
 from pathlib import Path
 
 from app.services.import_warning_service import (
     _build_transaction_index,
     _matching_receive_context,
     review_category,
+    is_reward_label as _is_reward_label,
 )
 
 
-_REWARD_MARKERS = (
-    "reward",
-    "staking",
-    "stake",
-    "earn",
-    "interest",
-    "airdrop",
-    "fork",
-    "learning reward",
-    "coinbase earn",
-)
 
 
 def readable_provider_name(source_path, receipt_fmt=""):
@@ -62,47 +53,30 @@ def readable_provider_name(source_path, receipt_fmt=""):
     return basename or "Imported source"
 
 
-def _is_reward_label(label):
-    lower = str(label or "").strip().lower()
-    return any(marker in lower for marker in _REWARD_MARKERS)
-
-
 def _group_id(prefix, *parts):
-    raw = "|".join(str(part or "") for part in (prefix, *parts))
-    return f"{prefix}-{hashlib.sha1(raw.encode('utf-8')).hexdigest()[:10]}"
+    raw = json.dumps(parts, sort_keys=True, default=str).encode("utf-8")
+    return f"{prefix}-{hashlib.sha256(raw).hexdigest()[:32]}"
 
 
-def _plain_coverage_note(event_day, source_alias, sources):
-    if not event_day or not sources:
+def comparison_key(transactions, row):
+    match = row.get("transfer_match") or {}
+    return _group_id("pair", getattr(transactions, "revision_num", None),
+                     row.get("raw_warnings"), row.get("raw"), row.get("movement_facts"),
+                     row.get("row_date"), row.get("quantity"), row.get("asset"),
+                     match.get("candidate_uid"), match.get("candidates"))
+
+
+def _plain_coverage_note(row, periods):
+    day = row.get("event_day") or str(row.get("row_date") or "")[:10]
+    direction = {"Send": "receive", "Receive": "send"}.get(row.get("row_type"))
+    if not day or not direction or _is_reward_label(row.get("raw_row_type")):
         return ""
-    covering_others = []
-    before_others = []
-    after_others = []
-    for src in sources:
-        alias = src.get("alias") or ""
-        if not alias or alias == source_alias:
-            continue
-        provider = src.get("provider_name") or alias
-        first_day = src.get("first_day") or ""
-        last_day = src.get("last_day") or ""
-        if first_day and last_day and first_day <= event_day <= last_day:
-            covering_others.append(provider)
-        elif first_day and first_day > event_day:
-            before_others.append((first_day, provider))
-        elif last_day and last_day < event_day:
-            after_others.append((last_day, provider))
-
-    if covering_others:
-        joined = ", ".join(dict.fromkeys(covering_others))
-        return f"Other imported source(s) spanning {event_day}: {joined}. Still confirm ownership before linking."
-    if before_others or after_others:
-        parts = []
-        for first_day, provider in sorted(before_others)[:2]:
-            parts.append(f"{provider} starts {first_day}")
-        for last_day, provider in sorted(after_others)[:2]:
-            parts.append(f"{provider} ends {last_day}")
-        return f"No other imported file covers {event_day} ({'; '.join(parts)}). Request an earlier or later statement."
-    return f"Only one imported file is present for {event_day}."
+    relevant = periods.get((str(row.get("asset")).upper(), direction), {})
+    providers = [readable_provider_name(src) for src, (start, end) in relevant.items()
+                 if src != row.get("source") and start <= day <= end]
+    if providers:
+        return f"Other files with {row['asset']} {direction} activity spanning {day}: {', '.join(providers)}. This does not confirm ownership."
+    return f"No other imported file covers {day} with matching {row.get('asset')} {direction} activity. This does not prove a statement is missing."
 
 
 def build_investigation_plan(transactions, data_summary=None):
@@ -121,6 +95,17 @@ def build_investigation_plan(transactions, data_summary=None):
     tx_list = list(getattr(transactions, "transactions", []) or [])
     tx_index = _build_transaction_index(transactions) if tx_list else None
 
+    periods = defaultdict(dict)
+    for tx in tx_list:
+        if not getattr(tx, "time_stamp", None) or _is_reward_label(getattr(tx, "source_event_type", "")):
+            continue
+        key = (tx.symbol.upper(), tx.trans_type.lower())
+        src = Path(tx.source).name
+        day = tx.time_stamp.date().isoformat()
+        first, last = periods[key].get(src, (day, day))
+        periods[key][src] = (min(day, first), max(day, last))
+
+    revision = getattr(transactions, "revision_num", None)
     receipt_fmt_by_src = {}
     for receipt in receipts:
         if receipt.get("outcome") != "Imported":
@@ -247,9 +232,9 @@ def build_investigation_plan(transactions, data_summary=None):
         else:
             split_counts["other"] += 1
 
-        if match.get("match_found"):
+        if match.get("match_found") and not _is_reward_label(raw_label):
             counterpart_provider = readable_provider_name(str(match.get("source") or ""))
-            gid = _group_id("pair", source_alias, row.get("row"), match.get("source"), match.get("source_row"))
+            gid = comparison_key(transactions, row)
             ambiguous = int(match.get("candidate_count") or 1) > 1
             pair_groups.append({
                 "group_id": gid,
@@ -277,7 +262,7 @@ def build_investigation_plan(transactions, data_summary=None):
                 ],
                 "affected_warning_raws": [str(row.get("raw") or "")],
                 "affected_rows": [str(row.get("row") or "")],
-                "plain_coverage_note": _plain_coverage_note(event_day, source_alias, provider_summary),
+                "plain_coverage_note": "",
                 "primary_cta": "Compare both records",
                 "secondary_cta": "I don't have that information",
                 "ambiguous": ambiguous,
@@ -303,7 +288,7 @@ def build_investigation_plan(transactions, data_summary=None):
         repeated_buckets[bucket_key].append(row)
 
         if event_day:
-            note = _plain_coverage_note(event_day, source_alias, provider_summary)
+            note = _plain_coverage_note(row, periods)
             if "No other imported file covers" in note:
                 coverage_buckets[(provider, source_alias, event_day[:4])].append(row)
 
@@ -315,7 +300,7 @@ def build_investigation_plan(transactions, data_summary=None):
         earliest = dates[0] if dates else ""
         latest = dates[-1] if dates else ""
         is_reward = _is_reward_label(event_label)
-        gid = _group_id("group", provider, asset, event_label)
+        gid = _group_id("group", revision, asset, event_label, sorted(r["raw"] for r in rows))
         if is_reward:
             title = f"Review repeated {event_label} ({asset}): {len(rows)} entries"
             summary_text = (
@@ -348,8 +333,8 @@ def build_investigation_plan(transactions, data_summary=None):
             "examples": examples,
             "affected_warning_raws": [str(r.get("raw") or "") for r in rows if r.get("raw")],
             "affected_rows": [str(r.get("row") or "") for r in rows],
-            "plain_coverage_note": _plain_coverage_note(earliest, source_alias, provider_summary) if earliest else "",
-            "primary_cta": "Request statement for this group",
+            "plain_coverage_note": "Check the provider statement for dates, amounts and what was verified." if is_reward else _plain_coverage_note(rows[0], periods),
+            "primary_cta": "Add to my records checklist",
             "secondary_cta": "Ask my CPA",
             "ambiguous": False,
             "priority_rank": (2 if is_reward else 3, -len(rows), earliest or "9999-99-99"),
@@ -361,13 +346,13 @@ def build_investigation_plan(transactions, data_summary=None):
         dates = sorted(str(r.get("event_day") or str(r.get("row_date") or "")[:10]) for r in rows if (r.get("event_day") or r.get("row_date")))
         earliest = dates[0] if dates else year
         latest = dates[-1] if dates else year
-        gid = _group_id("coverage", provider, year)
+        gid = _group_id("coverage", revision, year, sorted(r["raw"] for r in rows))
         groups.append({
             "group_id": gid,
             "kind": "missing_statement_coverage",
-            "title": f"Find missing {year} statements ({len(rows)} uncovered {provider} events)",
+            "title": f"Check {year} statement coverage ({len(rows)} {provider} events)",
             "summary": (
-                f"No other imported file covers {year} ({earliest} to {latest}). "
+                f"No other file shows corresponding activity for these dates ({earliest} to {latest}). "
                 "A missing export does not mean a sale occurred; check for older wallet or exchange records."
             ),
             "provider_name": provider,
@@ -383,8 +368,8 @@ def build_investigation_plan(transactions, data_summary=None):
             ],
             "affected_warning_raws": [str(r.get("raw") or "") for r in rows if r.get("raw")],
             "affected_rows": [str(r.get("row") or "") for r in rows],
-            "plain_coverage_note": _plain_coverage_note(earliest, source_alias, provider_summary),
-            "primary_cta": "Save statement request",
+            "plain_coverage_note": _plain_coverage_note(rows[0], periods),
+            "primary_cta": "Add to my records checklist",
             "secondary_cta": "Ask my CPA",
             "ambiguous": False,
             "priority_rank": (4, -len(rows), year),

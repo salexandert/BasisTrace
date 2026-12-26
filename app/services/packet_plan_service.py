@@ -1201,24 +1201,20 @@ def rank_work_order_rows(
 ):
     """Rank and filter work-order rows with explicit explanations and unknown-impact visibility."""
     original = list(rows or [])
-    asset_counts = {}
-    source_counts = {}
+    related = {}
     for row in original:
-        if row.get("review_decision"):
+        if row.get("review_decision") or not row.get("item_id"):
             continue
         asset_key = str(row.get("asset") or "").upper()
-        if asset_key:
-            asset_counts[asset_key] = asset_counts.get(asset_key, 0) + 1
-        source_key = str(row.get("source_file") or "").strip()
-        if source_key:
-            source_counts[source_key] = source_counts.get(source_key, 0) + 1
+        if asset_key and row.get("blocker_type"):
+            related.setdefault((asset_key, row["blocker_type"]), {})[row["item_id"]] = row
 
     enriched = []
     for original_index, row in enumerate(original):
         item = dict(row)
         asset_key = str(item.get("asset") or "").upper()
-        source_key = str(item.get("source_file") or "").strip()
-        related_count = max(asset_counts.get(asset_key, 0), source_counts.get(source_key, 0), 1)
+        peers = related.get((asset_key, item.get("blocker_type")), {})
+        related_count = len(peers) - int(item.get("item_id") in peers)
         impact = _estimate_row_values(item, transactions)
         is_quick_win = item.get("blocker_type") in {
             "Current holdings missing",
@@ -1227,8 +1223,9 @@ def rank_work_order_rows(
             "Original source file unavailable",
         }
         reasons = []
-        if related_count > 1:
-            reasons.append(f"Shares {asset_key or source_key} with {related_count} open gaps; resolving this record may unblock related items.")
+        if related_count:
+            reasons.append(f"{related_count} other open item{'s' if related_count != 1 else ''} for {asset_key} "
+                           f"with the same issue: {item['blocker_type']}. They may have different causes.")
         else:
             reasons.append(f"{item.get('priority_label') or 'Open gap'} item.")
         reasons.append(impact["impact_explanation"])
@@ -1237,6 +1234,7 @@ def rank_work_order_rows(
         item.update({
             "original_order": original_index + 1,
             "related_gap_count": related_count,
+            "related_items": peers,
             "is_quick_win": is_quick_win,
             "ranking_reason": " ".join(reasons),
             "evidence_leads": build_lot_evidence_checklist(item, transactions=transactions),
@@ -1267,7 +1265,7 @@ def rank_work_order_rows(
     def leverage_key(row):
         impact_rank = 0 if row["impact_band"] == "high" else 1 if row["impact_band"] == "unknown" else 2 if row["impact_band"] == "medium" else 3
         return (
-            -int(row.get("related_gap_count") or 1),
+            -int(row.get("related_gap_count") or 0),
             int(row.get("priority") or 80),
             impact_rank,
             -(float(row["estimated_impact_usd"]) if row["impact_known"] else 0.0),

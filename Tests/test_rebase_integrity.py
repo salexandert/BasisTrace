@@ -88,6 +88,8 @@ class RebaseIntegrityTests(unittest.TestCase):
             for seconds in (2, 8):
                 data.transactions.append(Receive('BTC', .1, event + datetime.timedelta(seconds=seconds), 'wallet.csv', 0))
             html = client.post('/import_transactions/guided/complete_sources', follow_redirects=True).get_data(as_text=True)
+            pair = html.split('compare=', 1)[1].split('"', 1)[0]
+            html = client.get('/import_transactions/?guided=1&compare=' + pair).text
             self.assertIn('There are 2 possible receives', html)
             self.assertNotIn('id="confirm_receive"', html)
             rejected = client.post('/import_transactions/import_warning_review', json={
@@ -157,6 +159,10 @@ class RebaseIntegrityTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch('transactions.basedir', directory):
             with self.app_for(data, directory).test_client() as client:
                 html = client.post('/import_transactions/guided/complete_sources', follow_redirects=True).get_data(as_text=True)
+                self.assertIn('Compare both records', html)
+                self.assertNotIn('name="movement_owner"', html)
+                pair = html.split('compare=', 1)[1].split('"', 1)[0]
+                html = client.get('/import_transactions/?guided=1&compare=' + pair).text
                 self.assertIn('Where did this withdrawal go?', html)
                 self.assertIn('Possible receive:', html)
                 self.assertEqual(3, html.count('name="movement_owner"'))
@@ -173,6 +179,8 @@ class RebaseIntegrityTests(unittest.TestCase):
                 self.assertIn('Decision saved:', html)
                 with client.session_transaction() as state:
                     old_token = state['guided_undo_token']
+                pair = html.split('compare=', 1)[1].split('"', 1)[0]
+                html = client.get('/import_transactions/?guided=1&compare=' + pair).text
                 self.assertIn('Where did this deposit come from?', html)
                 payload.update(warning=data.import_warnings[1], decision='incoming_other_origin')
                 summary = client.post(url, json=payload).get_json()['data_summary']

@@ -1523,6 +1523,33 @@ def review_queue_lead():
     return redirect(url_for("export_blueprint.review_queue", **redirect_args))
 
 
+@blueprint.route('/review_queue/undo_retrieval', methods=['POST'])
+@login_required
+def undo_retrieval():
+    case = current_app.config['transactions']
+    undo = session.get('retrieval_undo') or {}
+    item_id = request.form.get('item_id', '')
+    review = case.get_work_order_review(item_id) or {}
+    if (not item_id or undo.get('item_id') != item_id
+            or undo.get('revision') != request.form.get('revision')
+            or str(case.revision_num) != undo.get('revision')
+            or review.get('decision') != 'needs_research'
+            or review.get('updated_at') != undo.get('updated_at')):
+        return 'The review changed. Reload the queue before making another decision.', 409
+    previous = case.work_order_reviews
+    case.work_order_reviews = [r for r in previous if r.get('item_id') != item_id]
+    try:
+        case.save(description='Reopened question after undoing a retrieval task')
+    except Exception:
+        case.work_order_reviews = previous
+        return 'Undo failed. Your retrieval task is still recorded. Check local storage and retry.', 500
+    if undo.get('unlock_added'):
+        session['gainz_conservative_unlocked_items'] = [
+            key for key in session.get('gainz_conservative_unlocked_items', []) if key != item_id]
+    session.pop('retrieval_undo', None)
+    return redirect(url_for('export_blueprint.review_queue', guided=1, item_id=item_id, reopened=1))
+
+
 @blueprint.route('/review_queue/save', methods=['POST'])
 @login_required
 def review_queue_save():
@@ -1549,12 +1576,12 @@ def review_queue_save():
     # quick_unknown MUST run before decision validation so an unselected radio button
     # (or a conflicting selected radio button) never causes a silent failure or wrong outcome.
     if workflow_action == "quick_unknown":
-        decision = "needs_research"
-        if item.get("blocker_type") == "Missing acquisition basis":
-            unlocked = set(session.get("gainz_conservative_unlocked_items") or [])
-            unlocked.add(item_id)
-            session["gainz_conservative_unlocked_items"] = sorted(unlocked)
-            session.modified = True
+        previous = transactions.work_order_reviews
+        existing = transactions.get_work_order_review(item_id)
+        if existing and existing.get("decision") == "needs_research":
+            return redirect(url_for('export_blueprint.review_queue', guided=1, saved=1))
+        if existing:
+            return 'This item already has a review. Reload the queue to see the current decision.', 409
         retrieval_task = note or (
             f"Check original records for {item.get('asset') or 'this asset'} on {item.get('date') or 'this date'} "
             f"({item.get('source_file') or 'source file'}"
@@ -1576,7 +1603,20 @@ def review_queue_save():
             suspected_issue=item.get("suspected_issue"),
             target_transaction_uid=item.get("target_transaction_uid"),
         )
-        transactions.save(description=f"Recorded unknown / retrieval task for {item.get('asset') or item_id}")
+        try:
+            transactions.save(description=f"Recorded unknown / retrieval task for {item.get('asset') or item_id}")
+        except Exception:
+            transactions.work_order_reviews = previous
+            context = _review_queue_context(transactions, item_id=item_id, guided_scope=guided_mode)
+            context["save_error"] = "Could not save the retrieval task. Check local storage and try again."
+            return render_template("review_queue_guided.html" if guided_mode else "review_queue.html", **context), 500
+        unlocked = set(session.get("gainz_conservative_unlocked_items") or [])
+        unlock_added = item.get("blocker_type") == "Missing acquisition basis" and item_id not in unlocked
+        if unlock_added:
+            session["gainz_conservative_unlocked_items"] = sorted(unlocked | {item_id})
+        session['retrieval_undo'] = dict(item_id=item_id, revision=str(transactions.revision_num),
+                                         unlock_added=unlock_added,
+                                         updated_at=transactions.get_work_order_review(item_id).get('updated_at'))
         return redirect(url_for(
             'export_blueprint.review_queue',
             guided=1 if guided_mode else None,
@@ -1584,6 +1624,7 @@ def review_queue_save():
             saved=1,
         ))
 
+    session.pop('retrieval_undo', None)
     if decision not in WORK_ORDER_REVIEW_DECISIONS:
         context = _review_queue_context(transactions, item_id=item_id, guided_scope=guided_mode)
         context["save_error"] = "Choose an outcome or click 'I don't know yet' to save a retrieval task before continuing."

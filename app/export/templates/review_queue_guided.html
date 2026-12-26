@@ -17,7 +17,17 @@
   {% if request.args.get('prerequisite') == 'records_unknown' %}<div class="gainz-inline-note" role="status">First choose <strong>I do not know yet</strong> or send the gap to your tax professional. BasisTrace reveals conservative treatment only after the missing records are explicitly documented.</div>{% endif %}
   {% if save_error %}<div class="gainz-inline-error" role="alert" tabindex="-1" data-focus-on-load><strong>Decision not saved.</strong> {{ save_error }}</div>{% endif %}
 
+  {% if session.get('retrieval_undo') and request.args.get('saved') == '1' %}
+  <form method="POST" action="{{ url_for('export_blueprint.undo_retrieval') }}" data-save-once>
+    <input type="hidden" name="item_id" value="{{ session.retrieval_undo.item_id }}">
+    <input type="hidden" name="revision" value="{{ session.retrieval_undo.revision }}">
+    Retrieval task saved. This question remains open for research.
+    <button class="btn btn-link" type="submit">Undo retrieval task</button>
+  </form>
+  {% endif %}
+  {% if request.args.get('reopened') %}<p role="status">Retrieval task undone. The question is open again.</p>{% endif %}
   {% if active_total > 1 or year_filter or impact_filter or quick_wins or sort_mode == 'original' %}
+  <details class="gainz-interview-details"><summary>Order and filters</summary>
   <form class="gainz-inline-note mb-3 d-flex flex-wrap align-items-end" method="GET" action="{{ url_for('export_blueprint.review_queue') }}" aria-label="Queue ranking and filters">
     <input type="hidden" name="guided" value="1">
     <div class="mr-3 mb-2">
@@ -53,6 +63,7 @@
       {% endif %}
     </div>
   </form>
+  </details>
   {% endif %}
 
   {% if item %}
@@ -61,8 +72,25 @@
     <h1 id="gap-question">{{ item.review_title }}</h1>
     <p>{{ item.why_it_matters }}</p>
     {% if item.ranking_reason %}<p class="small text-muted"><strong>Why this item is next:</strong> {{ item.ranking_reason }}</p>{% endif %}
+    {% if item.related_gap_count %}
+    <details><summary>Show related records ({{ item.related_gap_count }})</summary>
+      <ul>{% for key, peer in item.related_items.items() if key != item.item_id %}
+        <li>{{ peer.asset }} &middot; {{ peer.date or peer.year or 'Date unknown' }} &middot;
+          {{ peer.source_file or 'Case summary' }}{% if peer.source_row %}, row {{ peer.source_row }}{% endif %}
+          &middot; {{ peer.suspected_issue }}</li>
+      {% endfor %}</ul>
+    </details>
+    {% endif %}
   </header>
 
+  {% if not selected_decision and not resolution_preview and not item.review_decision %}
+  <form method="POST" action="{{ url_for('export_blueprint.review_queue_save') }}" data-save-once>
+    <input type="hidden" name="guided" value="1">
+    <input type="hidden" name="item_id" value="{{ item.item_id }}">
+    <input type="hidden" name="workflow_action" value="quick_unknown">
+    <button class="btn btn-outline-primary" type="submit">I don't know yet — save retrieval task &amp; move on</button>
+  </form>
+  {% endif %}
   <div class="gainz-gap-evidence" aria-label="Minimum evidence for this gap">
     {% if item.asset %}<div><span>Asset: </span><strong>{{ item.asset }}</strong></div>{% endif %}
     {% if item.date %}<div><span>Event date: </span><strong>{{ item.date }}</strong></div>{% endif %}
@@ -100,7 +128,8 @@
   {% endif %}
 
   {% if not selected_decision and not resolution_preview %}
-  <form class="gainz-question-panel" method="POST" action="{{ url_for('export_blueprint.review_queue_save') }}" data-gap-decision-form>
+  <form class="gainz-question-panel" method="POST" action="{{ url_for('export_blueprint.review_queue_save') }}" data-save-once>
+    <input type="hidden" name="workflow_action" value="configure">
     <input type="hidden" name="guided" value="1"><input type="hidden" name="item_id" value="{{ item.item_id }}">
     <h2>{{ item.review_question }}</h2>
     <fieldset class="gainz-choice-list"><legend class="sr-only">Choose a supported outcome</legend>{% for choice in choices %}{% if choice.value not in ['conservative_max_gain', 'resolved', 'zero_basis_cpa_review', 'ignored_for_draft'] %}<label class="gainz-choice-option"><input type="radio" name="decision" value="{{ choice.value }}" required><span><strong>{{ choice.label }}</strong></span></label>{% endif %}{% endfor %}</fieldset>
@@ -108,8 +137,7 @@
     <details class="gainz-interview-details"><summary>What record would help?</summary><div class="gainz-details-body"><p>{{ item.next_action }}</p><p>Use the optional lot-specific evidence checklist below to mark each lead Found, Not available, or Ask my CPA.</p></div></details>
     <div class="gainz-sticky-actions">
       <a class="btn btn-link" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Back</a>
-      <button class="btn btn-outline-primary" type="submit" name="workflow_action" value="quick_unknown" formnovalidate>I don't know yet — save retrieval task &amp; move on</button>
-      <button class="btn btn-primary" type="submit" name="workflow_action" value="configure">Save and continue</button>
+      <button class="btn btn-primary" type="submit">Save and continue</button>
     </div>
   </form>
   {% endif %}
@@ -225,23 +253,6 @@
   <p class="small text-muted mb-2">Use the decision form above or choose an optional evidence lead.</p>
   {% endif %}
 
-  <script>
-  (() => {
-    const form = document.querySelector("[data-gap-decision-form]");
-    if (!form) return;
-    let submitted = false;
-    form.addEventListener("submit", (event) => {
-      if (submitted) {
-        event.preventDefault();
-        return;
-      }
-      submitted = true;
-      const submitter = event.submitter;
-      if (submitter) submitter.textContent = "Saving...";
-      form.querySelectorAll("button[type=submit]").forEach((btn) => { btn.disabled = true; });
-    });
-  })();
-  </script>
 
   <p class="gainz-expert-link"><a href="{{ url_for('export_blueprint.review_queue', expert=1, item_id=item.item_id) }}">Open Expert resolution tools</a></p>
   {% else %}

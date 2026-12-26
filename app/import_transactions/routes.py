@@ -26,7 +26,7 @@ from transactions import Transactions
 from date_parsing import parse_gainz_datetime
 from app.services.import_service import ImportService, SourceFilenameConflict
 from app.services.mapping_review_service import MappingReviewError, propose_layout
-from app.services.investigation_plan_service import build_investigation_plan, readable_provider_name
+from app.services.investigation_plan_service import build_investigation_plan, comparison_key, readable_provider_name
 from app.services.local_ai_service import (
     ABSTENTION_MESSAGE,
     TAX_ADVICE_REFUSAL_MESSAGE,
@@ -710,6 +710,17 @@ def import_wizard():
 
     data_summary = _data_source_summary(transactions)
     investigation_plan = build_investigation_plan(transactions, data_summary)
+    compare = request.args.get('compare') if guided_import else None
+    if compare and not guided_add_source:
+        event = next((r for r in data_summary['unreviewed_import_warning_rows']
+                      if r.get('transfer_match', {}).get('match_found')
+                      and comparison_key(transactions, r) == compare), None)
+        if not guided_sources_complete(transactions):
+            event = None
+        return render_template(
+            'compare_movement.html', guided_import=True, first_import_warning=event,
+            data_summary=data_summary, comparison_id=compare, provider=readable_provider_name,
+        ), 200 if event else 409
     return render_template(
         'import_transactions.html',
         manual_trans=manual_trans,
@@ -755,6 +766,8 @@ def continue_research():
         session['gainz_research_return'] = return_to
     session.modified = True
     destination = request.form.get('destination')
+    if destination == 'holdings':
+        return redirect(url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare'))
     return redirect(url_for('export_blueprint.index' if destination == 'packet' else 'tax_filing_review_blueprint.index', guided=1))
 
 
@@ -766,9 +779,9 @@ def investigation_action():
     group_id = str(request.form.get('group_id') or '').strip()
     action = str(request.form.get('action') or '').strip()
     allowed_actions = {
-        'request_statement': ('unknown_needs_research', 'Statement requested for group'),
+        'request_statement': ('unknown_needs_research', 'Added to your records checklist'),
         'mark_followup': ('unknown_needs_research', 'Marked group for follow-up'),
-        'ask_cpa': ('sent_to_cpa', 'Sent group question to CPA'),
+        'ask_cpa': ('sent_to_cpa', 'Added to your CPA questions'),
     }
     if not group_id or action not in allowed_actions:
         return redirect(url_for('import_transactions_blueprint.import_wizard', guided=1))
@@ -777,7 +790,7 @@ def investigation_action():
     plan = build_investigation_plan(transactions, summary)
     group = next((g for g in plan.get('groups', []) if g.get('group_id') == group_id), None)
     if group is None:
-        return redirect(url_for('import_transactions_blueprint.import_wizard', guided=1))
+        return redirect(url_for('import_transactions_blueprint.import_wizard', guided=1, changed=1))
 
     decision, label = allowed_actions[action]
     raw_reviews = getattr(transactions, 'import_warning_reviews', None) or []
@@ -786,7 +799,6 @@ def investigation_action():
         reviews_list = [{'warning': k, **(v if isinstance(v, dict) else {'decision': v})} for k, v in raw_reviews.items()]
     else:
         reviews_list = [dict(item) for item in raw_reviews if isinstance(item, dict)]
-    undo_snapshot = list(reviews_list)
     affected = 0
     note = (
         f"{label}: {group.get('title', '')}. "
@@ -795,7 +807,8 @@ def investigation_action():
     )
     target_raws = [str(r) for r in (group.get('affected_warning_raws') or []) if r]
     if target_raws:
-        reviews_list = [item for item in reviews_list if str(item.get('warning') or '') not in target_raws]
+        if any(item.get('warning') in target_raws for item in reviews_list):
+            return redirect(url_for('import_transactions_blueprint.import_wizard', guided=1, changed=1))
         ts_now = datetime.utcnow().isoformat(timespec='seconds') + 'Z'
         for raw in target_raws:
             reviews_list.append({
@@ -810,11 +823,15 @@ def investigation_action():
 
     if affected:
         transactions.import_warning_reviews = reviews_list
-        transactions.save(description=f"Recorded research-only action ({action}) for {affected} event(s) in {group_id}")
+        try:
+            transactions.save(description=f"Recorded research-only action ({action}) for {affected} event(s) in {group_id}")
+        except Exception:
+            transactions.import_warning_reviews = raw_reviews
+            return 'Checklist not saved. Check local storage and return to the plan.', 500
         token = f"grp-{group_id}-{transactions.revision_num}"
         session['guided_undo_token'] = token
-        session['guided_group_undo'] = {'token': token, 'snapshot': undo_snapshot, 'revision': transactions.revision_num}
-        session['guided_saved_review'] = f"{label} ({affected} event{'s' if affected != 1 else ''})"
+        session['guided_group_undo'] = {'token': token, 'group_id': group_id, 'count': affected, 'revision': transactions.revision_num}
+        session['guided_saved_review'] = f"{label} ({affected} event{'s' if affected != 1 else ''}). No provider or CPA was contacted"
         session.modified = True
 
     return redirect(url_for('import_transactions_blueprint.import_wizard', guided=1))
@@ -1237,7 +1254,11 @@ def undo_movement():
         group_undo = session.get('guided_group_undo') or {}
         if group_undo.get('token') == token:
             previous = list(getattr(transactions, 'import_warning_reviews', []) or [])
-            snapshot = list(group_undo.get('snapshot') or [])
+            if not group_undo.get('group_id') or group_undo.get('revision') != transactions.revision_num:
+                return redirect(target + '&undo=failed')
+            snapshot = [r for r in previous if r.get('group_id') != group_undo['group_id']]
+            if len(previous) - len(snapshot) != group_undo.get('count'):
+                return redirect(target + '&undo=failed')
             try:
                 transactions.import_warning_reviews = snapshot
                 transactions.save(description="Undid grouped research action; previous answers restored")
@@ -1247,7 +1268,7 @@ def undo_movement():
             session.pop('guided_undo_token', None)
             session.pop('guided_group_undo', None)
             session.pop('guided_saved_review', None)
-            session['guided_reopened_review'] = True
+            session['guided_reopened_review'] = group_undo['count']
             return redirect(target)
         signature = guided_sources_signature(transactions)
         for row in import_warning_review_rows(transactions.import_warnings, transactions):
@@ -1297,6 +1318,9 @@ def import_warning_review():
         return jsonify(error="Only an incoming movement can use this answer."), 400
     if data.get('guided_event'):
         match = group.get('transfer_match') or {}
+        if 'comparison_id' in data and (not match.get('match_found')
+                or data['comparison_id'] != comparison_key(transactions, group)):
+            return jsonify(error="The records changed. Return to your investigation plan to compare again."), 409
         if group.get('decision') or not guided_sources_complete(transactions):
             return jsonify(error="The source list or decision changed. Refresh before saving."), 409
         if decision == 'true_zero_value_transfer':
