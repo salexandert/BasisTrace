@@ -12,7 +12,7 @@ body:
     id: source
     attributes:
       label: Source or exchange
-      description: Example: Cash App, Coinbase, Coinbase Pro/GDAX, Kraken, broker 1099-DA, wallet export.
+      description: "Example: Cash App, Coinbase, Coinbase Pro/GDAX, Kraken, broker 1099-DA, wallet export."
       placeholder: Cash App
     validations:
       required: true

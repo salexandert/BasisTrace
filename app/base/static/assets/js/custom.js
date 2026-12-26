@@ -5038,10 +5038,13 @@ $(document).ready(function() {
     function exportOutputPayload() {
         var isReady = String($('#draft_export_ack_panel').data('ready')) == '1';
         var isGuided = new URLSearchParams(window.location.search || '').get('guided') == '1';
+        var selectedMode = $('input[name="packet_mode"]:checked').val() || (isGuided ? 'shareable_brief' : 'full_archive');
         return {
             'output_location': $('#export_output_location').val(),
             'draft_acknowledged': isReady || $('#draft_export_ack').is(':checked'),
-            'guided': isGuided ? '1' : ''
+            'guided': isGuided ? '1' : '',
+            'packet_mode': selectedMode,
+            'include_source_copies': selectedMode === 'full_archive'
         };
     }
 
@@ -5062,6 +5065,10 @@ $(document).ready(function() {
 
         $('#draft_export_ack_message').show();
         $('#export_button_text').text('Check the draft-output acknowledgement before generating files with unresolved review items.');
+        var ackBox = document.getElementById('draft_export_ack');
+        if (ackBox && typeof ackBox.focus === 'function') {
+            ackBox.focus();
+        }
         var panel = $('#draft_export_ack_panel');
         if (panel.length) {
             $('html, body').animate({ scrollTop: Math.max(panel.offset().top - 90, 0) }, 250, function() {
@@ -5137,7 +5144,12 @@ $(document).ready(function() {
             return;
         }
 
-        $('#export_button_text').text('Generating audit packet...');
+        var button = $(this);
+        if (button.prop('disabled')) {
+            return;
+        }
+        button.prop('disabled', true);
+        $('#export_button_text').removeClass('text-danger').text('Generating audit packet (preparing reports, status memos, and manifest)...');
         $.ajax({
             type: "POST",
             url: "/export/audit_packet",
@@ -5151,6 +5163,7 @@ $(document).ready(function() {
                     window.location.href = data.success_url;
                 } else {
                     $('#export_button_text').removeClass('text-danger').addClass('gainz-inline-success').text("Audit packet saved to " + outputPath);
+                    button.prop('disabled', false);
                 }
             },
             error: function (xhr) {
@@ -5158,7 +5171,8 @@ $(document).ready(function() {
                 if (xhr.responseJSON && xhr.responseJSON.message) {
                     message = xhr.responseJSON.message;
                 }
-                $('#export_button_text').text(message);
+                $('#export_button_text').addClass('text-danger').text(message);
+                button.prop('disabled', false);
             },
         });
     });

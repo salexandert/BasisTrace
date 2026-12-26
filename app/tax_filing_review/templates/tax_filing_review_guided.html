@@ -50,6 +50,9 @@
     <div class="gainz-details-body">
       <dl class="gainz-definition-list">
         <div><dt>Calculated activity</dt><dd>{{ selected_year_row.calculated_totals }}</dd></div>
+        {% if selected_year_row.is_partial_support %}
+        <div><dt>Partial scope warning</dt><dd><strong>{{ selected_year_row.support_qualifier }}</strong>. {{ selected_year_row.excluded_summary }}.</dd></div>
+        {% endif %}
         <div><dt>Evidence found</dt><dd>{{ selected_year_row.what_basistrace_found }}</dd></div>
         <div><dt>Current status</dt><dd>{{ selected_year_row.status }}</dd></div>
         {% if selected_year_row.filing_facts %}
@@ -174,7 +177,7 @@
   </div>
   {% endif %}
 
-  {% if selected_year_evidence %}<details class="gainz-interview-details"><summary>View {{ selected_year_evidence|length }} evidence item{% if selected_year_evidence|length != 1 %}s{% endif %} already found for {{ selected_year }}</summary><div class="gainz-details-body gainz-evidence-list">{% for evidence in selected_year_evidence %}<article><strong>{{ evidence.evidence_type_label }}</strong><span>{{ evidence.display_name }}</span><small>{% if evidence.copy_to_packet %}Copied to packet{% else %}Reference only{% endif %}</small><a href="{{ url_for('tax_filing_review_blueprint.evidence_facts', evidence_id=evidence.evidence_id, guided=1, return_to=request.full_path) }}">Review this document's facts and tax years</a></article>{% endfor %}</div></details>{% endif %}
+  {% if selected_year_evidence %}<details class="gainz-interview-details"><summary>View {{ selected_year_evidence|length }} item{% if selected_year_evidence|length != 1 %}s{% endif %} recorded for {{ selected_year }}</summary><div class="gainz-details-body gainz-evidence-list">{% for evidence in selected_year_evidence %}<article><strong>{{ evidence.evidence_type_label }}</strong><span>{{ evidence.display_name }}</span><small>{% if evidence.evidence_type in ['review_scope', 'guided_year_complete'] %}Internal review setting (not a supporting document){% elif evidence.copy_to_packet %}Copied to packet{% else %}Reference only{% endif %}</small>{% if evidence.evidence_type not in ['review_scope', 'guided_year_complete'] %}<a href="{{ url_for('tax_filing_review_blueprint.evidence_facts', evidence_id=evidence.evidence_id, guided=1, return_to=request.full_path) }}">Review this document's facts and tax years</a>{% endif %}</article>{% endfor %}</div></details>{% endif %}
   <p class="gainz-expert-link"><a href="{{ url_for('tax_filing_review_blueprint.index', expert=1) }}">Open Expert Tax Evidence tools</a></p>
   {% else %}
   <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 4: Tax Evidence</p><h1 id="tax-evidence-question">Tax evidence review is complete</h1><p>Each relevant year has a saved receipt. Missing or uncertain evidence remains visible as a draft limitation.</p></header>

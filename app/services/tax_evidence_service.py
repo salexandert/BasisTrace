@@ -288,23 +288,111 @@ def _record_has_confirmed_totals(record):
     return _record_has_all_totals(record) and tax_record_is_filed(record)
 
 
-def _found_summary(records, tax_record, calculated_rows):
+INTERNAL_SETTING_EVIDENCE_TYPES = {"review_scope", "guided_year_complete"}
+
+
+def _year_from_date_value(value):
+    text = str(value or "").strip()
+    if not text:
+        return None
+    from datetime import timezone
+    try:
+        from date_parsing import parse_gainz_datetime
+        dt = parse_gainz_datetime(text)
+        if getattr(dt, "tzinfo", None) is not None:
+            return dt.astimezone(timezone.utc).year
+        return dt.year
+    except Exception:
+        pass
+    match = re.match(r"^(\d{4})-\d{2}-\d{2}", text)
+    if match:
+        yr = int(match.group(1))
+        if 2009 <= yr <= 2100:
+            return yr
+    return None
+
+
+def _year_partial_support_summary(transactions, year):
+    from utils import currency, format_quantity
+
+    by_asset = {}
+    for item in getattr(transactions, "transactions", []) or []:
+        if getattr(item, "trans_type", "") != "sell":
+            continue
+        ts = getattr(item, "time_stamp", None)
+        if ts is None or ts.year != int(year):
+            continue
+        qty = float(getattr(item, "quantity", 0.0) or 0.0)
+        unlinked = float(getattr(item, "unlinked_quantity", 0.0) or 0.0)
+        supported = max(qty - unlinked, 0.0)
+        try:
+            total_net = float(item.prorated_tax_usd(qty) or 0.0) if hasattr(item, "prorated_tax_usd") else qty * float(getattr(item, "usd_spot", 0.0) or 0.0)
+            unlinked_net = float(item.prorated_tax_usd(unlinked) or 0.0) if hasattr(item, "prorated_tax_usd") and unlinked > 0 else (unlinked / qty * total_net if qty > 0 else 0.0)
+        except (TypeError, ValueError):
+            total_net = 0.0
+            unlinked_net = 0.0
+        asset = str(getattr(item, "symbol", "") or "").upper()
+        bucket = by_asset.setdefault(asset, {"total_qty": 0.0, "supported_qty": 0.0, "excluded_qty": 0.0, "excluded_proceeds": 0.0, "total_proceeds": 0.0})
+        bucket["total_qty"] += qty
+        bucket["supported_qty"] += supported
+        bucket["excluded_qty"] += unlinked
+        bucket["excluded_proceeds"] += unlinked_net
+        bucket["total_proceeds"] += total_net
+
+    partial_assets = []
+    for asset, b in sorted(by_asset.items()):
+        if b["excluded_qty"] > 1e-9:
+            partial_assets.append({
+                "asset": asset,
+                "supported_qty": b["supported_qty"],
+                "total_qty": b["total_qty"],
+                "excluded_qty": b["excluded_qty"],
+                "excluded_proceeds": round(b["excluded_proceeds"], 2),
+                "label": f"{format_quantity(b['supported_qty'])} of {format_quantity(b['total_qty'])} {asset}",
+                "excluded_label": f"{format_quantity(b['excluded_qty'])} {asset} / {currency(b['excluded_proceeds'])} net proceeds; gain unknown",
+            })
+
+    if not partial_assets:
+        return {
+            "is_partial_support": False,
+            "support_qualifier": "",
+            "excluded_summary": "",
+            "partial_assets": [],
+        }
+    qualifier = "Supported portion only: " + ", ".join(item["label"] for item in partial_assets)
+    excluded = "Excluded: " + "; ".join(item["excluded_label"] for item in partial_assets)
+    return {
+        "is_partial_support": True,
+        "support_qualifier": qualifier,
+        "excluded_summary": excluded,
+        "partial_assets": partial_assets,
+    }
+
+
+def _found_summary(records, tax_record, calculated_rows, partial_summary=None):
     found = []
     if calculated_rows > 0:
-        found.append("BasisTrace calculated Form 8949-style totals")
+        if partial_summary and partial_summary.get("is_partial_support"):
+            found.append(
+                "BasisTrace calculated supported-portion totals only (unsupported sales remain excluded); "
+                "a calculation is not evidence of what was filed"
+            )
+        else:
+            found.append("BasisTrace calculated Form 8949-style totals (not evidence of what was filed)")
     if _record_has_confirmed_totals(tax_record):
         found.append("filed totals entered")
     elif _tax_record_needs_research(tax_record):
         found.append("filed totals marked needs research")
-    if records:
+    doc_records = [r for r in (records or []) if r.get("evidence_type") not in INTERNAL_SETTING_EVIDENCE_TYPES]
+    if doc_records:
         evidence_counts = defaultdict(int)
-        for record in records:
+        for record in doc_records:
             evidence_counts[record.get("evidence_type", "other")] += 1
         for evidence_type, count in sorted(evidence_counts.items(), key=lambda item: tax_evidence_type_label(item[0])):
             label = tax_evidence_type_label(evidence_type)
             found.append(f"{count} {label.lower()} item{'s' if count != 1 else ''}")
 
-    return "; ".join(found) if found else "No tax evidence recorded yet"
+    return "; ".join(found) if found else "No supporting tax documents recorded yet"
 
 
 def _needs_for_status(year, status, records, tax_record):
@@ -444,8 +532,29 @@ def get_tax_evidence_inventory_summary(transactions, alignment=None):
                                      if row['evidence_type'] not in present_types)
 
     sale_years = {item.time_stamp.year for item in getattr(transactions, 'transactions', []) or []
-                  if item.trans_type == 'sell'}
-    years = set(totals_by_year) | set(tax_records_by_year) | set(evidence_by_year) | sale_years
+                  if item.trans_type == 'sell' and getattr(item, 'time_stamp', None) is not None}
+    movement_tx_years = {item.time_stamp.year for item in getattr(transactions, 'transactions', []) or []
+                         if item.trans_type in {'send', 'receive'} and getattr(item, 'time_stamp', None) is not None}
+    warning_years = set()
+    for warning in getattr(transactions, 'import_warnings', []) or []:
+        text = str(warning or '')
+        yr_match = re.search(r'\b(20\d{2}|19\d{2})-\d{2}-\d{2}', text)
+        if yr_match:
+            warning_years.add(_year_from_date_value(yr_match.group(0)) or int(yr_match.group(1)))
+    movement_counts_by_year = defaultdict(int)
+    for item in getattr(transactions, 'transactions', []) or []:
+        ts = getattr(item, 'time_stamp', None)
+        if ts is not None and getattr(item, 'trans_type', '') in {'send', 'receive', 'buy'}:
+            movement_counts_by_year[ts.year] += 1
+    doc_evidence_years = {
+        yr for yr, recs in evidence_by_year.items()
+        if any(r.get("evidence_type") not in INTERNAL_SETTING_EVIDENCE_TYPES for r in recs)
+    }
+    setting_records_by_year = {
+        yr: [r for r in recs if r.get("evidence_type") in INTERNAL_SETTING_EVIDENCE_TYPES]
+        for yr, recs in evidence_by_year.items()
+    }
+    years = set(totals_by_year) | set(tax_records_by_year) | set(evidence_by_year) | sale_years | movement_tx_years | warning_years
 
     rows = []
     for year in sorted(years, reverse=True):
@@ -453,54 +562,83 @@ def get_tax_evidence_inventory_summary(transactions, alignment=None):
         calculated = totals_by_year.get(year, {
             "total": {"rows": 0, "proceeds": 0.0, "cost_basis": 0.0, "gain_loss": 0.0},
         })["total"]
+        partial_summary = _year_partial_support_summary(transactions, year)
         tax_record = tax_records_by_year.get(year)
         records = evidence_by_year.get(year, [])
-        status, status_class = _year_inventory_status(
-            year,
-            calculated,
-            tax_record,
-            records,
-            alignment_rows.get(year),
-        )
-        if reliability_failed:
-            status = "Inputs not reliable"
+        doc_records = [r for r in records if r.get("evidence_type") not in INTERNAL_SETTING_EVIDENCE_TYPES]
+        has_disposal = (year in sale_years) or (calculated["rows"] > 0) or partial_summary["is_partial_support"]
+        has_activity_only = (not has_disposal) and (year in movement_tx_years or year in warning_years) and not _record_has_confirmed_totals(tax_record) and not doc_records
+        if has_activity_only:
+            status = "Activity to check; no supported sale identified"
             status_class = "status-needs-review"
-            next_action = (
-                "Correct source interpretation, completeness, or valuation issues before "
-                "reviewing calculated totals against tax evidence."
+            next_action = f"Review {year} movements and holdings records; no disposal is established yet."
+        else:
+            status, status_class = _year_inventory_status(
+                year,
+                calculated,
+                tax_record,
+                doc_records,
+                alignment_rows.get(year),
+            )
+            if reliability_failed:
+                status = "Inputs not reliable"
+                status_class = "status-needs-review"
+                next_action = (
+                    "Correct source interpretation, completeness, or valuation issues before "
+                    "reviewing calculated totals against tax evidence."
+                )
+            else:
+                next_action = _needs_for_status(year, status, doc_records, tax_record)
+        if reliability_failed:
+            calculated_totals_text = "Suppressed until source input integrity is restored"
+        elif partial_summary["is_partial_support"]:
+            calculated_totals_text = (
+                f"{partial_summary['support_qualifier']}: "
+                f"{currency(calculated['gain_loss'])} gain/loss from "
+                f"{currency(calculated['proceeds'])} proceeds and {currency(calculated['cost_basis'])} basis. "
+                f"{partial_summary['excluded_summary']}."
             )
         else:
-            next_action = _needs_for_status(year, status, records, tax_record)
+            calculated_totals_text = (
+                f"{currency(calculated['gain_loss'])} gain/loss from "
+                f"{currency(calculated['proceeds'])} proceeds and {currency(calculated['cost_basis'])} basis"
+            )
         rows.append({
             "year": year,
             "calculated_rows": calculated["rows"],
-            "calculated_totals": "Suppressed until source input integrity is restored" if reliability_failed else (
-                f"{currency(calculated['gain_loss'])} gain/loss from "
-                f"{currency(calculated['proceeds'])} proceeds and {currency(calculated['cost_basis'])} basis"
-            ),
-            "filed_return_evidence": _evidence_labels(records, {"filed_return", "account_transcript"}),
-            "payment_evidence": _evidence_labels(records, {"payment_receipt"}),
-            "crypto_total_evidence": _evidence_labels(records, {"form_8949", "schedule_d", "crypto_workbook", "broker_form", "estimate"}),
+            "calculated_totals": calculated_totals_text,
+            "is_partial_support": partial_summary["is_partial_support"],
+            "support_qualifier": partial_summary["support_qualifier"],
+            "excluded_summary": partial_summary["excluded_summary"],
+            "partial_assets": partial_summary["partial_assets"],
+            "has_disposal": has_disposal,
+            "movements_only": has_activity_only,
+            "movement_count": movement_counts_by_year.get(year, 0),
+            "filed_return_evidence": _evidence_labels(doc_records, {"filed_return", "account_transcript"}),
+            "payment_evidence": _evidence_labels(doc_records, {"payment_receipt"}),
+            "crypto_total_evidence": _evidence_labels(doc_records, {"form_8949", "schedule_d", "crypto_workbook", "broker_form", "estimate"}),
             "status": status,
             "status_class": status_class,
             "next_action": next_action,
-            "what_basistrace_found": _found_summary(records, tax_record, calculated["rows"]),
+            "what_basistrace_found": _found_summary(records, tax_record, calculated["rows"], partial_summary=partial_summary),
             "what_basistrace_needs": next_action,
-            "evidence_count": len(records),
+            "evidence_count": len(doc_records),
+            "review_settings_count": len(setting_records_by_year.get(year, [])),
+            "has_supporting_documents": year in doc_evidence_years,
             "filing_facts": {
-                'federal_filing_confirmed': _has_evidence(records, 'federal_filing_confirmed') or
+                'federal_filing_confirmed': _has_evidence(doc_records, 'federal_filing_confirmed') or
                     tax_record_is_filed(tax_record),
-                'federal_transcript_found': _has_evidence(records, 'account_transcript'),
-                'full_return_present': _has_evidence(records, 'filed_return'),
+                'federal_transcript_found': _has_evidence(doc_records, 'account_transcript'),
+                'full_return_present': _has_evidence(doc_records, 'filed_return'),
                 'schedule_d_totals_confirmed': _record_has_confirmed_totals(tax_record) or any(
-                    (item.get('reviewed_fact') or {}).get('field') == 'schedule_d_totals_confirmed' for item in records),
-                'form_8949_detail_present': _has_evidence(records, 'form_8949'),
-                'payment_evidence_present': _has_evidence(records, 'payment_receipt'),
-                'state_evidence_present': _has_evidence(records, 'state_evidence'),
+                    (item.get('reviewed_fact') or {}).get('field') == 'schedule_d_totals_confirmed' for item in doc_records),
+                'form_8949_detail_present': _has_evidence(doc_records, 'form_8949'),
+                'payment_evidence_present': _has_evidence(doc_records, 'payment_receipt'),
+                'state_evidence_present': _has_evidence(doc_records, 'state_evidence'),
                 'recalculated_alignment': (alignment_rows.get(year) or {}).get('status', 'Not compared'),
                 'filed_totals_scope': (tax_record or {}).get('totals_scope') or 'Not confirmed: may include all capital assets',
             },
-            'field_provenance': [item['reviewed_fact'] for item in records if item.get('reviewed_fact')],
+            'field_provenance': [item['reviewed_fact'] for item in doc_records if item.get('reviewed_fact')],
         })
 
     status_counts = defaultdict(int)
@@ -510,12 +648,26 @@ def get_tax_evidence_inventory_summary(transactions, alignment=None):
     review_rows = [
         row
         for row in rows
-        if row["status"] not in ("Ready", "Not applicable / zero confirmed", "Open tax year - filing not due")
+        if row["status"] not in (
+            "Ready",
+            "Not applicable / zero confirmed",
+            "Open tax year - filing not due",
+            "Activity to check; no supported sale identified",
+        )
     ]
     evidence_records = []
+    supporting_doc_count = 0
+    review_settings_total = 0
     for record in getattr(transactions, "tax_evidence_records", []) or []:
         display_record = dict(record)
-        display_record["evidence_type_label"] = tax_evidence_type_label(record.get("evidence_type"))
+        ev_type = record.get("evidence_type")
+        is_setting = ev_type in INTERNAL_SETTING_EVIDENCE_TYPES
+        if is_setting:
+            review_settings_total += 1
+        else:
+            supporting_doc_count += 1
+        display_record["is_internal_setting"] = is_setting
+        display_record["evidence_type_label"] = tax_evidence_type_label(ev_type)
         display_record["display_name"] = evidence_display_name(record)
         evidence_records.append(display_record)
 
@@ -536,7 +688,8 @@ def get_tax_evidence_inventory_summary(transactions, alignment=None):
             "years": len(rows),
             "ready_years": status_counts.get("Ready", 0),
             "years_needing_review": len(review_rows),
-            "evidence_items": len(getattr(transactions, "tax_evidence_records", []) or []),
+            "evidence_items": supporting_doc_count,
+            "review_settings_count": review_settings_total,
             "unassigned_items": len(unassigned),
         },
         "next_action": (

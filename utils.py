@@ -475,12 +475,14 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
         record = records_by_year.get(year)
         confirmed_record = record if _record_has_confirmed_filed_totals(record) else None
         sell_counts = _year_sell_review_counts(transactions, year)
+        has_partial_support = sell_counts["unlinked_sell_count"] > 0 or sell_counts["unlinked_quantity"] > 1e-9
+        suppress_diff = reliability_failed or has_partial_support
         differences = {
-            "proceeds": None if reliability_failed else _money_difference(calculated["proceeds"], confirmed_record.get("reported_proceeds") if confirmed_record else None),
-            "cost basis": None if reliability_failed else _money_difference(calculated["cost_basis"], confirmed_record.get("reported_cost_basis") if confirmed_record else None),
-            "gain/loss": None if reliability_failed else _money_difference(calculated["gain_loss"], confirmed_record.get("reported_gain_loss") if confirmed_record else None),
-            'short-term gain/loss': None if reliability_failed else _money_difference(totals['short']['gain_loss'], (confirmed_record or {}).get('reported_short_gain_loss')),
-            'long-term gain/loss': None if reliability_failed else _money_difference(totals['long']['gain_loss'], (confirmed_record or {}).get('reported_long_gain_loss')),
+            "proceeds": None if suppress_diff else _money_difference(calculated["proceeds"], confirmed_record.get("reported_proceeds") if confirmed_record else None),
+            "cost basis": None if suppress_diff else _money_difference(calculated["cost_basis"], confirmed_record.get("reported_cost_basis") if confirmed_record else None),
+            "gain/loss": None if suppress_diff else _money_difference(calculated["gain_loss"], confirmed_record.get("reported_gain_loss") if confirmed_record else None),
+            'short-term gain/loss': None if suppress_diff else _money_difference(totals['short']['gain_loss'], (confirmed_record or {}).get('reported_short_gain_loss')),
+            'long-term gain/loss': None if suppress_diff else _money_difference(totals['long']['gain_loss'], (confirmed_record or {}).get('reported_long_gain_loss')),
         }
         if reliability_failed:
             status = {
@@ -538,6 +540,12 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
             "difference_cost_basis_display": _display_money_or_blank(differences["cost basis"]),
             "difference_gain_loss_display": _display_money_or_blank(differences["gain/loss"]),
             "has_record": record is not None,
+            "is_partial_support": has_partial_support,
+            "scope_warning": (
+                "Partial calculation only — scope does not match full filed total"
+                if has_partial_support
+                else ""
+            ),
             "payment_recorded": bool(record and record.get("tax_paid") is not None),
             "totals_scope": (record or {}).get('totals_scope') or 'Not confirmed: may include all capital assets',
             "short_term_comparison": {
@@ -2249,6 +2257,29 @@ def get_current_holdings_lots(transactions, asset=None):
             else trans.quantity * trans.usd_spot
         )
 
+        original_source_type = str(getattr(trans, "source_event_type", "") or trans.trans_type).strip()
+        source_type_lower = original_source_type.lower()
+        is_labeled_reward_or_fork = any(tok in source_type_lower for tok in ("fork", "stake", "staking", "reward", "airdrop", "earn", "interest"))
+        if trans.trans_type == "receive":
+            unknown_cost_basis = True
+            observed_transfer_value_usd = f"{cost_basis:.2f}" if (getattr(trans, "usd_spot", 0) or 0) > 0 else ""
+            known_acquisition_cost_usd = ""
+            basis_provenance = "source_labeled_event_unverified" if is_labeled_reward_or_fork else "unconfirmed_incoming_transfer"
+            evidence_state = "unverified_incoming_basis"
+        else:
+            if is_labeled_reward_or_fork or (getattr(trans, "usd_spot", 0) or 0) <= 0:
+                unknown_cost_basis = True
+                observed_transfer_value_usd = f"{cost_basis:.2f}" if (getattr(trans, "usd_spot", 0) or 0) > 0 else ""
+                known_acquisition_cost_usd = ""
+                basis_provenance = "source_labeled_or_zero_cost_review"
+                evidence_state = "needs_source_review"
+            else:
+                unknown_cost_basis = False
+                observed_transfer_value_usd = ""
+                known_acquisition_cost_usd = f"{cost_basis:.2f}"
+                basis_provenance = "imported_purchase_record"
+                evidence_state = "source_purchase_recorded"
+
         table_data.append({
             "asset": trans.symbol,
             "type": trans.trans_type,
@@ -2259,6 +2290,14 @@ def get_current_holdings_lots(transactions, asset=None):
             "estimated_basis": cost_basis,
             "original_basis": original_cost,
             "source": trans.source,
+            "holdings_scope": "declared_holdings_allocated" if declared_holdings is not None else "modeled_ledger_inventory",
+            "snapshot_date": str(context.get("balance_cutoff") or ""),
+            "original_source_type": original_source_type,
+            "observed_transfer_value_usd": observed_transfer_value_usd,
+            "known_acquisition_cost_usd": known_acquisition_cost_usd,
+            "unknown_cost_basis": unknown_cost_basis,
+            "basis_provenance": basis_provenance,
+            "evidence_state": evidence_state,
             "input_reliability_status": getattr(trans, "input_reliability_status", "NOT_CHECKED"),
         })
 

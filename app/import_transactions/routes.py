@@ -26,6 +26,7 @@ from transactions import Transactions
 from date_parsing import parse_gainz_datetime
 from app.services.import_service import ImportService, SourceFilenameConflict
 from app.services.mapping_review_service import MappingReviewError, propose_layout
+from app.services.investigation_plan_service import build_investigation_plan, readable_provider_name
 from app.services.local_ai_service import (
     ABSTENTION_MESSAGE,
     TAX_ADVICE_REFUSAL_MESSAGE,
@@ -707,12 +708,15 @@ def import_wizard():
                 ) + '#manual-transactions'
             )
 
+    data_summary = _data_source_summary(transactions)
+    investigation_plan = build_investigation_plan(transactions, data_summary)
     return render_template(
         'import_transactions.html',
         manual_trans=manual_trans,
         current_holdings=current_holdings,
         save_summary=_current_save_summary(transactions),
-        data_summary=_data_source_summary(transactions),
+        data_summary=data_summary,
+        investigation_plan=investigation_plan,
         guided_import=guided_import,
         guided_add_source=guided_add_source,
         saved_review=session.pop('guided_saved_review', None),
@@ -752,6 +756,104 @@ def continue_research():
     session.modified = True
     destination = request.form.get('destination')
     return redirect(url_for('export_blueprint.index' if destination == 'packet' else 'tax_filing_review_blueprint.index', guided=1))
+
+
+@blueprint.route('/investigation_action', methods=['POST'])
+@login_required
+def investigation_action():
+    """Apply a strictly research-only outcome to a grouped investigation (never classifies)."""
+    transactions = current_app.config['transactions']
+    group_id = str(request.form.get('group_id') or '').strip()
+    action = str(request.form.get('action') or '').strip()
+    allowed_actions = {
+        'request_statement': ('unknown_needs_research', 'Statement requested for group'),
+        'mark_followup': ('unknown_needs_research', 'Marked group for follow-up'),
+        'ask_cpa': ('sent_to_cpa', 'Sent group question to CPA'),
+    }
+    if not group_id or action not in allowed_actions:
+        return redirect(url_for('import_transactions_blueprint.import_wizard', guided=1))
+
+    summary = _data_source_summary(transactions)
+    plan = build_investigation_plan(transactions, summary)
+    group = next((g for g in plan.get('groups', []) if g.get('group_id') == group_id), None)
+    if group is None:
+        return redirect(url_for('import_transactions_blueprint.import_wizard', guided=1))
+
+    decision, label = allowed_actions[action]
+    raw_reviews = getattr(transactions, 'import_warning_reviews', None) or []
+    was_dict = isinstance(raw_reviews, dict)
+    if was_dict:
+        reviews_list = [{'warning': k, **(v if isinstance(v, dict) else {'decision': v})} for k, v in raw_reviews.items()]
+    else:
+        reviews_list = [dict(item) for item in raw_reviews if isinstance(item, dict)]
+    undo_snapshot = list(reviews_list)
+    affected = 0
+    note = (
+        f"{label}: {group.get('title', '')}. "
+        f"Range: {group.get('earliest_date', 'unknown')} to {group.get('latest_date', 'unknown')}. "
+        "No transaction was classified as a sale, income, owned transfer, or zero basis."
+    )
+    target_raws = [str(r) for r in (group.get('affected_warning_raws') or []) if r]
+    if target_raws:
+        reviews_list = [item for item in reviews_list if str(item.get('warning') or '') not in target_raws]
+        ts_now = datetime.utcnow().isoformat(timespec='seconds') + 'Z'
+        for raw in target_raws:
+            reviews_list.append({
+                'warning': raw,
+                'decision': decision,
+                'decision_label': label,
+                'note': note,
+                'group_id': group_id,
+                'updated_at': ts_now,
+            })
+            affected += 1
+
+    if affected:
+        transactions.import_warning_reviews = reviews_list
+        transactions.save(description=f"Recorded research-only action ({action}) for {affected} event(s) in {group_id}")
+        token = f"grp-{group_id}-{transactions.revision_num}"
+        session['guided_undo_token'] = token
+        session['guided_group_undo'] = {'token': token, 'snapshot': undo_snapshot, 'revision': transactions.revision_num}
+        session['guided_saved_review'] = f"{label} ({affected} event{'s' if affected != 1 else ''})"
+        session.modified = True
+
+    return redirect(url_for('import_transactions_blueprint.import_wizard', guided=1))
+
+
+@blueprint.route('/provider_check', methods=['POST'])
+@login_required
+def provider_check():
+    """Save optional user note on missing exchanges/wallets (never infers ownership)."""
+    transactions = current_app.config['transactions']
+    answer = str(request.form.get('missing_accounts_answer') or '').strip()
+    note = str(request.form.get('missing_accounts_note') or '').strip()[:500]
+    session['gainz_provider_check'] = {'answer': answer, 'note': note}
+    session.modified = True
+    if answer == 'dont_remember':
+        session['guided_saved_review'] = "Noted: unsure if other accounts existed (no ownership inferred)"
+    elif note:
+        session['guided_saved_review'] = "Saved missing-account note for research"
+    return redirect(url_for('import_transactions_blueprint.import_wizard', guided=1))
+
+
+@blueprint.route('/exit_demo', methods=['POST'])
+@login_required
+def exit_demo():
+    """Clear demo mode cleanly and start a fresh empty workspace so real files never mix with demo records."""
+    transactions = current_app.config['transactions']
+    transactions.transactions = []
+    transactions.import_warnings = []
+    transactions.import_warning_reviews = {}
+    transactions.import_receipts = []
+    transactions.tax_evidence_records = []
+    transactions.tax_year_records = []
+    if hasattr(transactions, 'holdings'):
+        transactions.holdings = {}
+    transactions.save(description="Exited demo mode and started clean empty review")
+    for key in ('gainz_demo_mode', 'gainz_demo_kind', 'gainz_conservative_unlocked_items', 'guided_undo_token', 'guided_group_undo'):
+        session.pop(key, None)
+    session.modified = True
+    return redirect(url_for('import_transactions_blueprint.import_wizard', guided=1))
 
 
 @blueprint.route('/mapping_preview', methods=['POST'])
@@ -1047,6 +1149,9 @@ def import_demo_data():
         )
     except Exception:
         return _import_error_response("demo data")
+    session['gainz_demo_mode'] = True
+    session['gainz_demo_kind'] = 'basic'
+    session.modified = True
     result = _ensure_fifo_after_data_change(
         transactions,
         result,
@@ -1066,6 +1171,9 @@ def import_missing_basis_demo():
         )
     except Exception:
         return _import_error_response("missing-basis demo data")
+    session['gainz_demo_mode'] = True
+    session['gainz_demo_kind'] = 'missing_basis'
+    session.modified = True
     result = _ensure_fifo_after_data_change(
         transactions,
         result,
@@ -1126,6 +1234,21 @@ def undo_movement():
     target = url_for('import_transactions_blueprint.import_wizard', guided=1)
     token = session.get('guided_undo_token')
     if token and request.form.get('undo_token') == token:
+        group_undo = session.get('guided_group_undo') or {}
+        if group_undo.get('token') == token:
+            previous = list(getattr(transactions, 'import_warning_reviews', []) or [])
+            snapshot = list(group_undo.get('snapshot') or [])
+            try:
+                transactions.import_warning_reviews = snapshot
+                transactions.save(description="Undid grouped research action; previous answers restored")
+            except Exception:
+                transactions.import_warning_reviews = previous
+                return redirect(target + '&undo=failed')
+            session.pop('guided_undo_token', None)
+            session.pop('guided_group_undo', None)
+            session.pop('guided_saved_review', None)
+            session['guided_reopened_review'] = True
+            return redirect(target)
         signature = guided_sources_signature(transactions)
         for row in import_warning_review_rows(transactions.import_warnings, transactions):
             warnings = row['raw_warnings']

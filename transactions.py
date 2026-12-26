@@ -1919,6 +1919,16 @@ class Transactions:
         workbook.remove(t8949_sheet)
         workbook.remove(sales_sheet)
 
+        is_ready = bool((readiness or {}).get('is_ready'))
+        status_banner = 'READY FOR PROFESSIONAL REVIEW' if is_ready else 'DRAFT - NOT FILING READY'
+        for ws in workbook.worksheets:
+            ws.oddHeader.center.text = status_banner
+            if not is_ready and ws.title != 'Packet Status':
+                ws.sheet_properties.tabColor = 'D97706'
+        if 'Packet Status' in workbook.sheetnames:
+            workbook.active = workbook.sheetnames.index('Packet Status')
+        else:
+            workbook.active = 0
 
         workbook.save(save_as_filename)
         print(f"Saving to {save_as_filename}")

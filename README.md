@@ -8,7 +8,7 @@ A sale appears in your exchange CSV, but the original purchase is missing. Basis
 
 [Download](https://basistrace.app/download/) | [View a sample CPA packet](https://basistrace.app/sample-packet/) | [Read the guides](https://basistrace.app/guides/)
 
-**Previously called Gainz.** The [stable release](https://github.com/salexandert/BasisTrace/releases/tag/v0.2.51) and [CPA pilot](https://github.com/salexandert/BasisTrace/releases/tag/pilot-v0.2.52) retain their original filenames. Check Coinbase withdrawals against sales and Cash App buys against skipped duplicates before relying on stable release totals.
+**Previously called Gainz.** Earlier Gainz-named releases ([v0.2.51](https://github.com/salexandert/BasisTrace/releases/tag/v0.2.51) and [pilot-v0.2.52](https://github.com/salexandert/BasisTrace/releases/tag/pilot-v0.2.52)) keep their original filenames and checksums on GitHub for historical verification. Current releases ship as `BasisTrace` packages and open existing Gainz saves cleanly without re-importing. If upgrading from 0.2.51 or earlier, check Coinbase withdrawals against sales and Cash App buys against skipped duplicates (fixed in 0.2.52+).
 
 ![BasisTrace preview showing a synthetic gap review](docs/assets/screenshots/gainz-gap.jpg)
 

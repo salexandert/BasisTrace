@@ -80,10 +80,22 @@ class AuditPacketService:
         self.packet_root = Path(packet_root)
         self.export_folder = export_folder
 
-    def create_packet(self, transactions):
+    def create_packet(self, transactions, packet_mode=None, include_source_copies=None):
+        mode = str(packet_mode or "full_archive").strip().lower()
+        if mode not in {"shareable_brief", "full_archive"}:
+            mode = "full_archive"
+        if include_source_copies is None:
+            copy_sources = (mode == "full_archive")
+        else:
+            copy_sources = bool(include_source_copies)
+        self._packet_mode = mode
+        self._include_source_copies = copy_sources
+
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         readiness = get_audit_readiness_summary(transactions)
         packet_prefix = "basistrace_audit_packet" if readiness["is_ready"] else "basistrace_audit_packet_DRAFT"
+        if mode == "shareable_brief":
+            packet_prefix += "_SHAREABLE"
         self.packet_root.mkdir(parents=True, exist_ok=True)
         packet_dir = self._unique_packet_path(self.packet_root / f"{packet_prefix}_{timestamp}")
         staging_dir = self.packet_root / f".{packet_dir.name}.building-{uuid.uuid4().hex[:8]}"
@@ -96,6 +108,10 @@ class AuditPacketService:
                 readiness,
                 published_packet_dir=packet_dir,
             )
+            if mode == "shareable_brief":
+                self._scrub_shareable_local_paths(staging_dir)
+                # Refresh inventory and SHA-256 sums after scrubbing absolute paths.
+                self._write_inventory(staging_dir)
             self._validate_packet_contract(staging_dir, readiness)
             staging_dir.replace(packet_dir)
             published = True
@@ -108,6 +124,50 @@ class AuditPacketService:
             raise
 
         return str(packet_dir)
+
+    @staticmethod
+    def _sanitize_local_paths_text(text):
+        import re as _re
+
+        def _replace(match):
+            raw = match.group(0)
+            name = os.path.basename(raw.replace("\\", "/").rstrip("/"))
+            return name if name and "." in name else "[local-path-omitted]"
+
+        # Redact Windows drive user-profile paths (single or JSON-escaped double backslashes) and macOS/Linux user-home paths
+        text = _re.sub(r'[A-Za-z]:(?:\\\\|\\|/)(?:Users|Documents and Settings)(?:\\\\|\\|/)[^\s"\',;|<>]+', _replace, text)
+        text = _re.sub(r'/(?:Users|home)/[^\s"\',;|<>]+', _replace, text)
+        return text
+
+    def _scrub_shareable_local_paths(self, packet_dir):
+        """Remove absolute user-profile paths from text/structured files AND workbook cells in shareable briefs."""
+        from openpyxl import load_workbook as _load_wb
+
+        for path in sorted(Path(packet_dir).rglob("*")):
+            if not path.is_file():
+                continue
+            suffix = path.suffix.lower()
+            if suffix in {".md", ".txt", ".csv", ".json"}:
+                raw = path.read_text(encoding="utf-8", errors="replace")
+                cleaned = self._sanitize_local_paths_text(raw)
+                if cleaned != raw:
+                    path.write_text(cleaned, encoding="utf-8")
+            elif suffix == ".xlsx":
+                wb = _load_wb(path)
+                changed = False
+                for ws in wb.worksheets:
+                    for row in ws.iter_rows():
+                        for cell in row:
+                            if isinstance(cell.value, str) and (
+                                "Users\\" in cell.value or "Users/" in cell.value or "/home/" in cell.value
+                            ):
+                                updated = self._sanitize_local_paths_text(cell.value)
+                                if updated != cell.value:
+                                    cell.value = updated
+                                    changed = True
+                if changed:
+                    wb.save(path)
+                wb.close()
 
     def _build_packet(self, transactions, packet_dir, readiness, published_packet_dir=None):
         packet_dir.mkdir(parents=True, exist_ok=False)
@@ -140,13 +200,31 @@ class AuditPacketService:
             role="BasisTrace Excel export generated for this audit packet",
             status="GENERATED",
         )
-        report_manifest_row["source_path"] = str(
-            published_packet_dir / "01_reports" / report_dest.name
-        )
+        if getattr(self, "_packet_mode", "full_archive") == "shareable_brief":
+            report_manifest_row["source_path"] = report_manifest_row["packet_relative_path"]
+        else:
+            report_manifest_row["source_path"] = str(
+                published_packet_dir / "01_reports" / report_dest.name
+            )
         manifest_rows.append(report_manifest_row)
 
         for source in self._source_paths(transactions):
             source_path = Path(source)
+            if not getattr(self, "_include_source_copies", True):
+                manifest_rows.append(
+                    {
+                        "category": "source_file",
+                        "role": "Transaction source excluded from shareable review brief (no raw copy included)",
+                        "status": "EXCLUDED_FOR_SHARING",
+                        "source_path": source_path.name,
+                        "packet_relative_path": "",
+                        "source_sha256": "",
+                        "packet_sha256": "",
+                        "size_bytes": "",
+                        "last_write_time": "",
+                    }
+                )
+                continue
             if not source_path.exists() or not source_path.is_file():
                 manifest_rows.append(
                     {
@@ -311,8 +389,12 @@ class AuditPacketService:
     def _validate_published_packet_paths(self, packet_dir):
         summary_path = packet_dir / "03_manifests" / "audit_packet_summary.json"
         summary = json.loads(summary_path.read_text(encoding="utf-8"))
-        if Path(summary.get("packet_path") or "").resolve() != packet_dir.resolve():
-            raise ValueError("Published audit packet summary points to the wrong folder.")
+        if getattr(self, "_packet_mode", "full_archive") == "shareable_brief":
+            if summary.get("packet_path") != packet_dir.name:
+                raise ValueError("Published shareable audit packet summary points to the wrong folder name.")
+        else:
+            if Path(summary.get("packet_path") or "").resolve() != packet_dir.resolve():
+                raise ValueError("Published audit packet summary points to the wrong folder.")
 
         manifest_path = packet_dir / "03_manifests" / "evidence_manifest.csv"
         with manifest_path.open(newline="", encoding="utf-8") as file:
@@ -320,7 +402,11 @@ class AuditPacketService:
         for row in rows:
             if row.get("status") != "GENERATED":
                 continue
-            generated_path = Path(row.get("source_path") or "")
+            if getattr(self, "_packet_mode", "full_archive") == "shareable_brief":
+                rel_path = row.get("packet_relative_path") or row.get("source_path") or ""
+                generated_path = packet_dir / rel_path
+            else:
+                generated_path = Path(row.get("source_path") or "")
             if not generated_path.is_file():
                 raise ValueError(
                     f"Published generated-report path does not exist: {generated_path}"
@@ -905,17 +991,21 @@ class AuditPacketService:
             return
 
         all_rows = get_form_8949_report_rows(transactions)
+        packet_status = "READY_FOR_REVIEW" if readiness.get("is_ready") else "DRAFT"
+        calc_scope = (readiness.get("calculation_scope") or {}).get("status", "Linked records only")
         for term in ("short", "long"):
             self._write_form_8949_detail(
                 packet_dir / "01_reports" / f"form_8949_{term}_term.csv",
                 [row for row in all_rows if row["term"] == term],
+                packet_status=packet_status,
+                scope_qualification=calc_scope,
             )
 
         totals = get_form_8949_totals(transactions)
         with open(packet_dir / "01_reports" / "form_8949_totals.csv", "w", newline="", encoding="utf-8") as file:
             writer = csv.DictWriter(
                 file,
-                fieldnames=["term", "rows", "proceeds", "cost_basis", "gain_loss"],
+                fieldnames=["term", "rows", "proceeds", "cost_basis", "gain_loss", "packet_status", "scope_qualification"],
             )
             writer.writeheader()
             for term in ("short", "long", "total"):
@@ -926,6 +1016,8 @@ class AuditPacketService:
                     "proceeds": f"{row['proceeds']:.2f}",
                     "cost_basis": f"{row['cost_basis']:.2f}",
                     "gain_loss": f"{row['gain_loss']:.2f}",
+                    "packet_status": packet_status,
+                    "scope_qualification": calc_scope,
                 })
 
         (packet_dir / "03_manifests" / "form_8949_totals.json").write_text(
@@ -1144,8 +1236,8 @@ class AuditPacketService:
             encoding="utf-8",
         )
 
-    def _write_form_8949_detail(self, path, rows):
-        fieldnames = FORM_8949_COLUMNS + ["link_id", "buy_uid", "sell_uid"]
+    def _write_form_8949_detail(self, path, rows, packet_status="DRAFT", scope_qualification="Linked records only"):
+        fieldnames = FORM_8949_COLUMNS + ["link_id", "buy_uid", "sell_uid", "packet_status", "scope_qualification"]
         with open(path, "w", newline="", encoding="utf-8") as file:
             writer = csv.DictWriter(file, fieldnames=fieldnames)
             writer.writeheader()
@@ -1164,6 +1256,8 @@ class AuditPacketService:
                     "link_id": row["link_id"],
                     "buy_uid": row["buy_uid"],
                     "sell_uid": row["sell_uid"],
+                    "packet_status": packet_status,
+                    "scope_qualification": scope_qualification,
                 })
 
     def _write_holdings_reports(self, packet_dir, transactions):
@@ -1209,27 +1303,46 @@ class AuditPacketService:
                 fieldnames=[
                     "asset",
                     "type",
+                    "original_source_type",
                     "acquired_at",
+                    "holdings_scope",
+                    "snapshot_date",
                     "estimated_held_quantity",
                     "original_quantity",
                     "usd_spot",
                     "estimated_basis",
                     "original_basis",
+                    "observed_transfer_value_usd",
+                    "known_acquisition_cost_usd",
+                    "unknown_cost_basis",
+                    "basis_provenance",
+                    "evidence_state",
+                    "input_reliability_status",
                     "source",
                 ],
             )
             writer.writeheader()
             for asset in [row[0] for row in reconciliation_rows]:
                 for lot in get_current_holdings_lots(transactions, asset):
+                    unknown = bool(lot.get("unknown_cost_basis"))
                     writer.writerow({
                         "asset": lot["asset"],
                         "type": lot["type"],
+                        "original_source_type": lot.get("original_source_type", lot["type"]),
                         "acquired_at": self._format_datetime(lot["acquired_at"]),
+                        "holdings_scope": lot.get("holdings_scope", "modeled_ledger_inventory"),
+                        "snapshot_date": lot.get("snapshot_date", ""),
                         "estimated_held_quantity": format_quantity(lot["estimated_held_quantity"]),
                         "original_quantity": format_quantity(lot["original_quantity"]),
                         "usd_spot": f"{lot['usd_spot']:.2f}",
-                        "estimated_basis": f"{lot['estimated_basis']:.2f}",
-                        "original_basis": f"{lot['original_basis']:.2f}",
+                        "estimated_basis": "" if unknown else f"{lot['estimated_basis']:.2f}",
+                        "original_basis": "" if unknown else f"{lot['original_basis']:.2f}",
+                        "observed_transfer_value_usd": lot.get("observed_transfer_value_usd", ""),
+                        "known_acquisition_cost_usd": lot.get("known_acquisition_cost_usd", ""),
+                        "unknown_cost_basis": "true" if unknown else "false",
+                        "basis_provenance": lot.get("basis_provenance", ""),
+                        "evidence_state": lot.get("evidence_state", ""),
+                        "input_reliability_status": lot.get("input_reliability_status", "NOT_CHECKED"),
                         "source": lot["source"],
                     })
 
@@ -1619,7 +1732,11 @@ class AuditPacketService:
         summary = {
             "packet_contract_version": self.PACKET_CONTRACT_VERSION,
             "created_at": datetime.now().isoformat(timespec="seconds"),
-            "packet_path": str(Path(published_packet_dir or packet_dir)),
+            "packet_path": (
+                Path(published_packet_dir or packet_dir).name
+                if getattr(self, "_packet_mode", "full_archive") == "shareable_brief"
+                else str(Path(published_packet_dir or packet_dir))
+            ),
             "copied_source_files": copied_sources,
             "missing_source_files": missing_sources,
             "tax_evidence_packet_counts": evidence_counts,

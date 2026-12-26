@@ -306,8 +306,10 @@
           <h3 class="h6 mb-2">
             {% if synthetic_fixture.fallback_to_blank_template %}
             Blank synthetic template fallback (original file could not be reproduced safely)
+            {% elif synthetic_fixture.reproduction_verified %}
+            Verified parser reproduction ({{ synthetic_fixture.detected_parser }}) — preview before saving
             {% else %}
-            Exact preview of what would leave your device if you choose to save and share it
+            Generic synthetic example (not a verified parser reproduction)
             {% endif %}
           </h3>
           {% if synthetic_fixture.reason %}

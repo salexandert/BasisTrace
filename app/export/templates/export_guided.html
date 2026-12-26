@@ -36,7 +36,7 @@
   {% elif guided_question == 'draft' %}
   <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Draft decision</p><h1 id="export-question">Create a draft with unresolved items?</h1><p>A draft preserves blockers, evidence gaps, and material assumptions for research or professional handoff. It is not filing-ready.</p></header>
   <div class="gainz-question-panel">
-    <ul class="gainz-draft-consequences"><li>Every generated filename and status document remains marked DRAFT.</li><li>Unresolved work-order items remain open.</li><li>Reference-only evidence is listed but not copied.</li><li>Generation still requires an explicit draft acknowledgement.</li></ul>
+    <ul class="gainz-draft-consequences"><li>The packet folder, workbook <code>Packet Status</code> active tab &amp; print headers, status memos, and Form 8949 CSV <code>packet_status</code>/<code>scope_qualification</code> fields are marked DRAFT.</li><li>Unresolved work-order items remain open.</li><li>Reference-only evidence is listed but not copied.</li><li>Generation still requires an explicit draft acknowledgement.</li></ul>
     <div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('export_blueprint.index', guided=1, question='readiness') }}">Back</a><a class="btn btn-primary" href="{{ url_for('export_blueprint.index', guided=1, question='location', draft=1) }}">Continue with draft</a></div>
   </div>
 
@@ -93,12 +93,25 @@
     <label for="export_output_location" class="sr-only">Output folder</label><select id="export_output_location" class="form-control gainz-hidden-control" aria-hidden="true" tabindex="-1">{% for location in output_location_choices %}<option value="{{ location.value }}" data-folder="{{ location.path }}" {% if location.value == selected_output_location %}selected{% endif %}>{{ location.label }}</option>{% endfor %}</select>
     {% if not audit_readiness.is_ready %}
     <div id="draft_export_ack_panel" class="gainz-draft-acknowledgment" data-ready="0">
-      <div class="mb-2">
+      <fieldset class="mb-3" id="packet_mode_fieldset">
+        <legend class="h6 mb-1">Choose packet sharing mode</legend>
+        <div class="gainz-ack-row">
+          <input id="packet_mode_shareable" name="packet_mode" type="radio" value="shareable_brief" checked>
+          <label for="packet_mode_shareable"><strong>Shareable review brief (recommended default)</strong><span class="d-block small text-muted">Omits raw source CSV copies and scrubs absolute local profile paths.</span></label>
+        </div>
+        <div class="gainz-ack-row">
+          <input id="packet_mode_full" name="packet_mode" type="radio" value="full_archive">
+          <label for="packet_mode_full"><strong>Full local archive (not anonymous)</strong><span class="d-block small text-muted">Copies original source CSVs into <code>02_source_files/</code> and retains full provenance. Review before sharing externally.</span></label>
+        </div>
+      </fieldset>
+      <div class="gainz-ack-row">
         <input id="include_open_questions_in_draft" class="gainz-native-checkbox" type="checkbox" checked>
-        <label for="include_open_questions_in_draft"><strong>Include open questions and retrieval tasks in this draft packet.</strong><span>Export choice — separate from recording "I don't know" on individual rows.</span></label>
+        <label for="include_open_questions_in_draft"><strong>Include open questions and retrieval tasks in this draft packet.</strong><span class="d-block small text-muted">Export choice — separate from recording &ldquo;I don&rsquo;t know&rdquo; on individual rows.</span></label>
       </div>
-      <input id="draft_export_ack" class="gainz-native-checkbox" type="checkbox">
-      <label for="draft_export_ack"><strong>I understand this output is a draft.</strong><span>Unresolved review items and assumptions remain included. This output is not filing-ready.</span></label>
+      <div class="gainz-ack-row">
+        <input id="draft_export_ack" class="gainz-native-checkbox" type="checkbox">
+        <label for="draft_export_ack"><strong>I understand this output is a draft.</strong><span class="d-block small text-muted">Unresolved review items and assumptions remain included. This output is not filing-ready.</span></label>
+      </div>
       <p id="draft_export_ack_message" class="text-danger" role="alert" style="display: none;">Confirm the draft limitation before generating files.</p>
     </div>
     {% else %}<div id="draft_export_ack_panel" data-ready="1" hidden></div>{% endif %}

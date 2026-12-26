@@ -43,6 +43,14 @@
   <body class="{% if guided_shell %}gainz-guided-body{% endif %}">
     {% block body %}
       {% set page_content %}
+      {% if session.get('gainz_demo_mode') %}
+      <div class="gainz-demo-banner" role="region" aria-label="Demo mode indicator">
+        <span><strong>Demo mode (synthetic data only):</strong> This case uses invented example records. Do not add your real files here.</span>
+        <form method="POST" action="{{ url_for('import_transactions_blueprint.exit_demo') }}" class="d-inline">
+          <button type="submit" class="btn btn-outline-primary btn-sm">Start my own review</button>
+        </form>
+      </div>
+      {% endif %}
       {% if calculation_disclosure %}
       <details class="gainz-interview-details" aria-label="Calculation scope"><summary>Calculation scope: {{ calculation_disclosure.status }}</summary><div class="gainz-details-body">
         <p>{{ calculation_disclosure.source_issue_count }} source issues. {{ calculation_disclosure.sale_transaction_count }} sale transactions; {{ calculation_disclosure.sales_missing_basis_count }} lack complete acquisition support. These are transaction counts, not asset or lot-link counts.</p>
@@ -109,11 +117,13 @@
         {% set active_support_preview = (data_summary.support_preview if (data_summary and data_summary.support_preview) else global_support_preview) %}
         {% if active_support_preview %}
         <h3>Redacted diagnostic preview</h3>
-        <p>Only the text below will be copied (app version, parser, counts, and error code). No logs, paths, balances, IDs, wallet details, or source rows are included. Nothing is sent or attached automatically.</p>
-        <pre id="support-preview">{{ active_support_preview }}</pre>
+        <p>Only the text below will be copied (step, app version, parser, counts, and error code). No logs, paths, balances, IDs, wallet details, or source rows are included. Nothing is sent or attached automatically.</p>
+        <pre id="support-preview">Current step: {{ request.endpoint or 'unknown' }}
+{{ active_support_preview }}</pre>
         <button type="button" class="btn btn-primary" id="copy-support-preview">Copy summary</button>
         <p role="status" id="support-copy-status"></p>
         {% endif %}
+        <p class="small text-muted">No GitHub account? Use offline recovery: check <strong>Privacy Mode &rarr; Local data folder</strong>, keep a backup of your latest revision save, and retry with a clean synthetic fixture above.</p>
         <p><a href="{{ url_for('privacy_blueprint.index') }}#synthetic-support-fixture">Create a safe synthetic CSV fixture locally (no real financial data)</a></p>
         <p><a href="https://basistrace.app/start-here/#get-help" target="_blank" rel="noopener noreferrer">Installation and workflow help (website)</a></p>
         <p><a href="https://github.com/salexandert/BasisTrace/issues/new?template=parser_request.yml" target="_blank" rel="noopener noreferrer">Report an import problem (public GitHub issue)</a>. Use invented examples only. Never attach real records or logs.</p>

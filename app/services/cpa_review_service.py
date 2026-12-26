@@ -86,6 +86,12 @@ def cpa_review_brief(transactions, readiness):
             'sale_transaction_count': scope['sale_transaction_count'],
             'sales_missing_basis_count': scope['sales_missing_basis_count'],
             'excluded_quantities': scope['excluded_quantities'],
+            'is_partial_support': bool(row.get('is_partial_support')),
+            'support_qualifier': row.get('support_qualifier', ''),
+            'excluded_summary': row.get('excluded_summary', ''),
+            'has_disposals': bool(row.get('has_disposal')),
+            'movements_only': bool(row.get('movements_only')),
+            'movement_count': int(row.get('movement_count') or 0),
             'filing_facts': row['filing_facts'],
             'filed_comparison': comparison.get('status', 'Not compared'),
             'filed_totals_scope': comparison.get('totals_scope', 'Not confirmed'),
@@ -197,10 +203,19 @@ def cpa_review_markdown(brief):
     lines.extend(['## Year-By-Year Review', ''])
     for row in brief['years']:
         facts = row['filing_facts']
+        scope_note = row['calculation_scope']
+        if row.get('is_partial_support') and row.get('support_qualifier'):
+            scope_note = f"{row['support_qualifier']}. {row.get('excluded_summary', '')}"
+        year_flags = []
+        if row.get('movements_only'):
+            year_flags.append('Activity to check; no supported sale identified')
+        if row.get('is_partial_support'):
+            year_flags.append('Partial calculation only')
+        flag_suffix = f" ({'; '.join(year_flags)})" if year_flags else ''
         lines.extend([
-            f"### {row['year']}: {row['status']}", '',
-            f"- Calculation scope: {row['calculation_scope']}",
-            f"- Sale transactions: {row['sale_transaction_count']}; sales missing basis: {row['sales_missing_basis_count']}",
+            f"### {row['year']}: {row['status']}{flag_suffix}", '',
+            f"- Calculation scope: {scope_note}",
+            f"- Sale transactions: {row['sale_transaction_count']}; sales missing basis: {row['sales_missing_basis_count']}; movements: {row.get('movement_count', 0)}",
             f"- Unsupported quantities: {row['excluded_quantities'] or 'None identified'}",
             f"- Federal filing confirmed: {'Yes' if facts['federal_filing_confirmed'] else 'Not confirmed'}",
             f"- Form 8949 detail present: {'Yes' if facts['form_8949_detail_present'] else 'Not confirmed'}",
@@ -211,36 +226,54 @@ def cpa_review_markdown(brief):
         lines.extend(['No tax years are established by the current records. Import sources or assign reviewed evidence; no filing year is inferred here.', ''])
 
     lines.extend([
-        '## Records To Request Or Investigate (Ranked by Leverage & Impact)',
+        '## Top Grouped Investigations (One-Page Triage)',
         '',
-        f"Open requests: {brief['request_count']} (open gap memos: {brief.get('open_questions_count', brief['request_count'])}). "
+        f"Total row-level requests: {brief['request_count']} (open gap memos: {brief.get('open_questions_count', brief['request_count'])}). "
         "Decision states do not establish that the underlying record exists.",
         '',
     ])
+    grouped_leads = defaultdict(lambda: {'count': 0, 'assets': set(), 'years': set(), 'sample': None})
     for row in brief['taxpayer_requests']:
-        source_ref = row.get('source') or 'Case summary'
-        if row.get('source_row'):
-            source_ref += f", row {row['source_row']}"
-        delivery = row.get('evidence_delivery_status') or 'NOT_ATTACHED'
-        if row.get('evidence_packet_path'):
-            delivery = f"{delivery}: `{row['evidence_packet_path']}`"
-        lines.extend([
-            f"- [{row['item_id']}] {row['category']} - {row['asset']} {row['year']}",
-            f"  Question: {row['question']}",
-            f"  Source & Evidence: {source_ref} ({delivery})",
-            f"  Impact framing: {row.get('impact_explanation') or 'Unknown impact (not ranked as $0).'}",
-            f"  Next: {row['next_action']}",
-            f"  Recorded state: {row['decision']}",
-        ])
+        key = (row.get('category', 'Review'), row.get('asset') or 'General')
+        bucket = grouped_leads[key]
+        bucket['count'] += 1
+        if row.get('asset'):
+            bucket['assets'].add(row['asset'])
+        if row.get('year'):
+            bucket['years'].add(str(row['year']))
+        if bucket['sample'] is None:
+            bucket['sample'] = row
+
+    top_groups = sorted(grouped_leads.items(), key=lambda item: (-item[1]['count'], item[0]))[:6]
+    if top_groups:
+        for (cat, asset), bucket in top_groups:
+            sample = bucket['sample']
+            yrs = ', '.join(sorted(bucket['years'])) or 'undated'
+            delivery = sample.get('evidence_delivery_status') or 'NOT_ATTACHED'
+            lines.extend([
+                f"- **{cat} — {asset}** ({bucket['count']} item{'s' if bucket['count'] != 1 else ''}; years: {yrs}; delivery: {delivery})",
+                f"  Example question: {sample['question']}",
+                f"  Recommended next step: {sample['next_action']}",
+            ])
+        if len(grouped_leads) > len(top_groups) or brief['request_count'] > len(top_groups):
+            lines.append('')
+            lines.append(
+                f"Full row-level detail ({brief['request_count']} items) is in `01_reports/reconciliation_work_order.csv`, "
+                "`01_reports/unknown_gap_memos.md`, and `03_manifests/cpa_review_brief.json`."
+            )
+    else:
+        lines.append('- No open requests recorded.')
 
     lines.extend(['', '## Missing Original Source Files', ''])
-    lines.extend([f"- {row['source_path']}" for row in brief['sources'] if row['status'] == 'MISSING'] or ['- None identified'])
+    lines.extend([f"- {os.path.basename(row['source_path']) or row['source_path']}" for row in brief['sources'] if row['status'] == 'MISSING'] or ['- None identified'])
     evidence = brief['evidence_counts']
+    settings_count = evidence.get('review_settings_count', 0)
     lines.extend([
         '',
         '## Evidence Delivery',
         '',
-        f"Copied tax evidence: {evidence['copied']}; reference-only (listed, not copied): {evidence['reference_only']}; missing evidence paths: {evidence['missing']}.",
+        f"Supporting documents — copied: {evidence['copied']}; reference-only (listed, not copied): {evidence['reference_only']}; missing paths: {evidence['missing']}. "
+        f"Internal review settings (not supporting documents): {settings_count}.",
         '',
         '## Review Limits',
         '',

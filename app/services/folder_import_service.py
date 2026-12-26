@@ -58,6 +58,19 @@ def _classify_non_transaction_csv(path):
     return None
 
 
+def _looks_like_legacy_workpaper(path):
+    name_lower = Path(path).name.lower()
+    markers = ('cost basis', 'cost_basis', 'workpaper', 'short-term', 'short term', 'long-term', 'long term', 'realized')
+    if any(marker in name_lower for marker in markers):
+        return True
+    try:
+        with Path(path).open('r', encoding='utf-8-sig', errors='replace') as stream:
+            sample = stream.read(4096).lower()
+    except OSError:
+        return False
+    return sum(1 for marker in markers if marker in sample) >= 2
+
+
 def _read(path, staged):
     tax_doc = _classify_non_transaction_csv(path)
     if tax_doc is not None:
@@ -67,6 +80,12 @@ def _read(path, staged):
     analysis = service.analyze_import_file(str(path))
     fmt = analysis['detected_format']
     if fmt not in {'ledger_live', 'coinbase_raw', 'cashapp', 'coinbase', 'gdax'}:
+        if _looks_like_legacy_workpaper(path):
+            return dict(
+                status='May be a prior calculation; compare as evidence first',
+                route_to='tax_evidence',
+                reason='Prior cost-basis workpapers should be compared as evidence rather than imported as raw trades.',
+            )
         return dict(status='Needs mapping')
     options = dict(header_row=analysis['header_row'], data_start_row=analysis['data_start_row'])
     if fmt in {'coinbase_raw', 'ledger_live'}:
@@ -161,7 +180,124 @@ def _overlap_rank(entry):
     bounds = _coverage_bounds(info.get('coverage'))
     span_days = (bounds[1] - bounds[0]).days if bounds else -1
     rows = int(info.get('rows') or 0)
-    return (-fmt_rank, -span_days, -rows, entry['index'])
+    return (-fmt_rank, -span_days, -rows, str(entry.get('digest') or ''), entry['index'])
+
+
+def _infer_family_from_source(source_path, receipt_fmt=''):
+    fmt = str(receipt_fmt or '').strip().lower()
+    if fmt in {'coinbase', 'coinbase_raw'}:
+        return 'coinbase'
+    if fmt in {'cashapp', 'ledger_live', 'gdax'}:
+        return fmt
+    lower = Path(str(source_path or '')).name.lower()
+    if 'coinbase' in lower:
+        return 'coinbase'
+    if 'cashapp' in lower or 'cash_app' in lower or 'cash app' in lower:
+        return 'cashapp'
+    if 'ledger' in lower:
+        return 'ledger_live'
+    if 'gdax' in lower:
+        return 'gdax'
+    return ''
+
+
+def _event_multiset_key(ts, asset, qty):
+    if ts is None:
+        return None
+    try:
+        if getattr(ts, 'tzinfo', None) is not None:
+            norm = ts.astimezone(datetime.timezone.utc).replace(tzinfo=None)
+        else:
+            norm = ts
+        sec = norm.strftime('%Y-%m-%dT%H:%M:%S')
+        return (sec, str(asset or '').strip().upper(), round(abs(float(qty or 0.0)), 8))
+    except (TypeError, ValueError):
+        return None
+
+
+def _existing_source_profiles(case):
+    receipt_fmts = {}
+    for receipt in getattr(case, 'import_receipts', []) or []:
+        if receipt.get('outcome') != 'Imported':
+            continue
+        fmt = receipt.get('detected_format') or receipt.get('parser') or receipt.get('source_format') or ''
+        if not fmt:
+            continue
+        for key in (
+            str(receipt.get('source') or ''),
+            str(receipt.get('source_file') or ''),
+            Path(str(receipt.get('source') or receipt.get('source_file') or '')).name,
+        ):
+            if key and key not in receipt_fmts:
+                receipt_fmts[key] = fmt
+
+    by_source = defaultdict(lambda: {'dates': [], 'keys': Counter(), 'fmt': ''})
+    for tx in getattr(case, 'transactions', []) or []:
+        src = str(getattr(tx, 'source', '') or '')
+        if not src:
+            continue
+        profile = by_source[src]
+        if not profile['fmt']:
+            profile['fmt'] = receipt_fmts.get(src) or receipt_fmts.get(Path(src).name, '')
+        ts = getattr(tx, 'time_stamp', None)
+        if ts is not None:
+            profile['dates'].append(ts.date())
+            key = _event_multiset_key(ts, getattr(tx, 'symbol', ''), getattr(tx, 'quantity', 0))
+            if key is not None:
+                profile['keys'][key] += 1
+
+    profiles = []
+    for src, data in sorted(by_source.items()):
+        family = _infer_family_from_source(src, data['fmt'])
+        if not family or not data['dates']:
+            continue
+        profiles.append({
+            'source': src,
+            'label': Path(src).name,
+            'family': family,
+            'bounds': (min(data['dates']), max(data['dates'])),
+            'keys': data['keys'],
+        })
+    return profiles
+
+
+def _mark_overlapping_existing_sources(entries, case):
+    profiles = _existing_source_profiles(case)
+    if not profiles:
+        return 0
+    overlap_count = 0
+    for entry in entries:
+        if entry['info'].get('status') != 'Ready':
+            continue
+        family = _exchange_family(entry['info'].get('source'))
+        bounds = _coverage_bounds(entry['info'].get('coverage'))
+        if not family or not bounds:
+            continue
+        match = next(
+            (p for p in profiles if p['family'] == family and _ranges_overlap(bounds, p['bounds'])),
+            None,
+        )
+        if match is None:
+            continue
+        candidate_keys = entry.get('event_keys') or Counter()
+        coincidences = sum(min(count, match['keys'].get(k, 0)) for k, count in candidate_keys.items())
+        existing_label = match['label']
+        entry['info'] = {
+            'source': entry['info'].get('source'),
+            'rows': entry['info'].get('rows'),
+            'coverage': entry['info'].get('coverage'),
+            'status': f"Possible overlap with existing {existing_label}",
+            'overlap_with': existing_label,
+            'candidate_coincidences': coincidences,
+            'reason': (
+                f"This file covers an overlapping date range from the same exchange as already-imported {existing_label}"
+                + (f" ({coincidences} candidate timing/asset/quantity coincidence(s)). " if coincidences else ". ")
+                + "It was not preselected; import separately only after verifying it contains distinct activity."
+            ),
+        }
+        entry['keep'] = False
+        overlap_count += 1
+    return overlap_count
 
 
 def _mark_overlapping_batch_files(candidates):
@@ -329,9 +465,18 @@ def folder_review(files, tokens, case, destination, secret):
                 if info['status'] == 'Ready':
                     batch_files[digest] = name
                     entry['keep'] = True
+                    entry['event_keys'] = Counter(
+                        k for k in (
+                            _event_multiset_key(t.time_stamp, t.symbol, t.quantity)
+                            for t in candidate.transactions
+                            if str(t.source) == str(path)
+                        )
+                        if k is not None
+                    )
             entries.append(entry)
 
-        overlap_warnings = _mark_overlapping_batch_files(entries)
+        overlap_warnings = _mark_overlapping_existing_sources(entries, case)
+        overlap_warnings += _mark_overlapping_batch_files(entries)
         inventory, selected, ready_entries = [], [], []
         for entry in entries:
             info = entry['info']
@@ -380,6 +525,9 @@ def folder_review(files, tokens, case, destination, secret):
                         shutil.copyfileobj(src, dest)
                 if _file_sha256(target) != digest or _read(target, staged) != info:
                     raise BatchChanged('The retained file differs from the preview. Review the batch again.')
+                for receipt in getattr(staged, 'import_receipts', []) or []:
+                    if receipt.get('source_sha256') == digest and info.get('source'):
+                        receipt['detected_format'] = info['source']
             if getattr(case, 'revision_num', None) != revision:
                 raise BatchChanged('The active revision changed. Review the folder again.')
             prior = {key: getattr(case, key, None) for key in _fields}

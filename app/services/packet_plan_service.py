@@ -40,15 +40,23 @@ def transaction_source_paths(transactions):
 
 
 def tax_evidence_packet_counts(transactions):
+    from app.services.tax_evidence_service import INTERNAL_SETTING_EVIDENCE_TYPES
+
     counts = {
         "copied": 0,
         "reference_only": 0,
         "missing": 0,
         "total": 0,
+        "supporting_documents": 0,
+        "review_settings_count": 0,
     }
 
     for record in getattr(transactions, "tax_evidence_records", []) or []:
+        if record.get("evidence_type") in INTERNAL_SETTING_EVIDENCE_TYPES:
+            counts["review_settings_count"] += 1
+            continue
         counts["total"] += 1
+        counts["supporting_documents"] += 1
         evidence_path = str(record.get("evidence_path") or "")
         source_path = Path(evidence_path) if evidence_path else None
         source_exists = bool(source_path and source_path.exists() and source_path.is_file())
@@ -799,9 +807,12 @@ def reconciliation_work_order_rows(readiness, transactions=None):
             follow_up = (f"Check {history} history for {row.get('row_date') or 'this event'} "
                          f"({row.get('quantity') or 'quantity unknown'} {row.get('asset', '')}). "
                          "If unavailable, ask your preparer what other record would help.")
+        from app.services.tax_evidence_service import _year_from_date_value
+        warning_year = _year_from_date_value(row.get("row_date") or row.get("event_day") or row.get("date"))
         add_row(
             "Reviewed import warning blocker" if has_decision else "Import warning decision",
             asset=row.get("asset", ""),
+            year=str(warning_year) if warning_year else "",
             date=row.get("row_date", ""),
             quantity=row.get("quantity", ""),
             source_file=row.get("source", ""),

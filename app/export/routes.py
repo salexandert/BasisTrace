@@ -1224,14 +1224,14 @@ def _packet_success_context(packet_path):
         "review_first": review_first,
         "cpa_summary": (
             f"BasisTrace audit packet: {packet_review_status(is_ready).lower()}. "
-            f"Packet path: {packet_path}. "
             f"Summary: {summary.get('readiness_summary', 'Open PACKET_STATUS.md for details.')}. "
             f"Copied files: {counts['copied_files']}. "
             f"Missing original transaction files: {counts['missing_transaction_sources']}. "
             f"Reference-only tax evidence records: {counts['reference_only_tax_evidence']}. "
             f"Missing evidence paths: {counts['missing_tax_evidence']}. "
             "Recommended first files: README_FIRST.md, PACKET_STATUS.md, FOR_CPAS.md, "
-            "03_manifests/evidence_manifest.csv, and 01_reports/reconciliation_work_order.csv."
+            "CPA_REVIEW_BRIEF.md, 03_manifests/evidence_manifest.csv, and 01_reports/reconciliation_work_order.csv. "
+            "(Local folder path intentionally omitted — use Copy path separately.)"
         ),
     }
 
@@ -1534,10 +1534,9 @@ def review_queue_save():
     note = str(request.form.get("note") or "").strip()
     cpa_question = str(request.form.get("cpa_question") or "").strip()
 
-    if not item_id or decision not in WORK_ORDER_REVIEW_DECISIONS:
-        return redirect(url_for('export_blueprint.review_queue', guided=1, item_id=item_id, saved=0))
+    if not item_id:
+        return redirect(url_for('export_blueprint.review_queue', guided=1 if guided_mode else None, saved=0, error='missing_item'))
 
-    details, detail_error = _cpa_resolution_details(request.form)
     item = next(
         (row for row in _work_order_rows(transactions) if row.get("item_id") == item_id),
         None,
@@ -1547,6 +1546,8 @@ def review_queue_save():
         context["save_error"] = "That review item is no longer open. Continue with the next item."
         return render_template("review_queue_guided.html" if guided_mode else "review_queue.html", **context), 409
 
+    # quick_unknown MUST run before decision validation so an unselected radio button
+    # (or a conflicting selected radio button) never causes a silent failure or wrong outcome.
     if workflow_action == "quick_unknown":
         decision = "needs_research"
         if item.get("blocker_type") == "Missing acquisition basis":
@@ -1582,6 +1583,13 @@ def review_queue_save():
             expert=None if guided_mode else 1,
             saved=1,
         ))
+
+    if decision not in WORK_ORDER_REVIEW_DECISIONS:
+        context = _review_queue_context(transactions, item_id=item_id, guided_scope=guided_mode)
+        context["save_error"] = "Choose an outcome or click 'I don't know yet' to save a retrieval task before continuing."
+        return render_template("review_queue_guided.html" if guided_mode else "review_queue.html", **context), 400
+
+    details, detail_error = _cpa_resolution_details(request.form)
 
     if workflow_action == "configure":
         if decision == "needs_research" and item.get("blocker_type") == "Missing acquisition basis":
@@ -1775,10 +1783,19 @@ def audit_packet():
     except ValueError:
         return jsonify({"message": "Choose an available local BasisTrace output folder."}), 400
 
+    payload = request.get_json(silent=True) or {}
+    packet_mode = str(payload.get("packet_mode") or request.form.get("packet_mode") or ("shareable_brief" if _guided_requested() else "full_archive")).strip().lower()
+    raw_include = payload.get("include_source_copies") if "include_source_copies" in payload else request.form.get("include_source_copies")
+    include_source_copies = _truthy_payload_value(raw_include) if raw_include is not None else (packet_mode == "full_archive")
+
     packet_path = AuditPacketService(
         str(output_dir),
         str(output_dir),
-    ).create_packet(transactions)
+    ).create_packet(
+        transactions,
+        packet_mode=packet_mode,
+        include_source_copies=include_source_copies,
+    )
     session["last_packet_path"] = str(Path(packet_path).resolve())
 
     return jsonify({
@@ -1801,8 +1818,17 @@ def workbook_and_audit_packet():
     except ValueError:
         return jsonify({"message": "Choose an available local BasisTrace output folder."}), 400
 
+    payload = request.get_json(silent=True) or {}
+    packet_mode = str(payload.get("packet_mode") or request.form.get("packet_mode") or ("shareable_brief" if _guided_requested() else "full_archive")).strip().lower()
+    raw_include = payload.get("include_source_copies") if "include_source_copies" in payload else request.form.get("include_source_copies")
+    include_source_copies = _truthy_payload_value(raw_include) if raw_include is not None else (packet_mode == "full_archive")
+
     readiness = get_audit_readiness_summary(transactions)
-    packet_path = AuditPacketService(str(output_dir), str(output_dir)).create_packet(transactions)
+    packet_path = AuditPacketService(str(output_dir), str(output_dir)).create_packet(
+        transactions,
+        packet_mode=packet_mode,
+        include_source_copies=include_source_copies,
+    )
     workbook_path = ExportService(str(output_dir)).export_to_excel(transactions, readiness=readiness)
     if not readiness["is_ready"]:
         workbook_path = _draft_workbook_path(workbook_path)

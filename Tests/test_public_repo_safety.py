@@ -247,3 +247,27 @@ def test_public_markdown_docs_and_wiki_have_no_broken_liquid_or_missing_targets(
 
     assert wiki_offenders == []
     assert wiki_missing == []
+
+
+def test_github_issue_templates_are_valid_yaml():
+    template_dir = REPO_ROOT / ".github" / "ISSUE_TEMPLATE"
+    templates = sorted(template_dir.glob("*.yml")) + sorted(template_dir.glob("*.yaml"))
+    assert templates
+    unquoted_field = re.compile(r'^\s+(?:name|description|label|placeholder|title):\s+([^"\'\n|>].*)$')
+    for path in templates:
+        text = path.read_text(encoding="utf-8")
+        if path.name == "config.yml":
+            assert re.search(r"^blank_issues_enabled:\s*(?:true|false)\s*$", text, re.MULTILINE), (
+                f"{path.name} missing blank_issues_enabled boolean"
+            )
+        else:
+            assert re.search(r"^name:\s+\S+", text, re.MULTILINE), f"{path.name} missing name"
+            assert re.search(r"^description:\s+\S+", text, re.MULTILINE), f"{path.name} missing description"
+            assert re.search(r"^body:\s*$", text, re.MULTILINE), f"{path.name} missing body list"
+        for idx, line in enumerate(text.splitlines(), 1):
+            match = unquoted_field.match(line)
+            if match:
+                value = match.group(1).strip()
+                assert ": " not in value, (
+                    f"{path.name}:{idx} has unquoted ': ' inside YAML scalar: {value!r}"
+                )

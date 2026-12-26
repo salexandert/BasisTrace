@@ -24,23 +24,32 @@ BLANK_TEMPLATE_CSV = (
 
 ALLOWED_HEADERS = {
     "date",
+    "date & time",
+    "created at",
     "timestamp",
     "operation date",
     "transaction type",
     "operation type",
     "type",
+    "side",
+    "product",
     "asset",
     "asset type",
     "currency",
     "currency ticker",
+    "size unit",
+    "price/fee/total unit",
     "asset acquired",
+    "asset disposed",
     "asset disposed (sold; sent; etc)",
     "asset amount",
     "quantity",
     "quantity transacted",
     "operation amount",
+    "quantity acquired",
     "quantity acquired (bought; received; etc)",
     "quantity disposed",
+    "size",
     "asset price",
     "spot price at transaction",
     "spot price currency",
@@ -50,17 +59,25 @@ ALLOWED_HEADERS = {
     "total",
     "total (inclusive of fees and/or spread)",
     "fee",
+    "fee (usd)",
+    "fees (usd)",
     "fees and/or spread",
     "operation fees",
     "net amount",
+    "cost basis (usd)",
     "cost basis (incl. fees and/or spread) (usd)",
+    "proceeds (usd)",
     "proceeds (excl. fees and/or spread) (usd)",
+    "id",
+    "trade id",
     "transaction id",
     "operation hash",
     "account name",
     "account xpub",
     "notes",
     "status",
+    "data source",
+    "transaction hash",
 }
 
 ALLOWED_TYPES = {
@@ -270,13 +287,39 @@ def build_synthetic_fixture(file_bytes):
     if anonymized_header_count:
         redactions.append(f"{anonymized_header_count} unrecognized column header(s) renamed to Column_N.")
 
+    csv_text = output.getvalue()
+    detected_parser = "unknown"
+    reproduction_verified = False
+    try:
+        from tempfile import NamedTemporaryFile
+        from pathlib import Path
+        from app.services.import_service import ImportService
+
+        with NamedTemporaryFile(suffix=".csv", delete=False, mode="w", encoding="utf-8", newline="") as tmp:
+            tmp.write(csv_text)
+            tmp_path = Path(tmp.name)
+        try:
+            analysis = ImportService(str(tmp_path.parent)).analyze_import_file(str(tmp_path))
+            detected_parser = str(analysis.get("detected_format") or "unknown")
+            reproduction_verified = detected_parser not in {"", "unknown", "generic"}
+        finally:
+            tmp_path.unlink(missing_ok=True)
+    except Exception:
+        detected_parser = "unknown"
+        reproduction_verified = False
+
+    if not reproduction_verified:
+        redactions.append("Parser round-trip could not confirm the exact native format — labeled as a generic synthetic example, not a verified reproduction.")
+
     return {
         "ok": True,
         "fallback_to_blank_template": False,
         "reason": "",
-        "csv_text": output.getvalue(),
+        "csv_text": csv_text,
         "row_count": len(data_rows),
         "column_count": len(safe_headers),
         "delimiter": delimiter,
+        "detected_parser": detected_parser,
+        "reproduction_verified": reproduction_verified,
         "redacted_fields": redactions,
     }

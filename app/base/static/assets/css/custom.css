@@ -4310,3 +4310,36 @@ div.dataTables_wrapper div.dataTables_length select {
     background-color: #18538e;
     color: #fff;
 }
+
+.gainz-ack-row {
+    align-items: flex-start;
+    display: flex;
+    gap: 0.65rem;
+    margin-bottom: 0.75rem;
+    width: 100%;
+}
+
+.gainz-ack-row input[type="checkbox"],
+.gainz-ack-row input[type="radio"] {
+    flex: 0 0 auto;
+    margin-top: 0.25rem;
+}
+
+.gainz-ack-row label {
+    flex: 1 1 auto;
+    margin-bottom: 0;
+}
+
+.gainz-demo-banner {
+    align-items: center;
+    background: #eef6f4;
+    border: 1px solid #8ebdb3;
+    border-radius: 6px;
+    color: #0e3d34;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    padding: 0.65rem 1rem;
+}

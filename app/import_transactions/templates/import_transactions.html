@@ -254,6 +254,78 @@
         {% endif %}
         {% endif %}
         <div id="import_upload_result" class="alert alert-info" role="alert" style="display: none;"></div>
+        {% if guided_import and first_import_warning and investigation_plan and investigation_plan.recommended %}
+        {% set rc = investigation_plan.reconciled_counts %}
+        <section id="guided-investigation-plan" class="guided-review-panel mb-3" aria-labelledby="investigation-plan-heading">
+          <div class="d-flex flex-wrap justify-content-between align-items-start mb-2">
+            <div>
+              <p class="gainz-stage-kicker mb-1">Guided Investigation Plan</p>
+              <h2 id="investigation-plan-heading" class="h5 mb-1">Your files are readable. Let&rsquo;s check what they explain.</h2>
+              <p class="text-muted small mb-0">
+                {{ rc.files_read }} file{% if rc.files_read != 1 %}s{% endif %} read &middot;
+                {{ rc.total_entries }} entries &middot;
+                {{ rc.parsing_errors }} file errors &middot;
+                {{ rc.outgoing_movements }} outgoing / {{ rc.incoming_movements }} incoming movements
+              </p>
+            </div>
+            <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">
+              Continue with unanswered questions
+            </a>
+          </div>
+          <div class="d-flex flex-wrap small mb-3" role="status" aria-label="Reconciled question counts">
+            <span class="badge badge-warning mr-2 mb-1">Needs an answer: {{ rc.needs_answer }}</span>
+            <span class="badge badge-info mr-2 mb-1">Waiting for records: {{ rc.waiting_for_records }}</span>
+            <span class="badge badge-secondary mr-2 mb-1">Ready for CPA: {{ rc.ready_for_cpa }}</span>
+            <span class="badge badge-success mr-2 mb-1">Resolved: {{ rc.resolved }}</span>
+            <span class="text-muted ml-1 mb-1">({{ rc.open_questions_total }} still open — deferred items stay open, none classified automatically)</span>
+          </div>
+          {% if investigation_plan.provider_summary %}
+          <p class="small mb-2">
+            <strong>Detected providers:</strong>
+            {% for p in investigation_plan.provider_summary %}{{ p.provider_name }} ({{ p.entry_count }}){% if not loop.last %}, {% endif %}{% endfor %}.
+          </p>
+          {% endif %}
+          <div class="investigation-cards">
+            {% for grp in investigation_plan.recommended %}
+            <article class="border rounded p-3 mb-2 bg-white">
+              <div class="d-flex flex-wrap justify-content-between align-items-start">
+                <div>
+                  <h3 class="h6 mb-1">{% if loop.first %}First: {% endif %}{{ grp.title }}</h3>
+                  <p class="small mb-1">{{ grp.summary }}</p>
+                  {% if grp.plain_coverage_note %}<p class="small text-muted mb-1">{{ grp.plain_coverage_note }}</p>{% endif %}
+                  {% if grp.examples %}<p class="small text-muted mb-1">Examples: {{ grp.examples|join(' | ') }}</p>{% endif %}
+                </div>
+                <div class="d-flex flex-wrap align-items-center mt-1">
+                  {% if loop.first and grp.kind == 'candidate_transfer_pair' %}
+                  <a class="btn btn-primary btn-sm mr-2 mb-1" href="#import_warning_first_panel">{{ grp.primary_cta }}</a>
+                  {% else %}
+                  <form method="POST" action="{{ url_for('import_transactions_blueprint.investigation_action') }}" class="d-inline mr-2 mb-1">
+                    <input type="hidden" name="group_id" value="{{ grp.group_id }}">
+                    <input type="hidden" name="action" value="request_statement">
+                    <button type="submit" class="btn {{ 'btn-primary' if loop.first else 'btn-outline-primary' }} btn-sm">{{ grp.primary_cta }}</button>
+                  </form>
+                  {% endif %}
+                  <form method="POST" action="{{ url_for('import_transactions_blueprint.investigation_action') }}" class="d-inline mb-1">
+                    <input type="hidden" name="group_id" value="{{ grp.group_id }}">
+                    <input type="hidden" name="action" value="ask_cpa">
+                    <button type="submit" class="btn btn-outline-secondary btn-sm">{{ grp.secondary_cta }}</button>
+                  </form>
+                </div>
+              </div>
+            </article>
+            {% endfor %}
+          </div>
+          <details class="mt-2">
+            <summary class="small">Are any exchanges, wallets, or old accounts missing? (optional)</summary>
+            <form method="POST" action="{{ url_for('import_transactions_blueprint.provider_check') }}" class="mt-2 d-flex flex-wrap align-items-center">
+              <input type="text" name="missing_accounts_note" class="form-control form-control-sm mr-2 mb-1" style="max-width:24rem;" placeholder="Optional account names or rough years" maxlength="300">
+              <button type="submit" name="missing_accounts_answer" value="noted" class="btn btn-outline-primary btn-sm mr-2 mb-1">Save note</button>
+              <button type="submit" name="missing_accounts_answer" value="dont_remember" class="btn btn-link btn-sm mb-1">I don&rsquo;t remember</button>
+            </form>
+          </details>
+          <p class="small text-muted mb-0 mt-2">Research actions never classify a sale, income, owned transfer, or zero basis. Full row-by-row review stays available below.</p>
+        </section>
+        {% endif %}
         <div
           id="import_warning_workflow"
           class="import-warning-workflow {{ 'gainz-movement' if movement else 'alert alert-warning' }}"
