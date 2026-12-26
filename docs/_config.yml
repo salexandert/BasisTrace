@@ -3,7 +3,7 @@ brand_name: BasisTrace
 description: Private, offline crypto tax reconciliation. Trace missing cost basis, reconcile uncertain transactions, and prepare an evidence-backed packet for your CPA.
 url: https://basistrace.app
 baseurl: ""
-version: 0.2.53
+version: 0.2.54
 stable_version: 0.2.51
 pilot_version: 0.2.53
 github_url: "https://github.com/salexandert/BasisTrace?utm_source=basistrace.app&utm_medium=website&utm_campaign=site_nav"
