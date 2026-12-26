@@ -60,8 +60,12 @@ def test_folder_preview_does_not_retain_files_or_allow_stale_case(client):
     before = list(case.transactions)
     preview = batch(client, [ledger(1)]).json
     assert not list(folder.glob('history-*.csv'))
-    assert client.post('/import_transactions/folder_review', data={
-        'files': (BytesIO(b'not a transaction'), 'return.pdf')}).status_code == 409
+    non_csv_resp = client.post('/import_transactions/folder_review', data={
+        'files': (BytesIO(b'not a transaction'), 'return.pdf')})
+    assert non_csv_resp.status_code == 200
+    assert 'token' not in non_csv_resp.json['files'][0]
+    assert 'PDF' in non_csv_resp.json['files'][0]['status']
+    assert not list(folder.glob('*.pdf'))
     case.revision_num = (case.revision_num or 0) + 1
     assert batch(client, [ledger(1)], [preview['files'][0]['token']]).status_code == 409
     assert not list(folder.glob('history-*.csv'))

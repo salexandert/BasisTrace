@@ -89,7 +89,7 @@ def preview_document(stream, name):
             if (re.search(r'\b(?:transaction type|operation type|txid)\b', normalized_line, re.I)
                     and re.search(r'\b(?:asset|currency|quantity|amount)\b', normalized_line, re.I)):
                 hits.setdefault('transaction_csv', f'{location}: transaction and asset columns')
-            if suffix == '.csv':
+            if suffix in {'.csv', '.xlsx'}:
                 has_st_proceeds = bool(re.search(r'\bshort[- ]term\s+proceeds\b', normalized_line, re.I))
                 has_lt_proceeds = bool(re.search(r'\blong[- ]term\s+proceeds\b', normalized_line, re.I))
                 has_tax_year = bool(re.search(r'\btax\s+year\b', normalized_line, re.I))

@@ -246,6 +246,20 @@ def _quiet_months(days):
 
 
 def _data_source_summary(transactions):
+    cache_key = (
+        id(transactions),
+        getattr(transactions, "revision_num", None),
+        len(getattr(transactions, "transactions", []) or []),
+        len(getattr(transactions, "import_warnings", []) or []),
+        len(getattr(transactions, "import_warning_reviews", []) or []),
+        len(getattr(transactions, "import_receipts", []) or []),
+    )
+    if (
+        getattr(transactions, "_cached_data_summary_key", None) == cache_key
+        and hasattr(transactions, "_cached_data_summary_val")
+    ):
+        return transactions._cached_data_summary_val
+
     from app.services.import_warning_service import _comparable_datetime
     source_counter = Counter()
     type_counter = Counter()
@@ -315,6 +329,7 @@ def _data_source_summary(transactions):
             "has_overlap": source in overlapped_sources,
             "date_range": date_range,
         })
+    sources.sort(key=lambda item: int(str(item["alias"]).split()[-1]))
 
     import_warnings = getattr(transactions, "import_warnings", []) or []
     from app.services.input_integrity_service import input_integrity_issues
@@ -389,7 +404,7 @@ def _data_source_summary(transactions):
         display_receipt["source_name"] = os.path.basename(str(receipt.get("source") or "")) or "Unknown source"
         import_receipts.append(display_receipt)
 
-    return {
+    summary = {
         "transaction_count": source_transaction_count,
         "coverage_lines": coverage_lines,
         "candidate_lines": candidate_lines,
@@ -437,6 +452,9 @@ def _data_source_summary(transactions):
         ),
         "import_economics_rows": economics_rows,
     }
+    transactions._cached_data_summary_key = cache_key
+    transactions._cached_data_summary_val = summary
+    return summary
 
 
 def _public_import_result(result):

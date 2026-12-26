@@ -1,3 +1,4 @@
+from bisect import bisect_left, bisect_right
 from decimal import Decimal, InvalidOperation
 import csv
 import datetime
@@ -73,20 +74,95 @@ def _source_name(value):
     return os.path.basename(source) or source or "Unknown source"
 
 
-def _candidate_source_paths(transactions, source_name):
+def _build_transaction_index(transactions):
+    if transactions is None:
+        return None
+    all_txs = getattr(transactions, "transactions", []) or []
+    raw_candidates = {}
+    saved_by_source_row = {}
+    source_paths_by_name = {}
+    seen_sources = set()
+
+    for idx, transaction in enumerate(all_txs):
+        source = str(getattr(transaction, "source", "") or "")
+        source_name = _source_name(source)
+        if source and source not in seen_sources:
+            seen_sources.add(source)
+            if os.path.exists(source):
+                normalized = os.path.abspath(source)
+                bucket = source_paths_by_name.setdefault(source_name, [])
+                if normalized not in bucket:
+                    bucket.append(normalized)
+
+        source_row = str(getattr(transaction, "source_row", ""))
+        saved_key = (source_name, source_row)
+        if saved_key not in saved_by_source_row:
+            saved_by_source_row[saved_key] = transaction
+
+        tx_type = str(getattr(transaction, "trans_type", "") or "").lower()
+        if tx_type not in ("send", "receive"):
+            continue
+        asset = str(getattr(transaction, "symbol", "") or "").upper()
+        if not asset:
+            continue
+        counterpart_date = _comparable_datetime(getattr(transaction, "time_stamp", None))
+        if counterpart_date is None:
+            continue
+        raw_qty = getattr(transaction, "quantity", None)
+        try:
+            abs_qty = abs(float(raw_qty or 0.0))
+        except (TypeError, ValueError):
+            abs_qty = None
+        uid = str(getattr(transaction, "uid", ""))
+        raw_candidates.setdefault((asset, tx_type), []).append(
+            (counterpart_date, idx, source_name, abs_qty, transaction, uid)
+        )
+
+    candidates = {}
+    for key, entries in raw_candidates.items():
+        entries.sort(key=lambda item: (item[0], item[1]))
+        candidates[key] = ([item[0] for item in entries], entries)
+
+    active = set(getattr(transactions, "import_warnings", []) or [])
+    reviews_by_warning = {}
+    reserved_receive_uids = set()
+    for review in getattr(transactions, "import_warning_reviews", []) or []:
+        warning_key = str(review.get("warning", ""))
+        if warning_key not in reviews_by_warning:
+            reviews_by_warning[warning_key] = review
+        if (
+            review.get("warning") in active
+            and review.get("confirmed_receive_uid")
+            and review.get("decision") == "true_zero_value_transfer"
+        ):
+            reserved_receive_uids.add(str(review["confirmed_receive_uid"]))
+
+    return {
+        "candidates": candidates,
+        "saved_by_source_row": saved_by_source_row,
+        "source_paths_by_name": source_paths_by_name,
+        "reviews_by_warning": reviews_by_warning,
+        "reserved_receive_uids": reserved_receive_uids,
+    }
+
+
+def _candidate_source_paths(transactions, source_name, _index=None):
     source_name = _source_name(source_name)
     candidates = []
 
     if os.path.exists(source_name):
         candidates.append(source_name)
 
-    sources = {str(getattr(transaction, 'source', '') or '')
-               for transaction in getattr(transactions, 'transactions', [])} if transactions else set()
-    for source in sorted(sources):
-        if not source:
-            continue
-        if os.path.basename(source) == source_name and os.path.exists(source):
-            candidates.append(source)
+    if _index is not None:
+        candidates.extend(_index["source_paths_by_name"].get(source_name, ()))
+    else:
+        sources = {str(getattr(transaction, 'source', '') or '')
+                   for transaction in getattr(transactions, 'transactions', [])} if transactions else set()
+        for source in sorted(sources):
+            if not source:
+                continue
+            if os.path.basename(source) == source_name and os.path.exists(source):
+                candidates.append(source)
 
     seen = set()
     unique_candidates = []
@@ -100,7 +176,7 @@ def _candidate_source_paths(transactions, source_name):
     return unique_candidates
 
 
-def _read_csv_row_details(source_name, row_number, transactions=None):
+def _read_csv_row_details(source_name, row_number, transactions=None, _index=None):
     if str(row_number or "").upper() == "N/A":
         return {}
 
@@ -109,7 +185,7 @@ def _read_csv_row_details(source_name, row_number, transactions=None):
     except (TypeError, ValueError):
         return {}
 
-    source_paths = _candidate_source_paths(transactions, source_name)
+    source_paths = _candidate_source_paths(transactions, source_name, _index=_index)
     if not source_paths:
         return {}
 
@@ -336,7 +412,7 @@ def _format_quantity(value):
             return str(value or "")
 
 
-def _matching_receive_context(transactions, row_details, confirmed_uid=""):
+def _matching_receive_context(transactions, row_details, confirmed_uid="", _index=None):
     context = {
         "searched": False,
         "match_found": False,
@@ -360,46 +436,59 @@ def _matching_receive_context(transactions, row_details, confirmed_uid=""):
     context["searched"] = True
     target_trans_type = "receive" if is_outgoing else "send"
     direction = "outgoing_to_receive" if is_outgoing else "incoming_from_send"
+    row_source_name = row_details.get("source_name")
+
+    try:
+        left_qty = abs(float(quantity or 0.0))
+    except (TypeError, ValueError):
+        context["direction"] = direction
+        return context
+
+    if _index is None:
+        _index = _build_transaction_index(transactions)
 
     # One confirmed incoming row cannot explain a second withdrawal.
-    active = set(getattr(transactions, 'import_warnings', []) or [])
-    reserved = {str(review['confirmed_receive_uid'])
-                for review in getattr(transactions, 'import_warning_reviews', []) or []
-                if review.get('warning') in active and review.get('confirmed_receive_uid')
-                and review.get('decision') == 'true_zero_value_transfer'} if is_outgoing else set()
+    reserved = _index["reserved_receive_uids"] if is_outgoing else set()
+    dates, entries = _index["candidates"].get((asset, target_trans_type), ((), ()))
+    if not entries:
+        context["direction"] = direction
+        return context
+
+    window_seconds = TRANSFER_MATCH_WINDOW_DAYS * 24 * 60 * 60
+    window_delta = datetime.timedelta(seconds=window_seconds)
+    lo = bisect_left(dates, event_date - window_delta)
+    hi = bisect_right(dates, event_date + window_delta)
 
     best_match = None
     best_seconds = None
+    best_idx = None
+    best_date = None
     candidate_count = 0
-    for transaction in getattr(transactions, "transactions", []) or []:
-        if str(getattr(transaction, "trans_type", "") or "").lower() != target_trans_type:
-            continue
-        uid = str(getattr(transaction, 'uid', ''))
+    for counterpart_date, idx, source_name, right_qty, transaction, uid in entries[lo:hi]:
         if is_outgoing and ((confirmed_uid and uid != confirmed_uid) or (not confirmed_uid and uid in reserved)):
             continue
-        if str(getattr(transaction, "symbol", "") or "").upper() != asset:
+        if source_name == row_source_name:
             continue
-        if _source_name(getattr(transaction, 'source', '')) == row_details.get('source_name'):
+        if right_qty is None:
             continue
-        if not _quantities_match(quantity, getattr(transaction, "quantity", None)):
+        absolute_delta = abs(left_qty - right_qty)
+        if absolute_delta > 0.00000001 and absolute_delta / max(left_qty, right_qty, 0.00000001) > 0.001:
             continue
 
-        counterpart_date = _comparable_datetime(getattr(transaction, "time_stamp", None))
-        if counterpart_date is None:
-            continue
         seconds_apart = abs((counterpart_date - event_date).total_seconds())
-        if seconds_apart > TRANSFER_MATCH_WINDOW_DAYS * 24 * 60 * 60:
+        if seconds_apart > window_seconds:
             continue
         candidate_count += 1
-        if best_seconds is None or seconds_apart < best_seconds:
+        if best_seconds is None or seconds_apart < best_seconds or (seconds_apart == best_seconds and idx < best_idx):
             best_match = transaction
             best_seconds = seconds_apart
+            best_idx = idx
+            best_date = counterpart_date
 
     if best_match is None:
         context["direction"] = direction
         return context
 
-    counterpart_date = _comparable_datetime(getattr(best_match, "time_stamp", None))
     days_apart = int(best_seconds // (24 * 60 * 60)) if best_seconds is not None else None
     return {
         "searched": True,
@@ -410,7 +499,7 @@ def _matching_receive_context(transactions, row_details, confirmed_uid=""):
         "window_days": TRANSFER_MATCH_WINDOW_DAYS,
         "asset": asset,
         "quantity": _format_quantity(getattr(best_match, "quantity", quantity)),
-        "date": counterpart_date.strftime("%Y-%m-%d %H:%M:%S") if counterpart_date else "",
+        "date": best_date.strftime("%Y-%m-%d %H:%M:%S") if best_date else "",
         "source": _source_name(getattr(best_match, "source", "")),
         "days_apart": days_apart,
         "seconds_apart": best_seconds,
@@ -720,7 +809,9 @@ def _warning_guidance(issue, row_details):
     }
 
 
-def _review_for_warning(transactions, raw_message):
+def _review_for_warning(transactions, raw_message, _index=None):
+    if _index is not None:
+        return _index["reviews_by_warning"].get(str(raw_message or "")) or {}
     if transactions is not None and hasattr(transactions, "get_import_warning_review"):
         return transactions.get_import_warning_review(raw_message) or {}
 
@@ -741,7 +832,7 @@ def _decision_state(review_record):
     }
 
 
-def classify_import_warning(message, transactions=None):
+def classify_import_warning(message, transactions=None, _index=None):
     raw_message = str(message or "").strip()
     lower_message = raw_message.lower()
     match = ROW_WARNING_RE.match(raw_message)
@@ -814,9 +905,12 @@ def classify_import_warning(message, transactions=None):
         status = "Import blocked"
         next_action = "Export or save the source data as CSV, then import it again."
 
-    row_details = _read_csv_row_details(source, row_number, transactions)
-    saved = next((item for item in getattr(transactions, 'transactions', []) or []
-                  if _source_name(item.source) == source and str(getattr(item, 'source_row', '')) == str(row_number)), None)
+    row_details = _read_csv_row_details(source, row_number, transactions, _index=_index)
+    if _index is not None:
+        saved = _index["saved_by_source_row"].get((source, str(row_number)))
+    else:
+        saved = next((item for item in getattr(transactions, 'transactions', []) or []
+                      if _source_name(item.source) == source and str(getattr(item, 'source_row', '')) == str(row_number)), None)
     if saved:
         row_details['imported_type'] = saved.trans_type
         for key, value in {'asset': saved.symbol, 'quantity': _format_exact_quantity(saved.quantity),
@@ -825,9 +919,9 @@ def classify_import_warning(message, transactions=None):
             if not row_details.get(key):
                 row_details[key] = value
     row_details["source_name"] = source
-    review = _review_for_warning(transactions, raw_message)
+    review = _review_for_warning(transactions, raw_message, _index=_index)
     confirmed_uid = review.get('confirmed_receive_uid', '')
-    row_details["transfer_match"] = _matching_receive_context(transactions, row_details, confirmed_uid)
+    row_details["transfer_match"] = _matching_receive_context(transactions, row_details, confirmed_uid, _index=_index)
     decision = _decision_state(review)
     if confirmed_uid and not row_details["transfer_match"].get("match_found"):
         decision = _decision_state({})
@@ -886,9 +980,10 @@ def review_count_summary(rows):
 
 
 def import_warning_review_rows(warnings, transactions=None):
+    index = _build_transaction_index(transactions) if transactions is not None else None
     groups = {}
     for warning in warnings or []:
-        row = classify_import_warning(warning, transactions=transactions)
+        row = classify_import_warning(warning, transactions=transactions, _index=index)
         key = (row['source'], row['row']) if row['row'] != 'N/A' else (row['raw'],)
         if key not in groups:
             row['raw_warnings'] = [row['raw']]
@@ -919,12 +1014,13 @@ def import_warning_audit_rows(transactions):
         row["active_status"] = "Active"
         rows.append(row)
 
+    index = _build_transaction_index(transactions) if transactions is not None else None
     for review in getattr(transactions, "import_warning_reviews", []) or []:
         warning = review.get("warning")
         if not warning or warning in active_set:
             continue
 
-        row = classify_import_warning(warning, transactions=transactions)
+        row = classify_import_warning(warning, transactions=transactions, _index=index)
         row["active_status"] = "Cleared from active warnings"
         row["next_action"] = (
             "This warning is no longer active in the current save. The historical review "

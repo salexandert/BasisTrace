@@ -313,7 +313,7 @@
               <span class="holdings-asset-card-symbol">{{ row['symbol'] }}</span>
               <span class="holdings-asset-card-action" data-card-action>Select this asset to continue.</span>
               <span class="holdings-asset-card-metrics">
-                <span>Declared <strong data-card-holdings>{{ row['holdings'] }}</strong></span>
+                <span>Declared <strong data-card-holdings>{{ 'Unknown' if row['holdings'] in ['N/A', 'Not declared', '--', '', none] else row['holdings'] }}</strong></span>
                 <span>Unlinked <strong data-card-unlinked>{{ row['total_sold_unlinked_quantity'] }}</strong></span>
                 <span>Difference <strong data-card-difference>--</strong></span>
               </span>
@@ -325,7 +325,7 @@
           </p>
         </div>
         {% endif %}
-        <div class="{% if guided_mode %}holdings-data-source-only{% endif %}" {% if guided_mode %}aria-hidden="true"{% endif %}>
+        <div class="table-responsive {% if guided_mode %}holdings-data-source-only{% endif %}" {% if guided_mode %}aria-hidden="true"{% endif %}>
           <table id="eh_stats_datatable" class="table table-striped table-bordered {% if guided_mode %}holdings-guided-asset-table{% endif %}" style="width:100%">
             <thead>
               <tr>
@@ -351,7 +351,7 @@
                 <td>{{ row['total_purchased_usd'] }}</td>
                 <td>{{ row['total_sold_usd'] }}</td>
                 <td>{{ row.get('total_profit_loss', row.get('profit_loss_total')) }}</td>
-                <td>{{ row['holdings'] }}</td>
+                <td>{{ 'Unknown' if row['holdings'] in ['N/A', 'Not declared', '--', '', none] else row['holdings'] }}</td>
               </tr>
               {% endfor %}
             </tbody>
@@ -724,6 +724,7 @@
           </a>
           <div id="holdings_precheck_details" class="collapse">
             <p class="card-category mt-3">These checks explain whether imported buys can cover imported sells. Use them as diagnostics, not as filing advice.</p>
+            <div class="table-responsive">
             <table id="auto_actions_datatable" class="table table-striped table-bordered" style="width:100%">
               <thead>
                 <tr>
@@ -733,6 +734,7 @@
                 </tr>
               </thead>
             </table>
+            </div>
           </div>
         </div>
       </div>

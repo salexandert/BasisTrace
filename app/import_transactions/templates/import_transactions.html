@@ -192,7 +192,7 @@
                 <thead>
                   <tr>
                     <th>Source</th>
-                    <th>Year</th>
+                    <th class="custody-map-year-col">Year</th>
                     <th>Outflows (Send)</th>
                     <th>Inflows (Receive)</th>
                   </tr>
@@ -201,7 +201,7 @@
                   {% for row in custody_map.get('account_year_rows', []) %}
                   <tr>
                     <td>{{ row.source_alias }} ({{ row.source_name }})</td>
-                    <td>{{ row.year }}</td>
+                    <td class="custody-map-year-col">{{ row.year }}</td>
                     <td>{{ row.outflow_count }} ({{ row.outflow_summary }})</td>
                     <td>{{ row.inflow_count }} ({{ row.inflow_summary }})</td>
                   </tr>
@@ -585,7 +585,7 @@
         {% endif %}
         <div class="gainz-guided-upload-controls" {% if guided_import and imported_count and not guided_add_source %}hidden{% endif %}>
         <div class="gainz-upload-picker" aria-labelledby="upload_exchange_csv_label">
-          <div>
+          <div class="gainz-upload-picker-buttons">
             <label id="upload_exchange_csv_label" for="upload_exchange_csv" class="btn btn-primary btn-round mb-0" role="button" tabindex="0">
               Choose CSV file
             </label>
@@ -597,9 +597,9 @@
               aria-label="Upload exchange CSV"
               aria-describedby="import_selected_file_status"
             >
+            <button type="button" id="choose-folder" class="btn btn-outline-primary btn-round mb-0">Choose folder</button>
+            <input type="file" id="folder-picker" webkitdirectory multiple hidden>
           </div>
-          <button type="button" id="choose-folder" class="btn btn-outline-primary btn-round">Choose folder</button>
-          <input type="file" id="folder-picker" webkitdirectory multiple hidden>
           <p id="import_selected_file_status" class="mb-0 text-muted" role="status">
             No file selected yet. You can also click or drop files in the upload area below.
           </p>

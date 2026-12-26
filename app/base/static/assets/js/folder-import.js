@@ -22,7 +22,8 @@
         const parts = String(path || "").split("/");
         return parts.length > 1 ? parts[0] : "(selected folder)";
     };
-    const selected = () => entries.filter(e => e.review?.token && e.checked);
+    const isReadyWithToken = result => result?.status === "Ready" && Boolean(result?.token);
+    const selected = () => entries.filter(e => isReadyWithToken(e.review) && e.checked);
     const setPreviousLabel = visible => {
         const prev = get("previous-receipt-label");
         if (prev) prev.hidden = !visible;
@@ -66,7 +67,7 @@
         const ready = selected();
         const n = ready.length;
         const total = key => ready.reduce((sum, e) => sum + (e.review?.[key] || 0), 0);
-        const exceptions = entries.filter(e => !e.review?.token);
+        const exceptions = entries.filter(e => !isReadyWithToken(e.review));
         confirm.disabled = !n;
         confirm.textContent = "Import selected ready files (" + n + ")";
         const outgoing = total("outgoing");
@@ -87,7 +88,7 @@
     function buildRow(e, locked) {
         const row = document.createElement("li"), label = document.createElement("label");
         const result = e.review;
-        if (!locked && result?.token) {
+        if (!locked && isReadyWithToken(result)) {
             const box = document.createElement("input");
             box.type = "checkbox";
             box.checked = e.checked;
@@ -120,8 +121,8 @@
         renderScope(locked);
         list.replaceChildren();
         if (exceptionsList) exceptionsList.replaceChildren();
-        const readyItems = entries.filter(e => e.review?.token || e.review?.status === "Saved" || !e.review);
-        const exceptionItems = entries.filter(e => e.review && !e.review.token && e.review.status !== "Saved");
+        const readyItems = entries.filter(e => isReadyWithToken(e.review) || e.review?.status === "Saved" || !e.review);
+        const exceptionItems = entries.filter(e => e.review && !isReadyWithToken(e.review) && e.review.status !== "Saved");
         readyItems.forEach(e => list.append(buildRow(e, locked)));
         if (exceptionsList && exceptionsWrap) {
             exceptionItems.forEach(e => exceptionsList.append(buildRow(e, true)));
@@ -141,12 +142,13 @@
     }
     async function review(saving) {
         const data = new FormData();
+        const previewableExt = /\.(csv|xlsx|xls|pdf|jpg|jpeg|png)$/i;
         const batch = saving ? selected() : entries.filter(e => {
             e.review = null;
             if (!recursive.checked && e.path.split("/").length > 2) e.review = {status: "Subfolder excluded"};
             else if (/\.(zip|tar|gz|7z|rar)$/i.test(e.file.name)) e.review = {status: "Archive not unpacked, not uploaded"};
-            else if (/\.(pdf|xlsx|xls|doc|docx|txt)$/i.test(e.file.name)) e.review = {status: "Document or spreadsheet (use Tax Evidence if a tax return/summary), not uploaded"};
-            else if (!/\.csv$/i.test(e.file.name)) e.review = {status: "Unsupported file type, not uploaded"};
+            else if (/\.(doc|docx|txt)$/i.test(e.file.name)) e.review = {status: "Document (use Tax Evidence if a tax return/summary), not uploaded"};
+            else if (!previewableExt.test(e.file.name)) e.review = {status: "Unsupported file type, not uploaded"};
             return !e.review;
         });
         if (!batch.length) {
@@ -163,7 +165,7 @@
         cancel.disabled = saving;
         choose.disabled = recursive.disabled = confirm.disabled = true;
         setPreviousLabel(true);
-        status.textContent = (saving ? "Saving " : "Reading ") + batch.length + " CSV file(s) locally...";
+        status.textContent = (saving ? "Saving " : "Reading ") + batch.length + (saving ? " CSV file(s)" : " file(s)") + " locally...";
         render(true);
         try {
             const response = await fetch(panel.dataset.url, {method: "POST", body: data, signal: controller.signal});

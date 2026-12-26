@@ -21,7 +21,7 @@
               Draft output preserves unresolved review items for discussion and documentation.
             </p>
           </div>
-          <a class="btn btn-outline-primary btn-round" href="{{ url_for('home_blueprint.index', stage=4) if request.args.get('guided') else url_for('home_blueprint.index') }}">Back to Dashboard</a>
+          <a class="btn btn-outline-primary btn-round gainz-hero-action" href="{{ url_for('home_blueprint.index', stage=4) if request.args.get('guided') else url_for('home_blueprint.index') }}">Back to Dashboard</a>
         </div>
         {% if request.args.get('guided') %}
         <div class="gainz-current-decision" role="region" aria-label="Current decision">
@@ -99,12 +99,12 @@
 
         <div class="audit-next-action">
           <p class="mb-2"><strong>Summary:</strong> {{ audit_readiness.summary }}</p>
-          <p class="mb-0">
-            <strong>Next action:</strong> {{ audit_readiness.next_action }}
-            <a class="btn btn-sm btn-primary btn-round ml-2" href="{{ audit_readiness.primary_action.url }}">
+          <p class="mb-2"><strong>Next action:</strong> {{ audit_readiness.next_action }}</p>
+          <div class="audit-next-action-row">
+            <a class="btn btn-sm btn-primary btn-round" href="{{ audit_readiness.primary_action.url }}">
               Continue reconciliation
             </a>
-          </p>
+          </div>
         </div>
 
         {% if audit_readiness.blocker_groups %}
@@ -160,7 +160,7 @@
           <details class="gainz-advanced-details">
             <summary>Show full work order table</summary>
             <div class="table-responsive gainz-import-detail-body">
-            <table class="table table-sm table-striped">
+            <table class="table table-sm table-striped work-order-table">
               <thead>
                 <tr>
                   <th>Priority</th>

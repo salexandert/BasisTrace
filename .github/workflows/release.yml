@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+      - "pilot-v*"
   workflow_dispatch:
 
 permissions:
@@ -173,21 +174,32 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GAINZ_TAG: ${{ needs.validate.outputs.tag }}
+          GAINZ_VERSION: ${{ needs.validate.outputs.version }}
         shell: bash
         run: |
+          release_args=(
+            --title "BasisTrace ${GAINZ_VERSION}"
+            --notes-file release_notes.md
+            --latest
+          )
+          if [[ "${GAINZ_TAG}" == pilot-v* ]]; then
+            release_args=(
+              --title "BasisTrace ${GAINZ_VERSION} (CPA Pilot)"
+              --notes-file release_notes.md
+              --prerelease
+            )
+          fi
           gh release create "$GAINZ_TAG" \
             --repo "${{ github.repository }}" \
             release-artifacts/BasisTrace-Windows.zip \
             release-artifacts/BasisTrace-Windows.zip.sha256 \
-            "release-artifacts/BasisTrace-Windows-v${{ needs.validate.outputs.version }}.zip" \
-            "release-artifacts/BasisTrace-Windows-v${{ needs.validate.outputs.version }}.zip.sha256" \
+            "release-artifacts/BasisTrace-Windows-v${GAINZ_VERSION}.zip" \
+            "release-artifacts/BasisTrace-Windows-v${GAINZ_VERSION}.zip.sha256" \
             release-artifacts/BasisTrace-macOS.zip \
             release-artifacts/BasisTrace-macOS.zip.sha256 \
-            "release-artifacts/BasisTrace-macOS-v${{ needs.validate.outputs.version }}.zip" \
-            "release-artifacts/BasisTrace-macOS-v${{ needs.validate.outputs.version }}.zip.sha256" \
-            --title "BasisTrace ${{ needs.validate.outputs.version }}" \
-            --notes-file release_notes.md \
-            --latest
+            "release-artifacts/BasisTrace-macOS-v${GAINZ_VERSION}.zip" \
+            "release-artifacts/BasisTrace-macOS-v${GAINZ_VERSION}.zip.sha256" \
+            "${release_args[@]}"
 
   post-release-smoke:
     needs:

@@ -6,6 +6,7 @@ from pathlib import Path
 from flask import Response, current_app, redirect, render_template, request, url_for
 from flask_login import login_required
 
+from app.services.local_ai_service import get_local_ai_status
 from app.services.synthetic_fixture_service import BLANK_TEMPLATE_CSV, build_synthetic_fixture
 from runtime_paths import data_dir
 
@@ -70,6 +71,7 @@ def index():
         'privacy.html',
         storage_rows=_local_storage_rows(),
         opened=request.args.get("opened"),
+        local_ai=get_local_ai_status(),
     )
 
 
@@ -91,6 +93,7 @@ def synthetic_fixture_preview():
         storage_rows=_local_storage_rows(),
         opened=None,
         synthetic_fixture=fixture,
+        local_ai=get_local_ai_status(),
     )
 
 

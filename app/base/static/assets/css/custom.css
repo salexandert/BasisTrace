@@ -4196,3 +4196,117 @@ dialog#movement-help {
     margin: 0;
     padding-block: .4rem;
 }
+
+
+/* UI & formatting polish */
+.btn-outline-warning,
+.btn-outline-warning:focus {
+    background-color: #fff !important;
+    border: 2px solid #8a5300 !important;
+    color: #8a5300 !important;
+}
+
+.btn-outline-warning:hover,
+.btn-outline-warning:not(:disabled):not(.disabled):active {
+    background-color: #8a5300 !important;
+    border-color: #8a5300 !important;
+    color: #fff !important;
+}
+
+.btn-outline-warning:disabled,
+.btn-outline-warning.disabled {
+    background-color: #fff !important;
+    border-color: #a98144 !important;
+    color: #8a5300 !important;
+    opacity: 0.65;
+}
+
+div.dataTables_wrapper div.dataTables_length label {
+    align-items: center;
+    display: inline-flex;
+    gap: 0.4rem;
+    margin-bottom: 0;
+    white-space: nowrap;
+}
+
+div.dataTables_wrapper div.dataTables_length select {
+    display: inline-block;
+    width: auto;
+}
+
+.custody-map-year-col {
+    min-width: 4.5rem;
+    white-space: nowrap;
+}
+
+.gainz-upload-picker-buttons {
+    align-items: center;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.gainz-upload-picker-buttons .btn {
+    margin: 0;
+}
+
+#add-source-return a,
+.gainz-inline-note a {
+    color: #0f5132;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
+#add-source-return a:hover,
+#add-source-return a:focus,
+.gainz-inline-note a:hover,
+.gainz-inline-note a:focus {
+    color: #0a3622;
+}
+
+.work-order-table select[name="decision"] {
+    min-width: 150px;
+}
+
+.work-order-table input[name="note"],
+.work-order-table input[name="cpa_question"] {
+    min-width: 160px;
+}
+
+.gainz-hero-action-form {
+    flex: 0 0 auto;
+}
+
+.gainz-hero-action {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.audit-next-action-row {
+    margin-top: 0.5rem;
+}
+
+#synthetic_source_csv {
+    color: #263b35;
+    font-size: 0.92rem;
+    max-width: 100%;
+}
+
+#synthetic_source_csv::file-selector-button {
+    background-color: #fff;
+    border: 2px solid #18538e;
+    border-radius: 30px;
+    color: #18538e;
+    cursor: pointer;
+    font-size: 0.8571em;
+    font-weight: 600;
+    margin-right: 0.75rem;
+    padding: 0.45rem 1rem;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+#synthetic_source_csv::file-selector-button:hover,
+#synthetic_source_csv::file-selector-button:focus-visible {
+    background-color: #18538e;
+    color: #fff;
+}

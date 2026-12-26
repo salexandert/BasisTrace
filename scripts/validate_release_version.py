@@ -63,9 +63,16 @@ def main():
 
     validate_sample_packet(version)
 
-    tag = f"v{version}"
-    if args.expected_tag and args.expected_tag != tag:
-        raise ValueError(f"Tag {args.expected_tag} does not match VERSION {version}. Expected {tag}.")
+    allowed_tags = (f"v{version}", f"pilot-v{version}")
+    if args.expected_tag:
+        if args.expected_tag not in allowed_tags:
+            raise ValueError(
+                f"Tag {args.expected_tag} does not match VERSION {version}. "
+                f"Expected one of: {', '.join(allowed_tags)}."
+            )
+        tag = args.expected_tag
+    else:
+        tag = f"v{version}"
 
     with open(Path(sys.argv[0]).parent / "release_version.env", "w", encoding="utf-8") as handle:
         handle.write(f"version={version}\n")

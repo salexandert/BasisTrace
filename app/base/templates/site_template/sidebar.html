@@ -31,6 +31,12 @@
         <p>Reconcile</p>
       </a>
     </li>
+    <li class="{% if current_path.startswith('/results') %}active{% endif %}">
+      <a href="{{ url_for('results_blueprint.index') }}" {% if current_path.startswith('/results') %}aria-current="page"{% endif %}>
+        <i class="nc-icon nc-single-copy-04" aria-hidden="true"></i>
+        <p>Results</p>
+      </a>
+    </li>
     <li class="{% if current_path.startswith('/tax_filing_review') %}active{% endif %}">
       <a href="{{ url_for('tax_filing_review_blueprint.index') }}" {% if current_path.startswith('/tax_filing_review') %}aria-current="page"{% endif %}>
         <i class="nc-icon nc-paper" aria-hidden="true"></i>

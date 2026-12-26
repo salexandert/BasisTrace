@@ -21,8 +21,8 @@
               Website, support, and download links only open externally when you click them.
             </p>
           </div>
-          <form method="POST" action="{{ url_for('privacy_blueprint.open_data_folder') }}">
-            <button type="submit" class="btn btn-primary btn-round">Open Local Data Folder</button>
+          <form method="POST" action="{{ url_for('privacy_blueprint.open_data_folder') }}" class="gainz-hero-action-form">
+            <button type="submit" class="btn btn-primary btn-round gainz-hero-action">Open Local Data Folder</button>
           </form>
         </div>
         {% if opened %}
@@ -150,6 +150,54 @@
           <li>Delete the local data folder, saved exports, and any audit packet folders you created.</li>
           <li>Clearing the local data folder removes app saves and account metadata for that BasisTrace install.</li>
         </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% set ai = local_ai if local_ai is defined and local_ai else {} %}
+{% set ai_ready = ai.get('ready') or ai.get('available') or ai.get('installed') %}
+{% set ai_policy = ai.get('network_policy') or 'offline_subprocess_only' %}
+<div class="row" id="local-ai-status">
+  <div class="col-md-12">
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start">
+          <div>
+            <h2 class="gainz-section-title">Optional Local AI Status</h2>
+            <p class="text-muted mb-0">
+              BasisTrace never calls cloud LLMs or downloads models automatically.
+            </p>
+          </div>
+          <span class="gainz-status-badge {% if ai_ready %}status-verified{% else %}status-needs-user-research{% endif %}">
+            {% if ai_ready %}Ready (offline subprocess){% else %}Off / Not installed (zero network activity){% endif %}
+          </span>
+        </div>
+        <dl class="gainz-definition-list mt-3" aria-label="Optional Local AI status">
+          <div>
+            <dt>Status</dt>
+            <dd>{% if ai_ready %}Ready (offline subprocess){% else %}Off / Not installed (zero network activity){% endif %}</dd>
+          </div>
+          <div>
+            <dt>Network policy</dt>
+            <dd><code>{{ ai_policy }}</code></dd>
+          </div>
+          {% if ai.get('model') %}
+          <div>
+            <dt>Configured local model</dt>
+            <dd><code>{{ ai.get('model') }}</code></dd>
+          </div>
+          {% endif %}
+          {% if ai.get('reason') %}
+          <div>
+            <dt>Detail</dt>
+            <dd>{{ ai.get('reason') }}</dd>
+          </div>
+          {% endif %}
+        </dl>
+        <p class="text-muted mb-0 mt-2">
+          Any optional local helper runs strictly as a local offline subprocess on this computer. When not installed or turned off, BasisTrace performs zero network activity and the full reconciliation workflow works without it.
+        </p>
       </div>
     </div>
   </div>

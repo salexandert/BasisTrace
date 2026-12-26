@@ -87,7 +87,10 @@ def comparable_datetime(value):
 
 
 def currency(value):
-    return "${:,.2f}".format(value)
+    formatted = "{:,.2f}".format(abs(value))
+    if value < 0 and formatted != "0.00":
+        return f"-${formatted}"
+    return f"${formatted}"
 
 
 def _format_report_datetime(value):

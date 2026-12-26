@@ -206,8 +206,91 @@ def _mark_overlapping_batch_files(candidates):
     return overlap_count
 
 
+def _classify_non_csv_document(stream, name, suffix):
+    try:
+        stream.seek(0)
+    except Exception:
+        pass
+    try:
+        doc_type, detail = preview_document(stream, name)
+    except PreviewError as exc:
+        if suffix == '.xls':
+            return dict(
+                status='Legacy spreadsheet (.xls) — save as CSV to import transactions or add as Tax Evidence',
+                route_to='export_csv',
+                detail=str(exc),
+            )
+        if suffix == '.xlsx':
+            return dict(
+                status='Spreadsheet (.xlsx) — export as CSV to import transactions (check for CSV overlap)',
+                route_to='export_csv',
+                detail=str(exc),
+            )
+        return dict(
+            status='PDF document — add in Tax Evidence (local OCR planned)',
+            route_to='tax_evidence',
+            reason='PDF files are not imported as transactions.',
+            detail=str(exc),
+        )
+    except Exception:
+        logging.getLogger(__name__).warning('Folder non-CSV document could not be previewed', exc_info=True)
+        if suffix == '.xls':
+            return dict(
+                status='Legacy spreadsheet (.xls) — save as CSV to import transactions or add as Tax Evidence',
+                route_to='export_csv',
+            )
+        if suffix == '.xlsx':
+            return dict(
+                status='Spreadsheet (.xlsx) — export as CSV to import transactions (check for CSV overlap)',
+                route_to='export_csv',
+            )
+        return dict(
+            status='PDF document — add in Tax Evidence (local OCR planned)',
+            route_to='tax_evidence',
+            reason='PDF files are not imported as transactions.',
+        )
+    if doc_type in _TAX_DOCUMENT_TYPES:
+        return dict(
+            status=f"Tax document ({_TAX_DOCUMENT_TYPES[doc_type]}), route to Tax Evidence",
+            document_type=doc_type,
+            route_to='tax_evidence',
+            reason='Add tax summaries, broker forms, filed returns, or payment evidence in Tax Evidence rather than Import.',
+            detail=detail,
+        )
+    if suffix == '.xlsx':
+        return dict(
+            status='Spreadsheet (.xlsx) — export as CSV to import transactions (check for CSV overlap)',
+            route_to='export_csv',
+            detail=detail,
+        )
+    if suffix == '.xls':
+        return dict(
+            status='Legacy spreadsheet (.xls) — save as CSV to import transactions or add as Tax Evidence',
+            route_to='export_csv',
+            detail=detail,
+        )
+    return dict(
+        status='PDF document — review and add in Tax Evidence if relevant',
+        route_to='tax_evidence',
+        reason='PDF files are not imported as transactions.',
+        detail=detail,
+    )
+
+
+def _classify_non_csv_file(upload, name, suffix):
+    if suffix in {'.pdf', '.xlsx', '.xls'}:
+        return _classify_non_csv_document(upload.stream, name, suffix)
+    if suffix in {'.jpg', '.jpeg', '.png'}:
+        return dict(
+            status='Image evidence — add in Tax Evidence (local OCR planned)',
+            route_to='tax_evidence',
+            reason='Screenshots and photos are not imported as transactions.',
+        )
+    return dict(status='Unsupported file type (excluded)')
+
+
 def folder_review(files, tokens, case, destination, secret):
-    if not files or (tokens and len(tokens) != len(files)):
+    if not files:
         raise BatchChanged('Choose CSV files and review the batch first.')
     signer = URLSafeSerializer(secret, salt='folder-import-v1')
     with _commit_lock, TemporaryDirectory() as temp:
@@ -217,16 +300,20 @@ def folder_review(files, tokens, case, destination, secret):
         batch_files = {}
         entries = []
         for index, upload in enumerate(files):
-            name = secure_filename(upload.filename or '')
-            if not name.lower().endswith('.csv'):
-                raise BatchChanged('Only transaction CSVs can be reviewed.')
+            raw_name = upload.filename or ''
+            name = secure_filename(raw_name)
+            suffix = Path(name or raw_name).suffix.lower()
+            if suffix != '.csv':
+                info = _classify_non_csv_file(upload, name or raw_name, suffix)
+                entries.append(dict(index=index, name=name or raw_name, is_csv=False, keep=False, info=info))
+                continue
             path = Path(temp) / str(index) / name[:110]
             path.parent.mkdir()
             upload.save(path)
             digest = _file_sha256(path)
             target = Path(destination) / (name[:-4][:90] + '-' + digest[:20] + '.csv')
             path = path.rename(path.with_name(target.name))
-            entry = dict(index=index, name=name, path=path, target=target, digest=digest, keep=False)
+            entry = dict(index=index, name=name, path=path, target=target, digest=digest, is_csv=True, keep=False)
             if digest in imported:
                 entry['info'] = dict(status='Already imported in this case')
             elif digest in batch_files:
@@ -245,27 +332,48 @@ def folder_review(files, tokens, case, destination, secret):
             entries.append(entry)
 
         overlap_warnings = _mark_overlapping_batch_files(entries)
-        inventory, selected = [], []
+        inventory, selected, ready_entries = [], [], []
         for entry in entries:
             info = entry['info']
-            if entry['keep'] and info.get('status') == 'Ready':
-                selected.append((entry['path'], entry['target'], entry['digest'], info.copy()))
+            if entry.get('is_csv') and entry['keep'] and info.get('status') == 'Ready':
+                selected.append((entry['path'], entry['target'], entry['digest'], info.copy(), info))
                 info['token'] = signer.dumps([revision, entry['name'], entry['digest'], info])
+                ready_entries.append(entry)
             inventory.append(info)
-            if tokens:
-                try:
-                    if 'token' not in info or signer.loads(tokens[entry['index']]) != signer.loads(info['token']):
-                        raise BatchChanged('The file, revision or row counts changed. Review the folder again.')
-                except BadSignature as exc:
-                    raise BatchChanged('Review this folder again before saving.') from exc
         if not tokens:
             return dict(files=inventory, revision=revision, total_warnings=overlap_warnings)
+
+        non_csv_indices = {entry['index'] for entry in entries if not entry.get('is_csv')}
+        if len(tokens) == len(files):
+            token_pairs = []
+            for entry in entries:
+                submitted = tokens[entry['index']]
+                if not entry.get('is_csv'):
+                    if submitted:
+                        raise BatchChanged('Non-CSV files cannot be imported from a folder batch.')
+                    continue
+                token_pairs.append((entry, submitted))
+        elif non_csv_indices and len(tokens) == len(ready_entries):
+            token_pairs = list(zip(ready_entries, tokens))
+        else:
+            raise BatchChanged('Choose CSV files and review the batch first.')
+
+        if not selected or not token_pairs:
+            raise BatchChanged('Choose CSV files and review the batch first.')
+
+        for entry, submitted in token_pairs:
+            info = entry['info']
+            try:
+                if not submitted or 'token' not in info or signer.loads(submitted) != signer.loads(info['token']):
+                    raise BatchChanged('The file, revision or row counts changed. Review the folder again.')
+            except BadSignature as exc:
+                raise BatchChanged('Review this folder again before saving.') from exc
 
         Path(destination).mkdir(parents=True, exist_ok=True)
         staged = _stage(case)
         created = []
         try:
-            for path, target, digest, info in selected:
+            for path, target, digest, info, _ in selected:
                 if not target.exists():
                     with target.open('xb') as dest, path.open('rb') as src:
                         created.append(target)
@@ -282,11 +390,11 @@ def folder_review(files, tokens, case, destination, secret):
                 last_parser = selected[-1][3].get('source') if selected else 'unknown'
                 case.last_import_result = {
                     'parser': last_parser,
-                    'imported_count': sum(info['rows'] for info in inventory),
-                    'skipped_count': sum(info.get('fiat_excluded', 0) for info in inventory),
+                    'imported_count': sum(info['rows'] for _, _, _, info, _ in selected),
+                    'skipped_count': sum(info.get('fiat_excluded', 0) for _, _, _, info, _ in selected),
                     'error_code': 'NONE',
                 }
-                case.save(description=f'Imported {len(files)} reviewed CSV files from folders')
+                case.save(description=f'Imported {len(selected)} reviewed CSV files from folders')
             except Exception:
                 for key, value in prior.items():
                     setattr(case, key, value)
@@ -296,15 +404,15 @@ def folder_review(files, tokens, case, destination, secret):
             for target in created:
                 target.unlink(missing_ok=True)
             raise
-        for entry, (_, target, _, _) in zip(inventory, selected):
-            entry.pop('token', None)
-            entry['retained_name'] = target.name
+        for _, target, _, _, entry_info in selected:
+            entry_info.pop('token', None)
+            entry_info['retained_name'] = target.name
         return dict(
             files=inventory,
             previous_revision=revision,
             revision=case.revision_num,
-            imported_count=sum(info['rows'] for info in inventory),
-            outgoing_count=sum(info.get('outgoing', 0) for info in inventory),
-            incoming_count=sum(info.get('incoming', 0) for info in inventory),
+            imported_count=sum(info['rows'] for _, _, _, info, _ in selected),
+            outgoing_count=sum(info.get('outgoing', 0) for _, _, _, info, _ in selected),
+            incoming_count=sum(info.get('incoming', 0) for _, _, _, info, _ in selected),
             parsing_problems=0,
         )
