@@ -35,13 +35,13 @@ Do not run a BasisTrace executable sent by email, chat, an ad, or an unrelated d
 
 The Windows release includes a SHA-256 checksum file.
 
-1. Download `Gainz-Windows.zip`.
-2. Download `Gainz-Windows.zip.sha256`.
+1. Download `BasisTrace-Windows.zip`.
+2. Download `BasisTrace-Windows.zip.sha256`.
 3. Open PowerShell in the download folder.
 4. Run:
 
 ```powershell
-Get-FileHash .\Gainz-Windows.zip -Algorithm SHA256
+Get-FileHash .\BasisTrace-Windows.zip -Algorithm SHA256
 ```
 
 5. Compare the hash output with the `.sha256` file from GitHub Releases.

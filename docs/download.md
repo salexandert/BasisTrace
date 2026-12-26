@@ -39,7 +39,7 @@ BasisTrace was previously called **Gainz**. Published stable (`0.2.51`) and pilo
 <section class="download-panel" id="windows-download-panel">
   <div>
     <h2>Windows (<span class="js-release-label">Pilot {{ site.pilot_version }}</span>)</h2>
-    <p>Extract <code class="js-win-zip">Gainz-Windows.zip</code> and double-click the desktop application in the extracted folder.</p>
+    <p>Extract <code class="js-win-zip">BasisTrace-Windows.zip</code> and double-click the desktop application in the extracted folder.</p>
     <div class="button-row">
       <a class="button" id="win-download-link" href="{{ site.download_url }}">Download Windows ZIP (<span class="js-release-version">{{ site.pilot_version }}</span>)</a>
       <a class="button-secondary" id="win-checksum-link" href="{{ site.checksum_url }}">SHA-256 checksum</a>
@@ -48,7 +48,7 @@ BasisTrace was previously called **Gainz**. Published stable (`0.2.51`) and pilo
   </div>
   <aside class="download-meta" aria-label="Windows download details">
     <div><span>Selected release</span><strong class="js-release-label">Pilot {{ site.pilot_version }}</strong></div>
-    <div><span>Package filename</span><strong class="js-win-zip">Gainz-Windows.zip</strong></div>
+    <div><span>Package filename</span><strong class="js-win-zip">BasisTrace-Windows.zip</strong></div>
     <div><span>Data model</span><strong>100% offline / local</strong></div>
     <div><span>Price</span><strong>Free, donations optional</strong></div>
   </aside>
@@ -57,7 +57,7 @@ BasisTrace was previously called **Gainz**. Published stable (`0.2.51`) and pilo
 <section class="download-panel" id="macos-download-panel">
   <div>
     <h2>macOS (<span class="js-release-label">Pilot {{ site.pilot_version }}</span>)</h2>
-    <p>Extract <code class="js-mac-zip">Gainz-macOS.zip</code> and open the included macOS app bundle.</p>
+    <p>Extract <code class="js-mac-zip">BasisTrace-macOS.zip</code> and open the included macOS app bundle.</p>
     <div class="button-row">
       <a class="button" id="mac-download-link" href="{{ site.macos_download_url }}">Download macOS ZIP (<span class="js-release-version">{{ site.pilot_version }}</span>)</a>
       <a class="button-secondary" id="mac-checksum-link" href="{{ site.macos_checksum_url }}">SHA-256 checksum</a>
@@ -65,7 +65,7 @@ BasisTrace was previously called **Gainz**. Published stable (`0.2.51`) and pilo
   </div>
   <aside class="download-meta" aria-label="macOS download details">
     <div><span>Selected release</span><strong class="js-release-label">Pilot {{ site.pilot_version }}</strong></div>
-    <div><span>Package filename</span><strong class="js-mac-zip">Gainz-macOS.zip</strong></div>
+    <div><span>Package filename</span><strong class="js-mac-zip">BasisTrace-macOS.zip</strong></div>
     <div><span>Data model</span><strong>100% offline / local</strong></div>
     <div><span>Price</span><strong>Free, donations optional</strong></div>
   </aside>
@@ -83,24 +83,24 @@ Verify the downloaded archive before running it. Only download BasisTrace from `
 **Windows (PowerShell):**
 
 ```powershell
-Get-FileHash .\Gainz-Windows.zip -Algorithm SHA256
+Get-FileHash .\BasisTrace-Windows.zip -Algorithm SHA256
 ```
 {: #win-verify-cmd }
 
-Compare the hash with `<span class="js-win-zip">Gainz-Windows.zip</span>.sha256` from release `<span class="js-release-tag">pilot-v{{ site.pilot_version }}</span>`.
+Compare the hash with `<span class="js-win-zip">BasisTrace-Windows.zip</span>.sha256` from release `<span class="js-release-tag">pilot-v{{ site.pilot_version }}</span>`.
 
 **macOS (Terminal):**
 
 ```bash
-shasum -a 256 Gainz-macOS.zip
+shasum -a 256 BasisTrace-macOS.zip
 ```
 {: #mac-verify-cmd }
 
-Compare the hash with `<span class="js-mac-zip">Gainz-macOS.zip</span>.sha256` from release `<span class="js-release-tag">pilot-v{{ site.pilot_version }}</span>`.
+Compare the hash with `<span class="js-mac-zip">BasisTrace-macOS.zip</span>.sha256` from release `<span class="js-release-tag">pilot-v{{ site.pilot_version }}</span>`.
 
 ## First-run walkthrough (<span class="js-release-label">Pilot {{ site.pilot_version }}</span>)
 
-1. Extract `<span class="js-win-zip">Gainz-Windows.zip</span>` (or `<span class="js-mac-zip">Gainz-macOS.zip</span>` on macOS) into a local folder.
+1. Extract `<span class="js-win-zip">BasisTrace-Windows.zip</span>` (or `<span class="js-mac-zip">BasisTrace-macOS.zip</span>` on macOS) into a local folder.
 2. Double-click the application to start the local launcher window. Keep the launcher open while working.
 3. Open BasisTrace in Chrome or your default browser at `http://127.0.0.1:5000` and create your local password.
 4. Import your exchange and wallet CSVs (individually or via **Choose folder**) before answering movement questions.
@@ -115,10 +115,10 @@ Compare the hash with `<span class="js-mac-zip">Gainz-macOS.zip</span>.sha256` f
       tag: "pilot-v{{ site.pilot_version }}",
       winUrl: "{{ site.download_url }}",
       winChecksum: "{{ site.checksum_url }}",
-      winZip: "Gainz-Windows.zip",
+      winZip: "BasisTrace-Windows.zip",
       macUrl: "{{ site.macos_download_url }}",
       macChecksum: "{{ site.macos_checksum_url }}",
-      macZip: "Gainz-macOS.zip"
+      macZip: "BasisTrace-macOS.zip"
     },
     stable: {
       label: "Stable {{ site.stable_version }}",
@@ -126,10 +126,10 @@ Compare the hash with `<span class="js-mac-zip">Gainz-macOS.zip</span>.sha256` f
       tag: "v{{ site.stable_version }}",
       winUrl: "{{ site.stable_download_url }}",
       winChecksum: "{{ site.stable_checksum_url }}",
-      winZip: "Gainz-Windows.zip",
+      winZip: "BasisTrace-Windows.zip",
       macUrl: "{{ site.stable_macos_download_url }}",
       macChecksum: "{{ site.stable_macos_checksum_url }}",
-      macZip: "Gainz-macOS.zip"
+      macZip: "BasisTrace-macOS.zip"
     }
   };
   function selectRelease(key) {

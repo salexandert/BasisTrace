@@ -86,10 +86,10 @@ Source development and packaging require Python 3.10 or newer. Install the curre
 Public desktop packages are linked from the website download page with version, checksum, and SmartScreen notes:
 
 - Download page: <https://basistrace.app/download/>
-- Windows download: <https://github.com/salexandert/BasisTrace/releases/latest/download/Gainz-Windows.zip>
-- Windows checksum: <https://github.com/salexandert/BasisTrace/releases/latest/download/Gainz-Windows.zip.sha256>
-- macOS download: <https://github.com/salexandert/BasisTrace/releases/latest/download/Gainz-macOS.zip>
-- macOS checksum: <https://github.com/salexandert/BasisTrace/releases/latest/download/Gainz-macOS.zip.sha256>
+- Windows download: <https://github.com/salexandert/BasisTrace/releases/latest/download/BasisTrace-Windows.zip>
+- Windows checksum: <https://github.com/salexandert/BasisTrace/releases/latest/download/BasisTrace-Windows.zip.sha256>
+- macOS download: <https://github.com/salexandert/BasisTrace/releases/latest/download/BasisTrace-macOS.zip>
+- macOS checksum: <https://github.com/salexandert/BasisTrace/releases/latest/download/BasisTrace-macOS.zip.sha256>
 
 Extract the ZIP and open the included desktop app. The launcher starts the local server, shows the web interface link, and keeps your transaction data on your machine.
 
