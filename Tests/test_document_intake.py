@@ -243,7 +243,7 @@ def test_paste_requires_current_preview_and_explicit_type(client, tmp_path, monk
     client.post('/tax_filing_review/guided/question', data=form)
     [record] = data.tax_evidence_records
     assert not record['copy_to_packet']
-    assert Path(record['evidence_path']).read_text() == form['evidence_text']
+    assert Path(record['evidence_path']).read_text(encoding='utf-8') == form['evidence_text']
     assert not data.tax_year_records and data.transactions == original_transactions
 
 

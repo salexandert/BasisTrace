@@ -78,11 +78,11 @@ def test_missing_source_stays_in_preview_manifest_and_recovery_clears_warning(tm
         rows = list(csv.DictReader(file))
     assert len([row for row in rows if row['category'] == 'source_file' and row['status'] == 'MISSING']) == 1
     assert len([row for row in rows if row['status'] == 'COPIED']) == preview['copied_files_count']
-    stored = json.loads((packet / '03_manifests/cpa_review_brief.json').read_text())
+    stored = json.loads((packet / '03_manifests/cpa_review_brief.json').read_text(encoding='utf-8'))
     assert stored == preview['cpa_review_brief']
-    assert (packet / 'CPA_REVIEW_BRIEF.md').read_text() == cpa_review_markdown(stored)
-    assert 'Missing transaction source files: 1' in (packet / 'PACKET_STATUS.md').read_text()
-    for line in (packet / '03_manifests/SHA256SUMS.txt').read_text().splitlines():
+    assert (packet / 'CPA_REVIEW_BRIEF.md').read_text(encoding='utf-8') == cpa_review_markdown(stored)
+    assert 'Missing transaction source files: 1' in (packet / 'PACKET_STATUS.md').read_text(encoding='utf-8')
+    for line in (packet / '03_manifests/SHA256SUMS.txt').read_text(encoding='utf-8').splitlines():
         digest, relative = line.split('  ', 1)
         assert hashlib.sha256((packet / relative).read_bytes()).hexdigest() == digest
     source.write_text('Synthetic source restored', encoding='utf-8')
@@ -139,7 +139,7 @@ def test_rebuilt_inventory_has_current_hashes_without_self_reference(tmp_path):
     first_checksums = (manifests / 'SHA256SUMS.txt').read_bytes()
     service._write_inventory(tmp_path)
     assert (manifests / 'SHA256SUMS.txt').read_bytes() == first_checksums
-    rows = (manifests / 'SHA256SUMS.txt').read_text().splitlines()
+    rows = (manifests / 'SHA256SUMS.txt').read_text(encoding='utf-8').splitlines()
     assert not any(line.endswith('SHA256SUMS.txt') for line in rows)
     assert any(line.endswith('packet_inventory.csv') for line in rows)
     for line in rows:
@@ -226,9 +226,9 @@ def test_1700_row_offline_handoff_preserves_transfers_and_suppression(tmp_path):
         assert [row['year'] for row in preview['cpa_review_brief']['years']] == [2024]
         assert preview['cpa_review_brief']['years'][0]['status'] == 'Source correction required'
         packet = Path(AuditPacketService(tmp_path / 'packets', tmp_path / 'exports').create_packet(data))
-    stored = json.loads((packet / '03_manifests/cpa_review_brief.json').read_text())
+    stored = json.loads((packet / '03_manifests/cpa_review_brief.json').read_text(encoding='utf-8'))
     assert stored == preview['cpa_review_brief']
     assert (packet / '01_reports/FORM_8949_SUPPRESSED.md').is_file()
     assert not (packet / '01_reports/form_8949_totals.csv').exists()
-    counts = json.loads((packet / '03_manifests/audit_packet_summary.json').read_text())
+    counts = json.loads((packet / '03_manifests/audit_packet_summary.json').read_text(encoding='utf-8'))
     assert counts['copied_source_files'] == preview['copied_files_count']

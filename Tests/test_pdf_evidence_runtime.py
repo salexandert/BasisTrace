@@ -10,11 +10,11 @@ from scripts.synthetic_evidence_pdf import synthetic_pdf
 
 
 def test_pdf_reader_is_a_runtime_dependency():
-    pins = [Requirement(line) for line in Path('requirements.txt').read_text().splitlines()
+    pins = [Requirement(line) for line in Path('requirements.txt').read_text(encoding='utf-8').splitlines()
             if line.strip() and not line.startswith('#')]
     assert any(item.name == 'pypdf' and '7.2.0' in item.specifier for item in pins)
     for name in ('scripts/build_windows_exe.ps1', 'scripts/build_macos_app.sh'):
-        script = Path(name).read_text()
+        script = Path(name).read_text(encoding='utf-8')
         assert '--hidden-import pypdf' in script
         assert '(7, 2, 0)' in script
 
