@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import io
 import os
@@ -428,6 +429,30 @@ def _save_uploaded_evidence(file_storage):
         raise EvidenceUploadError('save') from exc
 
 
+def _csv_looks_like_filed_summary(path):
+    """Return True when a CSV header row looks like a filed-totals summary rather than raw trades."""
+    from app.services.tax_total_extraction_service import _normalize_header
+    try:
+        with Path(path).open("r", encoding="utf-8-sig", newline="") as handle:
+            header = next(csv.reader(handle), None)
+    except Exception:
+        return False
+    if not header:
+        return False
+    normalized = {_normalize_header(col) for col in header if col is not None}
+    tx_markers = {"transaction type", "operation type", "quantity transacted", "asset amount", "txid"}
+    if normalized & tx_markers:
+        return False
+    summary_groups = (
+        {"year", "tax year", "filing year"},
+        {"proceeds", "reported proceeds", "total proceeds", "short-term proceeds", "short term proceeds", "long-term proceeds", "long term proceeds"},
+        {"cost basis", "reported cost basis", "total cost basis", "basis", "short-term cost basis", "short term cost basis", "long-term cost basis", "long term cost basis"},
+        {"gain loss", "gain/loss", "reported gain/loss", "total gain/loss", "gain", "short-term gain", "short term gain", "long-term gain", "long term gain", "short-term gain/loss", "long-term gain/loss"},
+    )
+    hits = sum(1 for group in summary_groups if normalized & group)
+    return hits >= 2
+
+
 def _add_tax_evidence_record(
     transactions,
     year,
@@ -437,7 +462,16 @@ def _add_tax_evidence_record(
     copy_to_packet=False,
     trusted_path=False,
 ):
+    requested_type = str(evidence_type or "auto").strip().lower()
     evidence_type = classify_tax_evidence(reference, notes, evidence_type)
+    if (
+        requested_type == "auto"
+        and trusted_path
+        and evidence_type == "transaction_csv"
+        and Path(str(reference or "")).suffix.lower() == ".csv"
+        and _csv_looks_like_filed_summary(reference)
+    ):
+        evidence_type = "crypto_workbook"
     if year not in (None, ""):
         record_year = _optional_year(year)
     elif trusted_path:
@@ -705,6 +739,8 @@ def save_guided_tax_question():
                 "reported_proceeds": request.form.get("reported_proceeds"),
                 "reported_cost_basis": request.form.get("reported_cost_basis"),
                 "reported_gain_loss": request.form.get("reported_gain_loss"),
+                "reported_short_gain_loss": request.form.get("reported_short_gain_loss"),
+                "reported_long_gain_loss": request.form.get("reported_long_gain_loss"),
             }
             if not any(value not in (None, "") for value in raw_totals.values()):
                 return _guided_tax_error_redirect(year, question, "filed_totals")
@@ -713,6 +749,18 @@ def save_guided_tax_question():
                     state[field] = parse_float_value(value) if value not in (None, "") else None
             except (TypeError, ValueError):
                 return _guided_tax_error_redirect(year, question, "filed_totals")
+            if (
+                state.get("reported_gain_loss") is None
+                and state.get("reported_short_gain_loss") is not None
+                and state.get("reported_long_gain_loss") is not None
+            ):
+                state["reported_gain_loss"] = round(
+                    float(state["reported_short_gain_loss"]) + float(state["reported_long_gain_loss"]),
+                    2,
+                )
+            totals_scope = str(request.form.get("totals_scope") or "").strip()
+            if totals_scope:
+                state["totals_scope"] = totals_scope
         state["totals"] = answer
         next_question = "payment"
 
@@ -737,6 +785,15 @@ def save_guided_tax_question():
                 trusted_path=trusted_path,
             )
             transactions.save(description=f"Recorded guided payment evidence for {year}")
+            raw_tax_paid = request.form.get("tax_paid")
+            if raw_tax_paid not in (None, ""):
+                try:
+                    state["tax_paid"] = parse_float_value(raw_tax_paid)
+                except (TypeError, ValueError):
+                    return _guided_tax_error_redirect(year, question, "payment_reference")
+            tax_paid_scope = str(request.form.get("tax_paid_scope") or "").strip()
+            if tax_paid_scope:
+                state["tax_paid_scope"] = tax_paid_scope
         elif answer == "no_separate_payment":
             transactions.set_tax_evidence_record(
                 year=year,
@@ -764,7 +821,16 @@ def save_guided_tax_question():
             "unknown": "Needs research",
         }.get(state.get("filing"), "Needs research")
         values = _preserved_tax_year_values(transactions, year, filing_status)
-        for field in ("reported_proceeds", "reported_cost_basis", "reported_gain_loss"):
+        for field in (
+            "reported_proceeds",
+            "reported_cost_basis",
+            "reported_gain_loss",
+            "reported_short_gain_loss",
+            "reported_long_gain_loss",
+            "totals_scope",
+            "tax_paid",
+            "tax_paid_scope",
+        ):
             if field in state:
                 values[field] = state[field]
         evidence_id = state.get('document_evidence_id')
@@ -969,18 +1035,30 @@ def save_tax_year_record():
     transactions = current_app.config['transactions']
     year = int(request.form.get("year"))
 
+    proceeds = parse_float_value(request.form.get("reported_proceeds"))
+    cost_basis = parse_float_value(request.form.get("reported_cost_basis"))
+    gain_loss = parse_float_value(request.form.get("reported_gain_loss"))
+    short_gain_loss = parse_float_value(request.form.get('reported_short_gain_loss'))
+    long_gain_loss = parse_float_value(request.form.get('reported_long_gain_loss'))
+
+    if gain_loss is None and short_gain_loss is not None and long_gain_loss is not None:
+        gain_loss = round(float(short_gain_loss) + float(long_gain_loss), 2)
+
+    if not any(v is not None for v in (proceeds, cost_basis, gain_loss, short_gain_loss, long_gain_loss)):
+        return redirect(url_for('tax_filing_review_blueprint.index', **_tax_review_redirect_args(evidence_error="filed_totals")))
+
     transactions.set_tax_year_record(
         year=year,
-        reported_proceeds=parse_float_value(request.form.get("reported_proceeds")),
-        reported_cost_basis=parse_float_value(request.form.get("reported_cost_basis")),
-        reported_gain_loss=parse_float_value(request.form.get("reported_gain_loss")),
+        reported_proceeds=proceeds,
+        reported_cost_basis=cost_basis,
+        reported_gain_loss=gain_loss,
         tax_paid=parse_float_value(request.form.get("tax_paid")),
         filing_status=request.form.get("filing_status") or "Filed",
         evidence_reference=request.form.get("evidence_reference") or "",
         notes=request.form.get("notes") or "",
         totals_scope=request.form.get('totals_scope') or 'unconfirmed',
-        reported_short_gain_loss=parse_float_value(request.form.get('reported_short_gain_loss')),
-        reported_long_gain_loss=parse_float_value(request.form.get('reported_long_gain_loss')),
+        reported_short_gain_loss=short_gain_loss,
+        reported_long_gain_loss=long_gain_loss,
         tax_paid_scope=request.form.get('tax_paid_scope') or 'unconfirmed',
     )
     transactions.save(description=f"Recorded filed tax totals for {year}")

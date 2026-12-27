@@ -372,4 +372,10 @@ def cpa_review_markdown(brief):
         '',
     ])
     lines.extend(f'- {line}' for line in brief['limitations'])
+    lines.extend([
+        '',
+        '---',
+        '',
+        'Generated offline with BasisTrace. If this packet was helpful and you want to know more, visit https://basistrace.app.',
+    ])
     return '\n'.join(lines) + '\n'

@@ -24,21 +24,50 @@ MAX_PDF_BYTES = 32 * 1024 * 1024
 MAX_WORKBOOK_ROWS = 250
 MAX_WORKBOOK_SHEETS = 8
 
+_DASH_TRANSLATION = str.maketrans({
+    "\u2010": "-",
+    "\u2011": "-",
+    "\u2012": "-",
+    "\u2013": "-",
+    "\u2014": "-",
+    "\u2015": "-",
+    "\u2212": "-",
+})
+STRICT_MONEY_RE = re.compile(
+    r"(?<![A-Za-z0-9])"
+    r"(\(?-?(?:\$(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{2})?|(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.[0-9]{2})\)?)"
+    r"(?![A-Za-z0-9])"
+)
 TARGETED_TAX_FORM_RE = re.compile(
     r"\b(?:form\s*1040|schedule\s+d|form\s*8949|form\s*1099[- ]?da|record\s+of\s+account|wage\s+and\s+income\s+transcript)\b",
     re.IGNORECASE,
 )
 FORM_1099_DA_RE = re.compile(r"\b(?:form\s*)?1099[- ]?da\b|digital\s+asset\s+proceeds", re.IGNORECASE)
 NONCOVERED_RE = re.compile(r"\b(?:noncovered|non-covered|basis\s+(?:is\s+)?not\s+reported|not\s+reported\s+to\s+the\s+irs)\b", re.IGNORECASE)
-BOX_PROCEEDS_RE = re.compile(
-    r"(?:box\s*1f\b[^:\n]*|gross\s+proceeds|total\s+proceeds|proceeds)\s*[:\-]?\s*"
-    r"(\(?-?\$?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?\)?)",
-    re.IGNORECASE,
+PROCEEDS_LABEL_RE = re.compile(r"\b(?:box\s*1f|1f\s+proceeds|gross\s+proceeds|total\s+proceeds)\b", re.IGNORECASE)
+BASIS_LABEL_RE = re.compile(r"\b(?:box\s*1g|1g\s+cost(?:\s+or\s+other\s+basis)?|cost\s+or\s+other\s+basis|cost\s+basis|total\s+cost\s+basis)\b", re.IGNORECASE)
+DATE_LINE_RE = re.compile(r"^\s*(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})\s*$")
+TRANSCRIPT_GAIN_RES = (
+    ("reported_short_gain_loss", re.compile(r"(?:net\s+)?short[- ]term\s+capital\s+gain(?:\s+or\s+\(?loss\)?)?", re.IGNORECASE)),
+    ("reported_long_gain_loss", re.compile(r"(?:net\s+)?long[- ]term\s+capital\s+gain(?:\s+or\s+\(?loss\)?)?", re.IGNORECASE)),
+    ("reported_gain_loss", re.compile(r"(?:schedule\s+d\s+)?(?:net|total)\s+capital\s+gain(?:\s+or\s+\(?loss\)?)?", re.IGNORECASE)),
 )
-BOX_BASIS_RE = re.compile(
-    r"(?:box\s*1g\b[^:\n]*|cost\s+or\s+other\s+basis|cost\s+basis|total\s+cost\s+basis)\s*[:\-]?\s*"
-    r"(\(?-?\$?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?\)?)",
-    re.IGNORECASE,
+TRANSCRIPT_CLUE_RES = (
+    ("Tax per return", re.compile(r"\btax\s+per\s+return\b", re.IGNORECASE)),
+    ("Total tax", re.compile(r"\btotal\s+tax\b", re.IGNORECASE)),
+    ("Account balance", re.compile(r"\baccount\s+balance\b", re.IGNORECASE)),
+    ("Balance due", re.compile(r"\bbalance\s+due\b", re.IGNORECASE)),
+    ("Payment", re.compile(r"\bpayment(?:\s+received|\s+amount)?\b", re.IGNORECASE)),
+    ("Withholding", re.compile(r"\bwithholding\b|\btax\s+withheld\b", re.IGNORECASE)),
+)
+SCHEDULE_D_HEADING_RE = re.compile(r"\bschedule\s+d\b|capital\s+gains\s+and\s+losses", re.IGNORECASE)
+FORM_1040_HEADING_RE = re.compile(r"\bform\s*1040\b|individual\s+income\s+tax\s+return", re.IGNORECASE)
+CAPTURE_YEAR_WORDS_RE = re.compile(r"\b(?:captured|printed|generated|downloaded|saved|scanned|exported)\b", re.IGNORECASE)
+STANDALONE_YEAR_RE = re.compile(r"\b(20\d{2})\b")
+SCHEDULE_D_SUMMARY_RES = (
+    ("reported_short_gain_loss", re.compile(r"net\s+short[- ]term\s+capital\s+gain\s+or\s+\(?loss\)?", re.IGNORECASE)),
+    ("reported_long_gain_loss", re.compile(r"net\s+long[- ]term\s+capital\s+gain\s+or\s+\(?loss\)?", re.IGNORECASE)),
+    ("reported_gain_loss", re.compile(r"combine\s+lines\s+7\s+and\s+15", re.IGNORECASE)),
 )
 
 MONEY_RE = re.compile(r"-?\$?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?")
@@ -91,6 +120,10 @@ FIELD_KEYWORDS = {
         "short term gain",
         "short-term gain/loss",
         "short term gain/loss",
+        "short-term gain loss",
+        "short term gain loss",
+        "short-term net gain",
+        "short term net gain",
         "st gain",
         "st gain/loss",
     ),
@@ -101,8 +134,38 @@ FIELD_KEYWORDS = {
         "long term gain",
         "long-term gain/loss",
         "long term gain/loss",
+        "long-term gain loss",
+        "long term gain loss",
+        "long-term net gain",
+        "long term net gain",
         "lt gain",
         "lt gain/loss",
+    ),
+    "_split_st_proceeds": (
+        "short-term proceeds",
+        "short term proceeds",
+        "st proceeds",
+    ),
+    "_split_lt_proceeds": (
+        "long-term proceeds",
+        "long term proceeds",
+        "lt proceeds",
+    ),
+    "_split_st_basis": (
+        "short-term cost basis",
+        "short term cost basis",
+        "short-term basis",
+        "short term basis",
+        "st cost basis",
+        "st basis",
+    ),
+    "_split_lt_basis": (
+        "long-term cost basis",
+        "long term cost basis",
+        "long-term basis",
+        "long term basis",
+        "lt cost basis",
+        "lt basis",
     ),
     "tax_paid": (
         "tax paid",
@@ -162,7 +225,12 @@ def _empty_candidate(record):
 
 
 def _normalize_text(value):
-    return re.sub(r"\s+", " ", str(value or "").strip().lower())
+    return re.sub(r"\s+", " ", str(value or "").translate(_DASH_TRANSLATION).strip().lower())
+
+
+def _normalize_header(value):
+    text = str(value or "").translate(_DASH_TRANSLATION).replace("_", " ").strip().lower()
+    return re.sub(r"\s+", " ", text).rstrip(":")
 
 
 def parse_document_amount(value):
@@ -233,6 +301,10 @@ def _allowed_fields_for_candidate(candidate):
             "reported_gain_loss",
             "reported_short_gain_loss",
             "reported_long_gain_loss",
+            "_split_st_proceeds",
+            "_split_lt_proceeds",
+            "_split_st_basis",
+            "_split_lt_basis",
         }
     return set()
 
@@ -241,12 +313,16 @@ def _scan_rows_for_totals(rows, candidate, sheet_name=""):
     allowed = _allowed_fields_for_candidate(candidate)
     if not allowed:
         return
-    labels = {prefix + keyword: field for field in allowed for keyword in FIELD_KEYWORDS[field]
-              for prefix in ("", "reported ", "total ")}
+    labels = {
+        prefix + keyword: field
+        for field in allowed
+        for keyword in FIELD_KEYWORDS[field]
+        for prefix in (("",) if field.startswith("_split_") else ("", "reported ", "total "))
+    }
     columns = {}
     year_column = currency_column = None
     for number, row in enumerate(rows, 1):
-        cells = [_normalize_text(cell).rstrip(":") for cell in row]
+        cells = [_normalize_header(cell) for cell in row]
         detected = [(labels[cell], index) for index, cell in enumerate(cells) if cell in labels]
         if detected:
             years = [i for i, name in enumerate(cells) if name in {"year", "tax year", "filing year"}]
@@ -271,14 +347,42 @@ def _scan_rows_for_totals(rows, candidate, sheet_name=""):
         else:
             continue
         location = f"{sheet_name}!row {number}" if sheet_name else f"row {number}"
+        row_values = {}
+        row_cols = {}
         for field, index in positions.items():
             if index >= len(row) or row[index] in (None, ""):
                 continue
             amount = parse_document_amount(row[index])
             if amount is None:
                 raise ValueError("Check the original currency, sign and decimal point.")
-            _merge_candidate_value(candidate, field, amount,
-                                   f"{location}, column {get_column_letter(index + 1)}: {row[index]}")
+            row_values[field] = amount
+            row_cols[field] = (get_column_letter(index + 1), row[index])
+            if not field.startswith("_split_"):
+                _merge_candidate_value(
+                    candidate,
+                    field,
+                    amount,
+                    f"{location}, column {get_column_letter(index + 1)}: {row[index]}",
+                )
+        # Synthesize combined totals from split ST/LT columns when combined columns are absent
+        for target_field, st_key, lt_key in (
+            ("reported_proceeds", "_split_st_proceeds", "_split_lt_proceeds"),
+            ("reported_cost_basis", "_split_st_basis", "_split_lt_basis"),
+            ("reported_gain_loss", "reported_short_gain_loss", "reported_long_gain_loss"),
+        ):
+            if target_field in row_values:
+                continue
+            present = [(k, row_values[k]) for k in (st_key, lt_key) if k in row_values]
+            if not present:
+                continue
+            combined = round(sum(val for _, val in present), 2)
+            col_desc = " + ".join(f"column {row_cols[k][0]}" for k, _ in present)
+            _merge_candidate_value(
+                candidate,
+                target_field,
+                combined,
+                f"{location}, {col_desc} (ST + LT)",
+            )
 
 
 def _read_csv_rows(path):
@@ -388,6 +492,33 @@ def _read_pdf_lines(path, evidence_type=None):
     return [[line] for lines in pages for line in lines], note
 
 
+def _extract_strict_amount(text):
+    match = STRICT_MONEY_RE.search(str(text or "").translate(_DASH_TRANSLATION))
+    if not match:
+        return None
+    raw = match.group(1)
+    if raw.startswith("(") != raw.endswith(")") or raw.startswith("(-"):
+        return None
+    return parse_document_amount(raw)
+
+
+def _next_line_strict_amount(lines, start_idx, max_lookahead=2):
+    for offset in range(1, max_lookahead + 1):
+        idx = start_idx + offset
+        if idx >= len(lines):
+            break
+        nxt = str(lines[idx] or "").translate(_DASH_TRANSLATION).strip()
+        if not nxt or DATE_LINE_RE.match(nxt):
+            continue
+        # Stop if next line is another box header with no dollar amount
+        if (PROCEEDS_LABEL_RE.search(nxt) or BASIS_LABEL_RE.search(nxt)) and not STRICT_MONEY_RE.search(nxt):
+            break
+        val = _extract_strict_amount(nxt)
+        if val is not None:
+            return val, nxt
+    return None, ""
+
+
 def _extract_1099_da_candidate(record, pages, year):
     joined = "\n".join(line for lines in pages for line in lines)
     if not FORM_1099_DA_RE.search(joined):
@@ -396,18 +527,33 @@ def _extract_1099_da_candidate(record, pages, year):
     candidate = _empty_candidate(record)
     candidate["review_only"] = True
     for page_num, lines in enumerate(pages, start=1):
-        for line in lines:
-            p_match = BOX_PROCEEDS_RE.search(line)
-            if p_match:
-                val = parse_document_amount(p_match.group(1))
-                if val is not None:
-                    _merge_candidate_value(candidate, "reported_proceeds", val, f"Page {page_num}: {line}")
-            if not is_noncovered:
-                b_match = BOX_BASIS_RE.search(line)
-                if b_match:
-                    val = parse_document_amount(b_match.group(1))
+        for idx, raw_line in enumerate(lines):
+            line = str(raw_line or "").translate(_DASH_TRANSLATION)
+            p_label = PROCEEDS_LABEL_RE.search(line)
+            if p_label:
+                tail = line[p_label.end():]
+                b_in_tail = BASIS_LABEL_RE.search(tail)
+                proceeds_slice = tail[:b_in_tail.start()] if b_in_tail else tail
+                val = _extract_strict_amount(proceeds_slice)
+                src_line = raw_line
+                if val is None:
+                    val, nxt_line = _next_line_strict_amount(lines, idx)
                     if val is not None:
-                        _merge_candidate_value(candidate, "reported_cost_basis", val, f"Page {page_num}: {line}")
+                        src_line = f"{raw_line} -> {nxt_line}"
+                if val is not None:
+                    _merge_candidate_value(candidate, "reported_proceeds", val, f"Page {page_num}: {src_line}")
+            if not is_noncovered:
+                b_label = BASIS_LABEL_RE.search(line)
+                if b_label:
+                    tail = line[b_label.end():]
+                    val = _extract_strict_amount(tail)
+                    src_line = raw_line
+                    if val is None and not p_label:
+                        val, nxt_line = _next_line_strict_amount(lines, idx)
+                        if val is not None:
+                            src_line = f"{raw_line} -> {nxt_line}"
+                    if val is not None:
+                        _merge_candidate_value(candidate, "reported_cost_basis", val, f"Page {page_num}: {src_line}")
     if not candidate["matched_fields"]:
         return None
     candidate["matched_fields"] = sorted(set(candidate["matched_fields"]))
@@ -420,6 +566,106 @@ def _extract_1099_da_candidate(record, pages, year):
     _apply_confidence(candidate)
     candidate.update(confidence="Review required", confidence_class="status-needs-review")
     return {"candidate": candidate, "note": candidate["notes"]}
+
+
+def _extract_irs_transcript_review(record, pages, year):
+    candidate = _empty_candidate(record)
+    candidate["review_only"] = True
+    clues = []
+    for page_num, lines in enumerate(pages, start=1):
+        for idx, raw_line in enumerate(lines):
+            line = str(raw_line or "").translate(_DASH_TRANSLATION)
+            for field, pattern in TRANSCRIPT_GAIN_RES:
+                match = pattern.search(line)
+                if not match:
+                    continue
+                tail = line[match.end():]
+                val = _extract_strict_amount(tail)
+                src_line = raw_line
+                if val is None:
+                    val, nxt_line = _next_line_strict_amount(lines, idx, max_lookahead=1)
+                    if val is not None:
+                        src_line = f"{raw_line} -> {nxt_line}"
+                if val is not None:
+                    _merge_candidate_value(candidate, field, val, f"Page {page_num}: {src_line}")
+                break
+            for label, pattern in TRANSCRIPT_CLUE_RES:
+                match = pattern.search(line)
+                if not match:
+                    continue
+                val = _extract_strict_amount(line[match.end():])
+                if val is not None:
+                    clues.append({
+                        "label": label,
+                        "value": val,
+                        "value_display": currency(val),
+                        "provenance": f"Page {page_num}: {raw_line}",
+                    })
+                break
+
+    if (
+        record.get("evidence_type") == "wage_income_transcript"
+        and "reported_proceeds" not in candidate["matched_fields"]
+    ):
+        da_review = _extract_1099_da_candidate(record, pages, year)
+        if da_review and da_review.get("candidate"):
+            da_cand = da_review["candidate"]
+            for field in ("reported_proceeds", "reported_cost_basis"):
+                if da_cand.get(field) is not None:
+                    for prov in (da_cand.get("field_provenance") or {}).get(field, []):
+                        _merge_candidate_value(candidate, field, da_cand[field], prov)
+
+    if (
+        candidate.get("reported_gain_loss") is None
+        and candidate.get("reported_short_gain_loss") is not None
+        and candidate.get("reported_long_gain_loss") is not None
+    ):
+        combined = round(
+            float(candidate["reported_short_gain_loss"]) + float(candidate["reported_long_gain_loss"]),
+            2,
+        )
+        _merge_candidate_value(
+            candidate,
+            "reported_gain_loss",
+            combined,
+            "Sum of extracted Schedule D short-term + long-term clues",
+        )
+
+    if not candidate["matched_fields"]:
+        return {
+            "candidate": None,
+            "note": "This document type has no automatic PDF totals. Review the original to record specific facts.",
+            "transcript_clues": clues,
+        }
+
+    candidate["matched_fields"] = sorted(set(candidate["matched_fields"]))
+    _finalize_candidate_notes(candidate)
+    note = (
+        "IRS transcript read-only clues only (not auto-confirmed). "
+        "Schedule D totals may include non-crypto assets; retrieve Form 8949 for lot detail."
+    )
+    candidate["notes"] = f"{note} {candidate['notes']}".strip()
+    _apply_confidence(candidate)
+    candidate.update(confidence="Review required", confidence_class="status-needs-review")
+    return {"candidate": candidate, "note": candidate["notes"], "transcript_clues": clues}
+
+
+def _detect_filed_return_doc_year(pages):
+    for lines in pages[:3]:
+        has_1040 = any(FORM_1040_HEADING_RE.search(line) for line in lines)
+        if not has_1040:
+            continue
+        for line in lines:
+            match = PDF_YEAR_RE.search(line)
+            if match:
+                return match.group(1)
+        for line in lines:
+            if CAPTURE_YEAR_WORDS_RE.search(line):
+                continue
+            match = STANDALONE_YEAR_RE.search(line)
+            if match and 2009 <= int(match.group(1)) <= 2100:
+                return match.group(1)
+    return None
 
 
 def get_pdf_totals_review(record):
@@ -444,9 +690,13 @@ def get_pdf_totals_review(record):
             marker = PDF_PAGE_RE.fullmatch(line)
             if marker and (int(marker[1]) != index or int(marker[2]) != len(pages)):
                 return withhold("Printed page numbers do not match the PDF. Check for missing or reordered pages.")
+    year = str(record.get('year') or '')
+    if evidence_type in {'account_transcript', 'wage_income_transcript'}:
+        if not year:
+            return withhold('The tax year is not assigned. Check the original before recording a fact and its year.')
+        return _extract_irs_transcript_review(record, pages, year)
     if evidence_type not in REVIEWABLE_TOTAL_TYPES:
         return withhold('This document type has no automatic PDF totals. Review the original to record specific facts.')
-    year = str(record.get('year') or '')
     if not year:
         return withhold('The tax year is not assigned. Check the original before recording a fact and its year.')
     if evidence_type == 'broker_form':
@@ -455,21 +705,42 @@ def get_pdf_totals_review(record):
             return da_review
         return withhold('This broker form has no clearly labeled Form 1099-DA totals. Review the original to record specific facts.')
 
+    doc_year = _detect_filed_return_doc_year(pages) if evidence_type == 'filed_return' else None
     blocks = []
     for page, lines in enumerate(pages, start=1):
         headers = [(index, match[1]) for index, line in enumerate(lines)
                    if (match := PDF_YEAR_RE.fullmatch(line))]
-        if year not in {value for _, value in headers}:
+        has_explicit_year = year in {value for _, value in headers}
+        inherited_schedule_d = (
+            evidence_type == 'filed_return'
+            and not headers
+            and doc_year == year
+            and any(SCHEDULE_D_HEADING_RE.search(line) for line in lines)
+        )
+        if not has_explicit_year and not inherited_schedule_d:
             continue
-        if any(value != year for _, value in headers):
+        if has_explicit_year and any(value != year for _, value in headers):
             return withhold('A page lists multiple tax years. Review each amount in its original section.')
+        start_idx = (headers[0][0] + 1) if headers else 0
         block = {}
-        for line in lines[headers[0][0] + 1:]:
+        for idx in range(start_idx, len(lines)):
+            line = lines[idx]
             match = PDF_TOTAL_RE.fullmatch(line)
             if not match:
                 if line.partition(':')[0].strip().lower() in PDF_TOTAL_FIELDS:
                     return withhold(f"No clearly labeled single amount for a total on page {page}. Check the original digits and decimal point.")
-                if block:
+                if inherited_schedule_d:
+                    norm_line = line.translate(_DASH_TRANSLATION)
+                    for sd_field, sd_pat in SCHEDULE_D_SUMMARY_RES:
+                        sd_match = sd_pat.search(norm_line)
+                        if sd_match:
+                            sd_val = _extract_strict_amount(norm_line[sd_match.end():])
+                            if sd_val is not None:
+                                if sd_field in block and block[sd_field][0] != sd_val:
+                                    return withhold('Conflicting amounts appear for the same field. Check the original sections before recording totals.')
+                                block[sd_field] = (sd_val, f'Page {page}: {line}')
+                            break
+                if block and not inherited_schedule_d:
                     blocks.append(block)
                     block = {}
                 continue
@@ -556,7 +827,7 @@ def _apply_confidence(candidate):
         value = candidate.get(field)
         candidate[f"{field}_display"] = currency(value) if value is not None else ""
 
-    searchable_label = _normalize_text(
+    searchable_label = _normalize_header(
         f"{Path(str(candidate.get('source_path') or '')).name} {candidate.get('source_label') or ''}"
     )
     has_gain_fields = bool(
@@ -584,7 +855,7 @@ def _discover_tabular_years(path):
     for rows in rows_groups:
         year_col = None
         for row in rows:
-            cells = [_normalize_text(c).rstrip(":") for c in row]
+            cells = [_normalize_header(c) for c in row]
             if year_col is None:
                 for idx, cell in enumerate(cells):
                     if cell in {"year", "tax year", "filing year"}:
@@ -641,7 +912,7 @@ def _extract_candidate(record):
     searchable_name = _normalize_text(f"{Path(path).name} {record.get('evidence_label') or ''}")
     if any(term in searchable_name for term in GENERATED_OUTPUT_TERMS):
         return None
-    allowed_evidence_types = REVIEWABLE_TOTAL_TYPES | {"payment_receipt", "account_transcript"}
+    allowed_evidence_types = REVIEWABLE_TOTAL_TYPES | {"payment_receipt", "account_transcript", "wage_income_transcript"}
     if str(record.get("evidence_type") or "") not in allowed_evidence_types:
         return None
 

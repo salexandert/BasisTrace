@@ -201,7 +201,7 @@ def classify_tax_evidence(reference="", notes="", selected_type="auto"):
         return "wage_income_transcript"
     if any(term in text for term in ("account transcript", "record of account", "tax transcript")):
         return "account_transcript"
-    if any(term in text for term in ("workbook", "worksheet", "crypto tax", "crypto taxes", "cointracker", "koinly", "taxbit", "spreadsheet")):
+    if any(term in text for term in ("workbook", "worksheet", "crypto tax", "crypto taxes", "taxes paid", "filed total", "filed totals", "tax summary", "gain summary", "capital gain", "cointracker", "koinly", "taxbit", "spreadsheet")):
         return "crypto_workbook"
     if any(term in text for term in ("payment receipt", "payment confirmation", "eftps", "direct pay", "irs payment", "amount paid")):
         return "payment_receipt"

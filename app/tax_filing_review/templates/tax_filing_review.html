@@ -142,6 +142,8 @@
 
 {% if evidence_upload_error %}
 <p class="alert alert-danger" role="alert" tabindex="-1" data-focus-on-load>{{ evidence_upload_error }}</p>
+{% elif request.args.get('evidence_error') == 'filed_totals' %}
+<p class="alert alert-danger" role="alert" tabindex="-1" data-focus-on-load>Enter at least Reported Gain/Loss (or both Short-Term and Long-Term Gain/Loss) or Proceeds, Cost Basis, and Gain/Loss.</p>
 {% endif %}
 
 {% include 'document_import_receipt.html' %}
@@ -543,7 +545,7 @@
     <div class="card">
       <div class="card-body">
         <h5 id="record-filed-totals" class="card-title">Record Filed Totals</h5>
-        <p class="text-muted">Enter the totals from your filed return or tax software, plus a reference to the filing/payment evidence you keep outside BasisTrace.</p>
+        <p class="text-muted">Enter Proceeds, Cost Basis, and Gain/Loss from Form 8949/Schedule D — or enter Gain/Loss (and optional Short-Term / Long-Term split) alone from an IRS Record of Account Transcript.</p>
         <form method="POST" action="{{ url_for('tax_filing_review_blueprint.save_tax_year_record', guided=1) if guided_mode else url_for('tax_filing_review_blueprint.save_tax_year_record') }}">
           <div class="row">
             <div class="col-md-2">
@@ -556,16 +558,16 @@
               </datalist>
             </div>
             <div class="col-md-2">
-              <label for="reported_proceeds">Reported Proceeds<span class="required">*</span></label>
-              <input id="reported_proceeds" name="reported_proceeds" type="number" step="0.01" class="form-control" required>
+              <label for="reported_proceeds">Reported Proceeds <small class="text-muted">(optional)</small></label>
+              <input id="reported_proceeds" name="reported_proceeds" type="number" step="0.01" class="form-control" placeholder="Blank for transcript">
             </div>
             <div class="col-md-2">
-              <label for="reported_cost_basis">Reported Cost Basis<span class="required">*</span></label>
-              <input id="reported_cost_basis" name="reported_cost_basis" type="number" step="0.01" class="form-control" required>
+              <label for="reported_cost_basis">Reported Cost Basis <small class="text-muted">(optional)</small></label>
+              <input id="reported_cost_basis" name="reported_cost_basis" type="number" step="0.01" class="form-control" placeholder="Blank for transcript">
             </div>
             <div class="col-md-2">
-              <label for="reported_gain_loss">Reported Gain/Loss<span class="required">*</span></label>
-              <input id="reported_gain_loss" name="reported_gain_loss" type="number" step="0.01" class="form-control" required>
+              <label for="reported_gain_loss">Reported Gain/Loss</label>
+              <input id="reported_gain_loss" name="reported_gain_loss" type="number" step="0.01" class="form-control" placeholder="Or enter ST + LT">
             </div>
             <div class="col-md-2">
               <label for="tax_paid">Documented payment amount</label>
@@ -615,7 +617,7 @@
     <div class="card">
       <div class="card-body">
         <h5 class="card-title">Year Alignment</h5>
-        {% for row in alignment.rows %}<details class="gainz-interview-details"><summary>{{ row.year }}: short-/long-term comparison, scope &amp; discrepancy clues{% if row.is_rounded_match %} (Rounded match){% endif %}</summary><div class="gainz-details-body">
+        {% for row in alignment.rows %}<details class="gainz-interview-details"{% if row.discrepancy_clues %} open{% endif %}><summary>{{ row.year }}: short-/long-term comparison, scope &amp; discrepancy clues{% if row.is_rounded_match %} (Rounded match){% endif %}</summary><div class="gainz-details-body">
           <p>Filed totals scope: {{ row.totals_scope }}. Payment amount meaning: {{ row.tax_paid_scope }}. Numeric differences are investigation targets, not proof of unpaid tax.</p>
           {% if row.rounding_note %}<p><strong>{{ row.rounding_note }}</strong></p>{% endif %}
           {% if row.dust_note %}<p class="text-muted">{{ row.dust_note }}</p>{% endif %}

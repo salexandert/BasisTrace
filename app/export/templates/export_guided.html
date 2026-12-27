@@ -148,7 +148,7 @@
       {% endif %}
       <a class="d-inline-block mt-1" href="{{ url_for('export_blueprint.index', guided=1, question='type', output_location=selected_output_location, output_type=selected_export_type, packet_mode=selected_packet_mode, draft=(1 if guided_draft_selected else none)) }}">Change sharing mode</a>
     </div>
-    {% if not audit_readiness.is_ready or selected_packet_mode == 'questions_only' %}
+    {% if not audit_readiness.is_ready %}
     <div id="draft_export_ack_panel" class="gainz-draft-acknowledgment" data-ready="0" data-packet-mode="{{ selected_packet_mode }}" data-preview-key="{{ packet_preview_key }}">
       <div class="gainz-ack-row">
         <input id="include_open_questions_in_draft" class="gainz-native-checkbox" type="checkbox" checked>
@@ -160,7 +160,10 @@
       </div>
       <p id="draft_export_ack_message" class="text-danger" role="alert" style="display: none;">Confirm the draft limitation before generating files.</p>
     </div>
-    {% else %}<div id="draft_export_ack_panel" data-ready="1" data-packet-mode="{{ selected_packet_mode }}" data-preview-key="{{ packet_preview_key }}" hidden></div>{% endif %}
+    {% else %}
+    <div class="gainz-inline-success mb-3" role="status"><strong>Looks consistent so far — still have a CPA verify.</strong> No unresolved review groups remain; mistakes, unimported accounts, or tax-rule nuances are always possible.</div>
+    <div id="draft_export_ack_panel" data-ready="1" data-packet-mode="{{ selected_packet_mode }}" data-preview-key="{{ packet_preview_key }}" hidden></div>
+    {% endif %}
     <p id="export_button_text" class="gainz-export-status" role="status"></p>
     <div class="gainz-sticky-actions">
       <a class="btn btn-link" href="{{ url_for('export_blueprint.index', guided=1, question='contents', output_location=selected_output_location, output_type=selected_export_type, packet_mode=selected_packet_mode, draft=(1 if guided_draft_selected else none)) }}">Back</a>

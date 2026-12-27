@@ -96,7 +96,11 @@ class AuditPacketService:
         if mode == "shareable_brief":
             packet_prefix += "_SHAREABLE"
         elif mode == "questions_only":
-            packet_prefix = "basistrace_audit_packet_DRAFT_QUESTIONS"
+            packet_prefix = (
+                "basistrace_audit_packet_QUESTIONS"
+                if readiness["is_ready"]
+                else "basistrace_audit_packet_DRAFT_QUESTIONS"
+            )
         self.packet_root.mkdir(parents=True, exist_ok=True)
         packet_dir = self._unique_packet_path(self.packet_root / f"{packet_prefix}_{timestamp}")
         staging_dir = self.packet_root / f".{packet_dir.name}.building-{uuid.uuid4().hex[:8]}"
@@ -711,6 +715,10 @@ class AuditPacketService:
             "BasisTrace is documentation support only. It is not legal, financial, accounting, filing, or tax advice.",
             "If sharing this packet with a tax professional, start with `FOR_CPAS.md`.",
             "",
+            "---",
+            "",
+            "Generated offline with BasisTrace. If this packet was helpful and you want to know more, visit https://basistrace.app.",
+            "",
         ])
         (packet_dir / "README_FIRST.md").write_text("\n".join(readme_lines), encoding="utf-8")
         (packet_dir / "PACKET_STATUS.md").write_text("\n".join(status_lines), encoding="utf-8")
@@ -844,15 +852,36 @@ class AuditPacketService:
             "- Whether unresolved blockers make this packet draft-only.",
             "- Whether a disposition-date valuation supports proceeds or amount realized; it should not be reused as acquisition basis.",
             "",
-            "## Questions For The Taxpayer",
-            "",
-            "- Can you provide source records for missing acquisition-basis rows listed in `01_reports/reconciliation_work_order.csv`?",
-            "- Do holdings discrepancies represent transfers, disposals, losses, gifts, unsupported rows, or missing imports?",
-            "- Were filed totals based on another software package, exchange report, CPA adjustment, or manual calculation?",
-            "- Which reference-only evidence files should be copied or shared for professional review?",
-            "- Are any unresolved review decisions intentionally left for draft discussion rather than filing support?",
-            "",
         ])
+        if readiness["is_ready"] and brief.get("request_count", 0) == 0:
+            lines.extend([
+                "## Verification Checklist For The CPA",
+                "",
+                "- Confirm that imported CSVs cover all exchanges, wallets, and accounts used during the reviewed years.",
+                "- Confirm Form 8949 lot detail and state income tax returns align with the verified Schedule D totals.",
+                "- Confirm consistency of cost-basis accounting method (universal FIFO vs. per-wallet / Specific ID) across prior and current filings.",
+                "- Confirm whether any off-exchange DeFi, staking, airdrop, or peer-to-peer activity exists outside imported exports.",
+                "",
+                "---",
+                "",
+                "Generated offline with BasisTrace. If this packet was helpful and you want to know more, visit https://basistrace.app.",
+                "",
+            ])
+        else:
+            lines.extend([
+                "## Questions For The Taxpayer",
+                "",
+                "- Can you provide source records for missing acquisition-basis rows listed in `01_reports/reconciliation_work_order.csv`?",
+                "- Do holdings discrepancies represent transfers, disposals, losses, gifts, unsupported rows, or missing imports?",
+                "- Were filed totals based on another software package, exchange report, CPA adjustment, or manual calculation?",
+                "- Which reference-only evidence files should be copied or shared for professional review?",
+                "- Are any unresolved review decisions intentionally left for draft discussion rather than filing support?",
+                "",
+                "---",
+                "",
+                "Generated offline with BasisTrace. If this packet was helpful and you want to know more, visit https://basistrace.app.",
+                "",
+            ])
         (packet_dir / "FOR_CPAS.md").write_text("\n".join(lines), encoding="utf-8")
 
     def _write_privacy_and_evidence_handling(self, packet_dir, manifest_rows):

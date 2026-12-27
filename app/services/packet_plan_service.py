@@ -160,7 +160,7 @@ def get_packet_preview(transactions, readiness, output_dir, packet_mode="full_ar
     missing_sources = [row for row in source_inventory if row['status'] == 'MISSING' and not minimal]
     evidence_counts = {key: sum(row['category'] == 'tax_evidence' and row['status'] == key.upper()
                                 for row in inventory) for key in ('copied', 'reference_only', 'missing')}
-    is_ready = bool(readiness.get("is_ready")) and not minimal
+    is_ready = bool(readiness.get("is_ready"))
     packet_prefix = "basistrace_audit_packet" if is_ready else "basistrace_audit_packet_DRAFT"
     packet_prefix += {"questions_only": "_QUESTIONS", "shareable_brief": "_SHAREABLE", "full_archive": ""}[packet_mode]
     unresolved_items = list(readiness.get("blockers") or []) + list(readiness.get("warnings") or [])

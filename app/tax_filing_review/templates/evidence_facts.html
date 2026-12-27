@@ -48,6 +48,15 @@
         {% endfor %}
       </dl>
       {% endif %}
+      {% if pdf_review.transcript_clues %}
+      <h6 class="mt-3">Read-only transcript clues (not auto-confirmed)</h6>
+      <dl>
+        {% for clue in pdf_review.transcript_clues %}
+        <dt>{{ clue.label }}</dt>
+        <dd>{{ clue.value_display }} ({{ clue.provenance }})</dd>
+        {% endfor %}
+      </dl>
+      {% endif %}
     </div>
   </details>
   {% endif %}

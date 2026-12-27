@@ -405,6 +405,31 @@ def _record_has_reported_totals(record):
     )
 
 
+def _record_has_gain_loss_totals(record):
+    return bool(
+        record
+        and (
+            record.get("reported_gain_loss") is not None
+            or (
+                record.get("reported_short_gain_loss") is not None
+                and record.get("reported_long_gain_loss") is not None
+            )
+        )
+    )
+
+
+def _effective_reported_gain_loss(record):
+    if not record:
+        return None
+    if record.get("reported_gain_loss") is not None:
+        return record.get("reported_gain_loss")
+    st = record.get("reported_short_gain_loss")
+    lt = record.get("reported_long_gain_loss")
+    if st is not None and lt is not None:
+        return round(float(st) + float(lt), 2)
+    return None
+
+
 def _tax_record_needs_research(record):
     return bool(record and "research" in str(record.get("filing_status") or "").lower())
 
@@ -416,7 +441,10 @@ def _is_open_unfiled_tax_year(year, record):
 
 def _record_has_confirmed_filed_totals(record):
     from app.services.tax_evidence_service import tax_record_is_filed
-    return _record_has_reported_totals(record) and tax_record_is_filed(record)
+    return (
+        (_record_has_reported_totals(record) or _record_has_gain_loss_totals(record))
+        and tax_record_is_filed(record)
+    )
 
 
 def _build_discrepancy_clues(transactions, year, differences, totals, record):
@@ -479,7 +507,7 @@ def _build_discrepancy_clues(transactions, year, differences, totals, record):
     return clues
 
 
-def _tax_alignment_status(record, differences, sell_counts, tolerance, payment_confirmed=False):
+def _tax_alignment_status(record, differences, sell_counts, tolerance, payment_confirmed=False, is_transcript_only=False):
     if record is None:
         return {
             "status": "Needs filed totals",
@@ -500,7 +528,7 @@ def _tax_alignment_status(record, differences, sell_counts, tolerance, payment_c
         return {
             "status": "Needs filed totals",
             "status_class": "status-needs-declared-holdings",
-            "next_action": "Enter filed proceeds, cost basis, and gain/loss from the official filing or mark the year as needs research.",
+            "next_action": "Enter filed proceeds, cost basis, and gain/loss (or gain/loss alone from an IRS transcript) or mark the year as needs research.",
             "is_rounded_match": False,
         }
 
@@ -536,6 +564,14 @@ def _tax_alignment_status(record, differences, sell_counts, tolerance, payment_c
             "status": "Needs payment record",
             "status_class": "status-unlinked-sales",
             "next_action": "Record the tax paid amount or confirm that no separate payment evidence applies.",
+            "is_rounded_match": is_rounded_match,
+        }
+
+    if is_transcript_only:
+        return {
+            "status": "Aligned",
+            "status_class": "status-verified",
+            "next_action": "Net gain/loss aligns with transcript — retrieve Form 8949 to verify gross proceeds and cost basis, and have a CPA verify.",
             "is_rounded_match": is_rounded_match,
         }
 
@@ -586,10 +622,16 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
             and record is None
         )
         suppress_diff = reliability_failed or has_partial_support
+        effective_gain_loss = _effective_reported_gain_loss(confirmed_record)
+        is_transcript_only = bool(
+            confirmed_record
+            and not _record_has_reported_totals(confirmed_record)
+            and _record_has_gain_loss_totals(confirmed_record)
+        )
         differences = {
             "proceeds": None if suppress_diff else _money_difference(calculated["proceeds"], confirmed_record.get("reported_proceeds") if confirmed_record else None),
             "cost basis": None if suppress_diff else _money_difference(calculated["cost_basis"], confirmed_record.get("reported_cost_basis") if confirmed_record else None),
-            "gain/loss": None if suppress_diff else _money_difference(calculated["gain_loss"], confirmed_record.get("reported_gain_loss") if confirmed_record else None),
+            "gain/loss": None if suppress_diff else _money_difference(calculated["gain_loss"], effective_gain_loss),
             'short-term gain/loss': None if suppress_diff else _money_difference(totals['short']['gain_loss'], (confirmed_record or {}).get('reported_short_gain_loss')),
             'long-term gain/loss': None if suppress_diff else _money_difference(totals['long']['gain_loss'], (confirmed_record or {}).get('reported_long_gain_loss')),
         }
@@ -621,7 +663,14 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
                 "is_rounded_match": False,
             }
         else:
-            status = _tax_alignment_status(record, differences, sell_counts, tolerance, payment_confirmed=payment_confirmed)
+            status = _tax_alignment_status(
+                record,
+                differences,
+                sell_counts,
+                tolerance,
+                payment_confirmed=payment_confirmed,
+                is_transcript_only=is_transcript_only,
+            )
 
         discrepancy_clues = (
             []
@@ -667,9 +716,22 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
             "calculated_proceeds_display": "Suppressed" if reliability_failed else currency(calculated["proceeds"]),
             "calculated_cost_basis_display": "Suppressed" if reliability_failed else currency(calculated["cost_basis"]),
             "calculated_gain_loss_display": "Suppressed" if reliability_failed else currency(calculated["gain_loss"]),
-            "reported_proceeds_display": _display_money_or_blank(record.get("reported_proceeds") if record else None),
-            "reported_cost_basis_display": _display_money_or_blank(record.get("reported_cost_basis") if record else None),
-            "reported_gain_loss_display": _display_money_or_blank(record.get("reported_gain_loss") if record else None),
+            "reported_proceeds_display": (
+                "Not on transcript — retrieve Form 8949"
+                if is_transcript_only and (not record or record.get("reported_proceeds") is None)
+                else _display_money_or_blank(record.get("reported_proceeds") if record else None)
+            ),
+            "reported_cost_basis_display": (
+                "Not on transcript — retrieve Form 8949"
+                if is_transcript_only and (not record or record.get("reported_cost_basis") is None)
+                else _display_money_or_blank(record.get("reported_cost_basis") if record else None)
+            ),
+            "reported_gain_loss_display": _display_money_or_blank(
+                effective_gain_loss
+                if effective_gain_loss is not None
+                else (record.get("reported_gain_loss") if record else None)
+            ),
+            "is_transcript_only": is_transcript_only,
             "tax_paid_display": (
                 _display_money_or_blank(record.get("tax_paid"))
                 if record and record.get("tax_paid") is not None

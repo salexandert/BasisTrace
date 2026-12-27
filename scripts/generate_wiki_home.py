@@ -262,7 +262,7 @@ def build_home():
             f"- {_wiki_link('Using BasisTrace From Import To Audit Packet', 'Using-BasisTrace-From-Import-To-Audit-Packet')}",
             f"- [How BasisTrace Calculates Basis]({_repo_doc_url(DOCS_ROOT / 'how-gainz-calculates-basis.md')})",
             f"- [Importer Coverage And Economic Fields]({_repo_doc_url(DOCS_ROOT / 'importer-coverage.md')})",
-            f"- [Support BasisTrace]({site_url.rstrip('/')}/#donate)",
+            f"- [Support BasisTrace]({site_url.rstrip('/')}/donations/)",
         ]
     )
 

@@ -16,6 +16,9 @@
   </header>
   {% if holdings_performance.balance_scope_note %}<p class="gainz-inline-note">{{ holdings_performance.balance_scope_note }}</p>{% endif %}
 
+  {% if request.args.get('holdings_unknown') == '1' %}
+  <div class="gainz-inline-success" role="status">Current holdings saved as unknown (not assumed zero). A retrieval task was recorded without inventing a balance.</div>
+  {% endif %}
   {% if price_status == 'network_acknowledgement_required' %}
   <div class="gainz-inline-error" role="alert" tabindex="-1" data-focus-on-load>
     Confirm the public-price request before BasisTrace connects to Coinbase Exchange.
@@ -158,6 +161,9 @@
             <div><dt>Filed gain/loss</dt><dd>{{ row.reported_gain_loss_display or 'Not recorded' }}</dd></div>
             <div><dt>Difference</dt><dd>{{ row.difference_gain_loss_display or 'N/A' }}</dd></div>
           </dl>
+          {% if row.discrepancy_clues %}
+          <ul class="small mb-1 pl-3">{% for clue in row.discrepancy_clues %}<li>{{ clue }}</li>{% endfor %}</ul>
+          {% endif %}
           <p class="mb-0">{{ row.next_action }}</p>
         </article>
         {% endfor %}
@@ -297,8 +303,13 @@
           <div><dt>Calculated proceeds</dt><dd>{{ row.calculated_proceeds_display }}</dd></div>
           <div><dt>Calculated cost basis</dt><dd>{{ row.calculated_cost_basis_display }}</dd></div>
           <div><dt>Calculated gain/loss</dt><dd>{{ row.calculated_gain_loss_display }}</dd></div>
+          <div><dt>Filed gain/loss</dt><dd>{{ row.reported_gain_loss_display or 'Not recorded' }}</dd></div>
+          <div><dt>Difference</dt><dd>{{ row.difference_gain_loss_display or 'N/A' }}</dd></div>
           <div><dt>Filed comparison</dt><dd>{{ row.status }}</dd></div>
         </dl>
+        {% if row.discrepancy_clues %}
+        <ul class="small mb-1 pl-3">{% for clue in row.discrepancy_clues %}<li>{{ clue }}</li>{% endfor %}</ul>
+        {% endif %}
         <p>Calculated values come from imported transaction records. Filed values remain separate until confirmed from tax evidence.</p>
       </article>
       {% endfor %}

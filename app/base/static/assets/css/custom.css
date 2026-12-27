@@ -1736,7 +1736,7 @@
 .gainz-interview {
   margin: 0 auto;
   max-width: 1080px;
-  padding-bottom: 92px;
+  padding-bottom: 32px;
 }
 
 .gainz-interview-heading {
@@ -2360,15 +2360,14 @@
 
 .gainz-sticky-actions {
   align-items: center;
-  background: rgba(255, 255, 255, 0.97);
+  background: #fff;
   border-top: 1px solid #dbe3dc;
-  bottom: 0;
   display: flex;
   gap: 12px;
   justify-content: space-between;
   margin: 24px -24px -24px;
   padding: 15px 24px;
-  position: sticky;
+  position: static;
   z-index: 20;
 }
 

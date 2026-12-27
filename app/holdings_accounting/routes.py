@@ -404,10 +404,12 @@ def review_scope():
     if unknown:
         next_dest = str(request.form.get('next_stage') or '').strip().lower()
         if next_dest == 'gaps':
-            return redirect(url_for('export_blueprint.review_queue', guided=1))
+            return redirect(url_for('export_blueprint.review_queue', guided=1, holdings_unknown=1))
         if next_dest == 'results':
-            return redirect(url_for('results_blueprint.index', guided=1))
-        return redirect(url_for('tax_filing_review_blueprint.index', guided=1))
+            return redirect(url_for('results_blueprint.index', guided=1, holdings_unknown=1))
+        if get_missing_basis_review_rows(transactions):
+            return redirect(url_for('export_blueprint.review_queue', guided=1, holdings_unknown=1))
+        return redirect(url_for('tax_filing_review_blueprint.index', guided=1, holdings_unknown=1))
     return redirect(url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare'))
 
 

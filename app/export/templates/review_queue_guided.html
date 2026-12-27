@@ -11,6 +11,7 @@
 
 {% block content %}
 <section class="gainz-interview" aria-labelledby="gap-question">
+  {% if request.args.get('holdings_unknown') == '1' %}<div class="gainz-inline-success" role="status">Current holdings saved as unknown (not assumed zero). A retrieval task was recorded without inventing a balance.</div>{% endif %}
   {% if request.args.get('saved') == '1' %}<div class="gainz-inline-success" role="status" tabindex="-1" data-focus-on-load>Decision saved locally.{% if item %} Review the next question below.{% else %} All guided items now have a recorded outcome; draft limitations remain visible.{% endif %}</div>{% endif %}
   {% if request.args.get('saved') == '0' %}<div class="gainz-inline-error" role="alert" tabindex="-1" data-focus-on-load><strong>Decision not saved.</strong> Choose an option or click &ldquo;I don&rsquo;t know yet&rdquo; to save a retrieval task.</div>{% endif %}
   {% if request.args.get('lead_saved') == '1' %}<div class="gainz-inline-success" role="status">Evidence checklist status saved locally.</div>{% endif %}
