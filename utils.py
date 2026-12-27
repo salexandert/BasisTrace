@@ -337,16 +337,22 @@ def _tax_years_to_review(transactions, totals_by_year):
             years.add(int(year))
 
     for transaction in getattr(transactions, "transactions", []) or []:
-        if getattr(transaction, "trans_type", "") == "sell" and hasattr(transaction.time_stamp, "year"):
+        if getattr(transaction, "trans_type", "") in ("sell", "send", "receive") and hasattr(transaction.time_stamp, "year"):
             years.add(int(transaction.time_stamp.year))
 
     return sorted(years, reverse=True)
+
+
+SATOSHI_DUST_QTY = 1e-7
+SATOSHI_DUST_USD = 0.01
 
 
 def _year_sell_review_counts(transactions, year):
     sell_count = 0
     unlinked_sell_count = 0
     unlinked_quantity = 0.0
+    dust_sell_count = 0
+    dust_quantity = 0.0
 
     for transaction in getattr(transactions, "transactions", []) or []:
         if getattr(transaction, "trans_type", "") != "sell":
@@ -355,14 +361,31 @@ def _year_sell_review_counts(transactions, year):
             continue
 
         sell_count += 1
-        if getattr(transaction, "unlinked_quantity", 0) > 0.000000009:
+        unlinked = float(getattr(transaction, "unlinked_quantity", 0) or 0.0)
+        if unlinked <= 1e-12:
+            continue
+        qty = float(getattr(transaction, "quantity", 0) or 0.0)
+        try:
+            unlinked_net = (
+                abs(float(transaction.prorated_tax_usd(unlinked) or 0.0))
+                if hasattr(transaction, "prorated_tax_usd")
+                else abs(unlinked * float(getattr(transaction, "usd_spot", 0.0) or 0.0))
+            )
+        except (TypeError, ValueError):
+            unlinked_net = 0.0
+        if unlinked <= SATOSHI_DUST_QTY and unlinked_net < SATOSHI_DUST_USD:
+            dust_sell_count += 1
+            dust_quantity += unlinked
+        elif unlinked > 0.000000009:
             unlinked_sell_count += 1
-            unlinked_quantity += transaction.unlinked_quantity
+            unlinked_quantity += unlinked
 
     return {
         "sell_count": sell_count,
         "unlinked_sell_count": unlinked_sell_count,
         "unlinked_quantity": unlinked_quantity,
+        "dust_sell_count": dust_sell_count,
+        "dust_quantity": dust_quantity,
     }
 
 
@@ -396,12 +419,73 @@ def _record_has_confirmed_filed_totals(record):
     return _record_has_reported_totals(record) and tax_record_is_filed(record)
 
 
-def _tax_alignment_status(record, differences, sell_counts, tolerance):
+def _build_discrepancy_clues(transactions, year, differences, totals, record):
+    """Build local, read-only diagnostic clues explaining why calculated and filed totals may diverge."""
+    mismatched = [
+        (label, val)
+        for label, val in (differences or {}).items()
+        if val is not None and abs(val) > 2.0
+    ]
+    if not mismatched:
+        return []
+
+    clues = []
+    sold_assets = {
+        str(getattr(tx, "symbol", "") or "").upper()
+        for tx in getattr(transactions, "transactions", []) or []
+        if getattr(tx, "trans_type", "") == "sell"
+        and getattr(tx, "time_stamp", None) is not None
+        and int(tx.time_stamp.year) == int(year)
+    }
+    prior_sends = [
+        tx for tx in getattr(transactions, "transactions", []) or []
+        if getattr(tx, "trans_type", "") == "send"
+        and getattr(tx, "time_stamp", None) is not None
+        and int(tx.time_stamp.year) <= int(year)
+        and (not sold_assets or str(getattr(tx, "symbol", "") or "").upper() in sold_assets)
+    ]
+    if prior_sends:
+        send_assets = sorted({str(getattr(tx, "symbol", "") or "").upper() for tx in prior_sends if getattr(tx, "symbol", None)})
+        clues.append(
+            f"Unclassified withdrawals (Sends) remain unconsumed in universal FIFO: {len(prior_sends)} outgoing "
+            f"Send row{'s' if len(prior_sends) != 1 else ''} in or before {year} ({', '.join(send_assets)}) "
+            f"stayed unconsumed in BasisTrace's FIFO lot queue. That can leave older lots available for {year} sales "
+            "and shift both total gain/loss and the short-term vs. long-term split — check earlier Send rows with a CPA."
+        )
+
+    st_diff = differences.get("short-term gain/loss")
+    lt_diff = differences.get("long-term gain/loss")
+    if (st_diff is not None and abs(st_diff) > 2.0) or (lt_diff is not None and abs(lt_diff) > 2.0):
+        clues.append(
+            "Short-term vs. long-term split diverges: verify lot acquisition dates, universal vs. per-wallet pooling, "
+            "and whether the filed return used HIFO, LIFO, or Specific Identification instead of universal FIFO."
+        )
+    else:
+        clues.append(
+            "Universal vs. per-wallet pooling or alternative lot method: the filed return may have used per-wallet "
+            "tracking, HIFO, LIFO, or Specific Identification rather than universal FIFO."
+        )
+
+    totals_scope = str((record or {}).get("totals_scope") or "").lower()
+    if totals_scope != "crypto_only":
+        clues.append(
+            "Non-crypto Schedule D items: Schedule D totals frequently combine stocks, ETFs, or mutual funds alongside "
+            "crypto unless Form 8949 crypto rows are separated."
+        )
+
+    clues.append(
+        "Whole-dollar IRS rounding: $1–$2 per-line rounding differences are normal on IRS returns (treated separately from larger discrepancies)."
+    )
+    return clues
+
+
+def _tax_alignment_status(record, differences, sell_counts, tolerance, payment_confirmed=False):
     if record is None:
         return {
             "status": "Needs filed totals",
             "status_class": "status-needs-declared-holdings",
             "next_action": "Enter the totals reported for this year and record the payment reference or filing note.",
+            "is_rounded_match": False,
         }
 
     if _tax_record_needs_research(record):
@@ -409,6 +493,7 @@ def _tax_alignment_status(record, differences, sell_counts, tolerance):
             "status": "Needs research",
             "status_class": "status-needs-review",
             "next_action": "Review the evidence note for this year, then enter filed proceeds, cost basis, and gain/loss only when confirmed from official filing records.",
+            "is_rounded_match": False,
         }
 
     if not _record_has_confirmed_filed_totals(record):
@@ -416,6 +501,7 @@ def _tax_alignment_status(record, differences, sell_counts, tolerance):
             "status": "Needs filed totals",
             "status_class": "status-needs-declared-holdings",
             "next_action": "Enter filed proceeds, cost basis, and gain/loss from the official filing or mark the year as needs research.",
+            "is_rounded_match": False,
         }
 
     if sell_counts["unlinked_sell_count"] > 0:
@@ -423,31 +509,45 @@ def _tax_alignment_status(record, differences, sell_counts, tolerance):
             "status": "Needs basis review",
             "status_class": "status-unlinked-sales",
             "next_action": "Review or create basis links for sells in this year before relying on the comparison.",
+            "is_rounded_match": False,
         }
 
+    rounding_tolerance = max(float(tolerance), 2.0)
     mismatched_fields = [
         label
         for label, value in differences.items()
-        if value is not None and abs(value) > tolerance
+        if value is not None and abs(value) > rounding_tolerance
     ]
     if mismatched_fields:
         return {
             "status": "Needs review",
             "status_class": "status-needs-review",
             "next_action": "Compare BasisTrace totals with the filed return for: " + ", ".join(mismatched_fields) + ".",
+            "is_rounded_match": False,
         }
 
-    if record.get("tax_paid") is None:
+    is_rounded_match = any(
+        value is not None and 0.005 < abs(value) <= rounding_tolerance
+        for value in differences.values()
+    )
+
+    if record.get("tax_paid") is None and not payment_confirmed:
         return {
             "status": "Needs payment record",
             "status_class": "status-unlinked-sales",
-            "next_action": "Record the tax paid amount or explain why no separate crypto payment was due.",
+            "next_action": "Record the tax paid amount or confirm that no separate payment evidence applies.",
+            "is_rounded_match": is_rounded_match,
         }
 
     return {
         "status": "Aligned",
         "status_class": "status-verified",
-        "next_action": "Totals are within the comparison tolerance. Keep source records and filing/payment evidence with the audit packet.",
+        "next_action": (
+            "Rounded match (within $2.00 whole-dollar IRS rounding tolerance) — still have a CPA verify and keep official filing records."
+            if is_rounded_match
+            else "Looks consistent so far — still have a CPA verify. Keep source records and filing/payment evidence with the audit packet."
+        ),
+        "is_rounded_match": is_rounded_match,
     }
 
 
@@ -461,11 +561,13 @@ def _display_money_or_blank(value):
 def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
     totals_by_year = get_form_8949_totals_by_year(transactions)
     from app.services.input_integrity_service import input_integrity_issues
+    from app.services.tax_evidence_service import evidence_records_by_year, payment_confirmed_for_year
     records_by_year = {
         int(record["year"]): record
         for record in getattr(transactions, "tax_year_records", []) or []
         if record.get("year") is not None
     }
+    evidence_by_year, _ = evidence_records_by_year(transactions)
 
     rows = []
     for year in _tax_years_to_review(transactions, totals_by_year):
@@ -473,9 +575,16 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
         totals = totals_by_year.get(year, _empty_form_8949_totals())
         calculated = totals["total"]
         record = records_by_year.get(year)
+        year_evidence = evidence_by_year.get(year, [])
         confirmed_record = record if _record_has_confirmed_filed_totals(record) else None
         sell_counts = _year_sell_review_counts(transactions, year)
-        has_partial_support = sell_counts["unlinked_sell_count"] > 0 or sell_counts["unlinked_quantity"] > 1e-9
+        has_partial_support = sell_counts["unlinked_sell_count"] > 0 or sell_counts["unlinked_quantity"] > SATOSHI_DUST_QTY
+        payment_confirmed = payment_confirmed_for_year(year_evidence, record)
+        is_movement_only = (
+            sell_counts["sell_count"] == 0
+            and calculated["rows"] == 0
+            and record is None
+        )
         suppress_diff = reliability_failed or has_partial_support
         differences = {
             "proceeds": None if suppress_diff else _money_difference(calculated["proceeds"], confirmed_record.get("reported_proceeds") if confirmed_record else None),
@@ -492,6 +601,14 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
                     "Correct source interpretation, completeness, or valuation issues before "
                     "comparing BasisTrace calculations with filed totals."
                 ),
+                "is_rounded_match": False,
+            }
+        elif is_movement_only:
+            status = {
+                "status": "Movement review only",
+                "status_class": "status-needs-review",
+                "next_action": f"Review {year} movements and wallet/exchange statements; no supported sale is identified yet.",
+                "is_rounded_match": False,
             }
         elif _is_open_unfiled_tax_year(year, record):
             status = {
@@ -501,15 +618,33 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
                     f"{year}: continue reconciling current activity; filed totals are not required "
                     "until this tax year is filed."
                 ),
+                "is_rounded_match": False,
             }
         else:
-            status = _tax_alignment_status(record, differences, sell_counts, tolerance)
+            status = _tax_alignment_status(record, differences, sell_counts, tolerance, payment_confirmed=payment_confirmed)
+
+        discrepancy_clues = (
+            []
+            if suppress_diff or is_movement_only
+            else _build_discrepancy_clues(transactions, year, differences, totals, confirmed_record)
+        )
+        dust_note = (
+            f"Dust / rounding tolerance: {format_quantity(sell_counts['dust_quantity'])} unlinked across "
+            f"{sell_counts['dust_sell_count']} sell row{'s' if sell_counts['dust_sell_count'] != 1 else ''} (< $0.01)."
+            if sell_counts["dust_sell_count"] > 0
+            else ""
+        )
 
         rows.append({
             "year": year,
             "status": status["status"],
             "status_class": status["status_class"],
             "next_action": status["next_action"],
+            "is_rounded_match": bool(status.get("is_rounded_match")),
+            "rounding_note": "Rounded match (within $2.00 whole-dollar IRS rounding tolerance)" if status.get("is_rounded_match") else "",
+            "discrepancy_clues": discrepancy_clues,
+            "dust_note": dust_note,
+            "movements_only": is_movement_only,
             "calculated_rows": calculated["rows"],
             "sell_count": sell_counts["sell_count"],
             "unlinked_sell_count": sell_counts["unlinked_sell_count"],
@@ -535,7 +670,11 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
             "reported_proceeds_display": _display_money_or_blank(record.get("reported_proceeds") if record else None),
             "reported_cost_basis_display": _display_money_or_blank(record.get("reported_cost_basis") if record else None),
             "reported_gain_loss_display": _display_money_or_blank(record.get("reported_gain_loss") if record else None),
-            "tax_paid_display": _display_money_or_blank(record.get("tax_paid") if record else None),
+            "tax_paid_display": (
+                _display_money_or_blank(record.get("tax_paid"))
+                if record and record.get("tax_paid") is not None
+                else ("No separate payment applies" if payment_confirmed else "")
+            ),
             "difference_proceeds_display": _display_money_or_blank(differences["proceeds"]),
             "difference_cost_basis_display": _display_money_or_blank(differences["cost basis"]),
             "difference_gain_loss_display": _display_money_or_blank(differences["gain/loss"]),
@@ -546,7 +685,7 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
                 if has_partial_support
                 else ""
             ),
-            "payment_recorded": bool(record and record.get("tax_paid") is not None),
+            "payment_recorded": bool(payment_confirmed),
             "totals_scope": (record or {}).get('totals_scope') or 'Not confirmed: may include all capital assets',
             "short_term_comparison": {
                 'calculated': None if reliability_failed else totals['short']['gain_loss'],
@@ -564,7 +703,7 @@ def get_tax_filing_alignment_summary(transactions, tolerance=1.0):
     for row in rows:
         status_counts[row["status"]] = status_counts.get(row["status"], 0) + 1
 
-    nonblocking_statuses = {"Aligned", "Open tax year - filing not due"}
+    nonblocking_statuses = {"Aligned", "Open tax year - filing not due", "Movement review only"}
     if not rows:
         overall_status = "No years to review"
         overall_status_class = "status-verified"
@@ -1567,10 +1706,81 @@ def get_audit_readiness_summary(transactions):
         ),
     })
 
+    cpa_needed_categories = []
+    if missing_basis_rows or missing_source_files or input_reliability_rows or (
+        form_8949_totals["total"]["rows"] == 0 and any(row.get("num_sells", 0) > 0 for row in stats_rows)
+    ):
+        cpa_needed_categories.append({
+            "key": "missing_history_basis",
+            "title": "Missing transaction history / cost basis",
+            "explanation": (
+                "Without acquisition cost and date, BasisTrace cannot determine gain/loss or holding period "
+                "to check whether taxes paid were right."
+            ),
+            "count": len(missing_basis_rows) + len(missing_source_files) + len(input_reliability_rows),
+            "action_url": "/export/review_queue?guided=1",
+        })
+    if filed_total_records or tax_alignment["metrics"]["years_needing_review"] > 0:
+        cpa_needed_categories.append({
+            "key": "tax_reporting_discrepancy",
+            "title": "Potential tax-reporting or payment discrepancy",
+            "explanation": (
+                "Filed totals differ from BasisTrace's calculation, or full Form 8949, state returns, "
+                "or payment records still need verification."
+            ),
+            "count": max(len(filed_total_records), tax_alignment["metrics"]["years_needing_review"]),
+            "action_url": "/tax_filing_review/?guided=1",
+        })
+    if unresolved_warning_rows or economics_warning_rows or source_overlap_rows:
+        cpa_needed_categories.append({
+            "key": "unverified_transfers_events",
+            "title": "Unverified transfers or taxable events",
+            "explanation": (
+                "Outgoing sends, incoming deposits, rewards, or overlapping source exports need review "
+                "so transfers are not misread as sales or missed as income."
+            ),
+            "count": len(unresolved_warning_rows) + len(economics_warning_rows) + len(source_overlap_rows),
+            "action_url": "/import_transactions/?guided=1",
+        })
+    balance_ctx = get_review_balance_context(transactions)
+    if assets_needing_holdings or assets_with_mismatches or balance_ctx.get("balance_unverified"):
+        cpa_needed_categories.append({
+            "key": "unverified_holdings",
+            "title": "Unverified current holdings",
+            "explanation": (
+                "Ending balances are not yet confirmed against dated wallet or exchange statements."
+            ),
+            "count": max(len(assets_needing_holdings) + len(assets_with_mismatches), 1 if balance_ctx.get("balance_unverified") else 0),
+            "action_url": "/holdings_accounting/?guided=1&mode=declare",
+        })
+
+    if is_ready:
+        verdict_headline = "Looks consistent so far — still have a CPA verify."
+        verdict_detail = (
+            "Your imported transaction history, balances, and filed totals line up with no open gaps detected. "
+            "You should still have a CPA verify these results — mistakes, unimported accounts, or tax-rule nuances are always possible."
+        )
+        export_verdict_label = "Consistent — CPA verification recommended"
+    else:
+        verdict_headline = "CPA review needed — open items explain why"
+        verdict_detail = (
+            "BasisTrace found open categories that prevent confirming whether taxes paid match your history: "
+            + "; ".join(item["title"] for item in cpa_needed_categories)
+            + "."
+            if cpa_needed_categories
+            else summary_text
+        )
+        export_verdict_label = "Draft — CPA review needed"
+
     summary = {
         "status": status,
         "status_class": status_class,
         "is_ready": is_ready,
+        "verdict_is_consistent": is_ready,
+        "verdict_headline": verdict_headline,
+        "verdict_detail": verdict_detail,
+        "export_verdict_label": export_verdict_label,
+        "cpa_needed_categories": cpa_needed_categories,
         "summary": summary_text,
         "next_action": next_action,
         "primary_action": primary_action,

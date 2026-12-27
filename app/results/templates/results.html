@@ -41,22 +41,99 @@
   <div class="gainz-inline-note" role="status">Current-price estimation was skipped. BasisTrace will not label an old imported price as today's value.</div>
   {% endif %}
 
-  {% if not holdings_performance.has_holdings_declaration %}
+  {% if audit_readiness.verdict_is_consistent %}
+  <div class="gainz-inline-success" role="status" id="cpa-verdict-banner">
+    <strong>{{ audit_readiness.verdict_headline }}</strong>
+    <p class="mb-0 mt-1">{{ audit_readiness.verdict_detail }}</p>
+  </div>
+  {% elif audit_readiness.cpa_needed_categories %}
+  <div class="gainz-conservative-scenario" role="region" aria-label="Why a CPA is needed" id="cpa-verdict-banner">
+    <strong>{{ audit_readiness.verdict_headline }}</strong>
+    <ul class="mb-0 mt-2 pl-3">
+      {% for cat in audit_readiness.cpa_needed_categories %}
+      <li class="mb-1"><strong>{{ cat.title }}</strong>{% if cat.count %} ({{ cat.count }}){% endif %}: {{ cat.explanation }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if not holdings_performance.has_holdings_declaration and not has_unknown_holdings %}
   <div class="gainz-question-panel">
-    {% if guided_interview and guided_interview.facts.has_unknown_holdings %}
-    <h2>Current holdings recorded as unknown (not assumed zero)</h2>
-    <p>BasisTrace kept your current balances blank and created retrieval tasks. You can continue to Export to generate a draft packet with open questions, or return to Current Holdings whenever you have a dated balance.</p>
+    <h2>Current holdings are not available yet</h2>
+    <p>Return to Current Holdings and save the assets and quantities you hold now, or mark them as unknown to continue on a draft research path.</p>
+    <a class="btn btn-primary" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Enter current holdings</a>
+  </div>
+  {% elif not holdings_performance.has_holdings_declaration and has_unknown_holdings %}
+  <div class="gainz-question-panel">
+    <h2>Current holdings: Unknown — skipped (not assumed zero)</h2>
+    <p>BasisTrace kept your current balances blank and created retrieval tasks. Your calculation scope, year-by-year tax-match summary, supported gains, and CPA review categories remain available below.</p>
+    <div class="gainz-results-cards" aria-label="Results summary with unknown holdings">
+      <article>
+        <span>Current holdings valuation</span>
+        <strong>Unknown — skipped</strong>
+        <small>No zero balance assumed. Enter dated balances whenever available.</small>
+      </article>
+      <article>
+        <span>Calculation scope</span>
+        <strong>{{ audit_readiness.calculation_scope.status if audit_readiness.calculation_scope else 'Supported portion' }}</strong>
+        <small>{{ audit_readiness.calculation_scope.sales_missing_basis_count if audit_readiness.calculation_scope else 0 }} sale(s) lack complete acquisition support.</small>
+      </article>
+      <article>
+        <span>Calculated taxable activity</span>
+        {% if audit_readiness.input_reliability.calculated_totals_suppressed %}
+        <strong>Totals suppressed</strong>
+        <small>Correct blocking input-integrity issues before relying on calculated tax activity.</small>
+        {% else %}
+        <strong>{{ audit_readiness.metrics.form_8949_rows }} Form 8949 row{% if audit_readiness.metrics.form_8949_rows != 1 %}s{% endif %}</strong>
+        <small>{{ audit_readiness.metrics.form_8949_gain_loss }} supported gain/loss. This is not a filed total.</small>
+        {% endif %}
+      </article>
+      <article>
+        <span>Reconciliation status</span>
+        <strong>{{ audit_readiness.status }}</strong>
+        <small>{{ audit_readiness.summary }}</small>
+      </article>
+    </div>
+
+    <details class="gainz-interview-details" open>
+      <summary>Year-by-year calculated activity &amp; tax-match summary ({{ taxable_activity_rows|length }} year{% if taxable_activity_rows|length != 1 %}s{% endif %})</summary>
+      {% if taxable_activity_rows %}
+      <div class="gainz-tax-activity-list">
+        {% for row in taxable_activity_rows %}
+        <article>
+          <header><strong>{{ row.year }}</strong><span>{{ row.status }}{% if row.is_rounded_match %} (Rounded match){% endif %}</span></header>
+          <dl>
+            <div><dt>Calculated proceeds</dt><dd>{{ row.calculated_proceeds_display }}</dd></div>
+            <div><dt>Calculated cost basis</dt><dd>{{ row.calculated_cost_basis_display }}</dd></div>
+            <div><dt>Calculated gain/loss</dt><dd>{{ row.calculated_gain_loss_display }}</dd></div>
+            <div><dt>Filed gain/loss</dt><dd>{{ row.reported_gain_loss_display or 'Not recorded' }}</dd></div>
+          </dl>
+          {% if row.discrepancy_clues %}
+          <ul class="small mb-1 pl-3">{% for clue in row.discrepancy_clues %}<li>{{ clue }}</li>{% endfor %}</ul>
+          {% endif %}
+          <p class="mb-0">{{ row.next_action }}</p>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p>No calculated disposition rows are available yet.</p>
+      {% endif %}
+    </details>
+
+    <details class="gainz-interview-details">
+      <summary>How crypto gains compare to taxes paid (Schedule D vs. Form 1040)</summary>
+      <div class="gainz-details-body">
+        <p class="mb-2"><strong>Form 8949 / Schedule D capital gain or loss is not the same number as Form 1040 total tax paid.</strong></p>
+        <p class="mb-0">Your total federal tax paid depends on all income (such as W-2 wages or ordinary income), tax brackets, capital-gain rates, deductions, credits, payroll withholding, estimated payments, and state returns. Comparing your crypto gain/loss against Schedule D checks whether crypto disposals line up — a CPA is needed to confirm overall tax paid or whether an amendment applies.</p>
+      </div>
+    </details>
+
     <form method="POST" action="{{ url_for('results_blueprint.continue_to_export') }}">
       <div class="gainz-sticky-actions">
         <a class="btn btn-link" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Enter current holdings</a>
         <button class="btn btn-primary" type="submit">Continue to Export (Draft)</button>
       </div>
     </form>
-    {% else %}
-    <h2>Current holdings are not available yet</h2>
-    <p>Return to Current Holdings and save the assets and quantities you hold now, or mark them as unknown to continue on a draft research path.</p>
-    <a class="btn btn-primary" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Enter current holdings</a>
-    {% endif %}
   </div>
   {% elif not holdings_performance.has_declared_holdings %}
   <div class="gainz-question-panel">
@@ -66,9 +143,34 @@
       <div><dt>Value of declared balance</dt><dd>$0.00</dd></div>
       <div><dt>Supported remaining cost</dt><dd>$0.00</dd></div>
       <div><dt>Calculated taxable activity</dt><dd>{{ audit_readiness.metrics.form_8949_rows }} Form 8949 row{% if audit_readiness.metrics.form_8949_rows != 1 %}s{% endif %}</dd></div>
-      <div><dt>Reconciliation status</dt><dd>{{ audit_readiness.status }}</dd></div>
+      <div><dt>Reconciliation status</dt><dd>{{ audit_readiness.export_verdict_label if audit_readiness.verdict_is_consistent else audit_readiness.status }}</dd></div>
     </dl>
     {% if audit_readiness.calculation_scope.sales_missing_basis_count %}<p class="gainz-inline-note">Only the supported portion of sales is included in calculated activity. {{ audit_readiness.calculation_scope.sales_missing_basis_count }} sale transaction{% if audit_readiness.calculation_scope.sales_missing_basis_count != 1 %}s{% endif %} still lack complete acquisition support.</p>{% endif %}
+    {% if taxable_activity_rows %}
+    <details class="gainz-interview-details" open>
+      <summary>Year-by-year tax-match summary ({{ taxable_activity_rows|length }} year{% if taxable_activity_rows|length != 1 %}s{% endif %})</summary>
+      <div class="gainz-tax-activity-list">
+        {% for row in taxable_activity_rows %}
+        <article>
+          <header><strong>{{ row.year }}</strong><span>{{ row.status }}{% if row.is_rounded_match %} (Rounded match){% endif %}</span></header>
+          <dl>
+            <div><dt>Calculated gain/loss</dt><dd>{{ row.calculated_gain_loss_display }}</dd></div>
+            <div><dt>Filed gain/loss</dt><dd>{{ row.reported_gain_loss_display or 'Not recorded' }}</dd></div>
+            <div><dt>Difference</dt><dd>{{ row.difference_gain_loss_display or 'N/A' }}</dd></div>
+          </dl>
+          <p class="mb-0">{{ row.next_action }}</p>
+        </article>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
+    <details class="gainz-interview-details">
+      <summary>How crypto gains compare to taxes paid (Schedule D vs. Form 1040)</summary>
+      <div class="gainz-details-body">
+        <p class="mb-2"><strong>Form 8949 / Schedule D capital gain or loss is not the same number as Form 1040 total tax paid.</strong></p>
+        <p class="mb-0">Total federal tax paid combines all income (W-2/ordinary income, capital gains), tax brackets, deductions, credits, withholding, and separate state returns. Even when crypto totals line up cleanly, always have a CPA verify your overall filing.</p>
+      </div>
+    </details>
     <form method="POST" action="{{ url_for('results_blueprint.continue_to_export') }}">
       <div class="gainz-sticky-actions">
         <a class="btn btn-link" href="{{ url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare') }}">Edit current holdings</a>
@@ -236,6 +338,14 @@
   <div class="gainz-distinction-note">
     <strong>Keep these numbers separate:</strong> filed totals come from confirmed tax evidence; current holdings performance is an unrealized estimate; conservative scenarios show the effect of unsupported basis assumptions.
   </div>
+
+  <details class="gainz-interview-details">
+    <summary>How crypto gains compare to taxes paid (Schedule D vs. Form 1040)</summary>
+    <div class="gainz-details-body">
+      <p class="mb-2"><strong>Form 8949 / Schedule D capital gain or loss is not the same number as Form 1040 total tax paid.</strong></p>
+      <p class="mb-0">Total tax paid reflects all income (W-2 wages, ordinary income, capital gains), tax brackets, deductions, credits, withholding, estimated payments, and state returns. Checking crypto totals against Schedule D tests whether your disposal history aligns; a CPA should always verify the full return.</p>
+    </div>
+  </details>
 
   <form method="POST" action="{{ url_for('results_blueprint.continue_to_export') }}">
     <div class="gainz-sticky-actions">

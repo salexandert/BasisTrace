@@ -67,7 +67,8 @@ class ImportService:
         self._retain_source(file_storage, file_path)
         analysis = self.analyze_import_file(file_path)
         if analysis.get("detected_format") in {"coinbase_raw", "ledger_live"}:
-            return self._native_preview_required_result(file_path, analysis)
+            overlap = self._detect_precommit_overlap(file_path, analysis, transactions)
+            return self._native_preview_required_result(file_path, analysis, overlap_warning=overlap)
         propose_layout(transactions, analysis)
         if analysis.get('reused_layout'):
             return self._mapping_required_result(file_path, analysis, "Check the column choices from this case before importing.")
@@ -90,6 +91,20 @@ class ImportService:
                     "USD spot price or total USD value column. Map a USD value column "
                     "before importing."
                 ),
+            )
+
+        overlap, preview_summary = self._detect_precommit_overlap(
+            file_path, analysis, transactions, return_preview=True
+        )
+        if overlap:
+            enriched_analysis = dict(analysis)
+            if preview_summary and not enriched_analysis.get("import_preview"):
+                enriched_analysis["import_preview"] = preview_summary
+            return self._native_preview_required_result(
+                file_path,
+                enriched_analysis,
+                overlap_warning=overlap,
+                standard_preview=True,
             )
 
         result = self._transactional_import(
@@ -186,15 +201,23 @@ class ImportService:
         if _file_sha256(source_path) != payload.get("source_sha256"):
             payload_path.unlink(missing_ok=True)
             raise ValueError("The source CSV changed after preview. Upload and review it again.")
-        result = self._transactional_import(
-            str(source_path),
-            transactions,
-            header_row=payload.get("header_row", 1),
-            data_start_row=payload.get("data_start_row", 2),
-            prepared_rows=payload.get("rows") or [],
-            prepared_format=payload.get("detected_format"),
-            expected_output_rows=payload.get("expected_output_rows"),
-        )
+        if payload.get("is_standard_overlap_preview"):
+            result = self._transactional_import(
+                str(source_path),
+                transactions,
+                header_row=payload.get("header_row", 1),
+                data_start_row=payload.get("data_start_row", 2),
+            )
+        else:
+            result = self._transactional_import(
+                str(source_path),
+                transactions,
+                header_row=payload.get("header_row", 1),
+                data_start_row=payload.get("data_start_row", 2),
+                prepared_rows=payload.get("rows") or [],
+                prepared_format=payload.get("detected_format"),
+                expected_output_rows=payload.get("expected_output_rows"),
+            )
         payload_path.unlink(missing_ok=True)
         return result
 
@@ -305,9 +328,136 @@ class ImportService:
             "mapping": analysis,
         }
 
-    def _native_preview_required_result(self, file_path, analysis):
-        payload_path = self._write_native_payload(file_path, analysis)
-        return {
+    def _detect_precommit_overlap(self, file_path, analysis, transactions, return_preview=False):
+        from collections import Counter
+        from app.services.folder_import_service import (
+            _assets_overlap,
+            _event_multiset_key,
+            _exchange_family,
+            _existing_source_profiles,
+            _ranges_overlap,
+        )
+        from date_parsing import parse_gainz_datetime
+
+        profiles = _existing_source_profiles(transactions)
+        if not profiles:
+            return (None, None) if return_preview else None
+
+        fmt = str(analysis.get("detected_format") or "").strip().lower()
+        family = _exchange_family(fmt)
+        if not family:
+            return (None, None) if return_preview else None
+
+        same_family_profiles = [
+            p for p in profiles
+            if p["family"] == family and Path(p["source"]).name.lower() != Path(str(file_path)).name.lower()
+        ]
+        if not same_family_profiles:
+            return (None, None) if return_preview else None
+
+        candidate_dates = []
+        candidate_assets = set()
+        candidate_keys = Counter()
+        preview_summary = None
+
+        normalized_rows = analysis.get("_normalized_rows")
+        if normalized_rows:
+            for row in normalized_rows:
+                sym = str(row.get("symbol") or "").strip().upper()
+                if sym:
+                    candidate_assets.add(sym)
+                raw_ts = row.get("time_stamp")
+                try:
+                    ts = raw_ts if hasattr(raw_ts, "date") else parse_gainz_datetime(str(raw_ts or ""))
+                except Exception:
+                    ts = None
+                if ts is not None:
+                    candidate_dates.append(ts.date())
+                    key = _event_multiset_key(ts, sym, row.get("quantity", 0))
+                    if key is not None:
+                        candidate_keys[key] += 1
+        else:
+            staged = copy.copy(transactions)
+            staged.transactions = []
+            staged.import_warnings = []
+            staged.import_warning_reviews = []
+            staged.import_receipts = []
+            staged.last_import_result = {}
+            staged.save = lambda description=None: None
+            try:
+                imported_count, skipped_count = import_transactions(
+                    str(file_path),
+                    staged,
+                    header_row=analysis.get("header_row", 1),
+                    data_start_row=analysis.get("data_start_row"),
+                )
+            except Exception:
+                return (None, None) if return_preview else None
+            type_counts = Counter()
+            qty_totals = {}
+            for tx in staged.transactions:
+                sym = str(getattr(tx, "symbol", "") or "").strip().upper()
+                ttype = str(getattr(tx, "trans_type", "") or "").strip().capitalize()
+                if sym:
+                    candidate_assets.add(sym)
+                if ttype:
+                    type_counts[ttype] += 1
+                qty_key = f"{sym}:{ttype}"
+                qty_totals[qty_key] = round(qty_totals.get(qty_key, 0.0) + float(getattr(tx, "quantity", 0.0) or 0.0), 8)
+                ts = getattr(tx, "time_stamp", None)
+                if ts is not None:
+                    candidate_dates.append(ts.date())
+                    key = _event_multiset_key(ts, sym, getattr(tx, "quantity", 0))
+                    if key is not None:
+                        candidate_keys[key] += 1
+            preview_summary = {
+                "source_format": fmt,
+                "source_rows": imported_count + skipped_count,
+                "skipped_source_rows": skipped_count,
+                "output_rows": imported_count,
+                "row_counts_by_type": dict(type_counts),
+                "quantity_totals_by_asset_and_type": qty_totals,
+                "warning_count": len(staged.import_warnings),
+            }
+
+        if not candidate_dates:
+            return (None, preview_summary) if return_preview else None
+
+        bounds = (min(candidate_dates), max(candidate_dates))
+        match = next(
+            (
+                p for p in same_family_profiles
+                if _ranges_overlap(bounds, p["bounds"]) and _assets_overlap(candidate_assets, p.get("assets"))
+            ),
+            None,
+        )
+        if match is None:
+            return (None, preview_summary) if return_preview else None
+
+        coincidences = sum(min(count, match["keys"].get(k, 0)) for k, count in candidate_keys.items())
+        overlap_info = {
+            "existing_label": match["label"],
+            "candidate_label": Path(str(file_path)).name,
+            "candidate_coverage": f"{bounds[0].isoformat()} to {bounds[1].isoformat()}",
+            "existing_coverage": f"{match['bounds'][0].isoformat()} to {match['bounds'][1].isoformat()}",
+            "candidate_coincidences": coincidences,
+            "message": (
+                f"Possible overlap with already-imported {match['label']} "
+                f"({match['bounds'][0].isoformat()} to {match['bounds'][1].isoformat()}). "
+                + (f"Found {coincidences} candidate timing/asset/quantity coincidence(s). " if coincidences else "")
+                + "Importing overlapping exports from the same exchange can double-count transactions. "
+                "Review carefully before confirming, or click Cancel to leave your active revision unchanged."
+            ),
+        }
+        return (overlap_info, preview_summary) if return_preview else overlap_info
+
+    def _native_preview_required_result(self, file_path, analysis, overlap_warning=None, standard_preview=False):
+        payload_path = self._write_native_payload(
+            file_path,
+            analysis,
+            is_standard_overlap_preview=standard_preview,
+        )
+        result = {
             "file_path": file_path,
             "imported_count": 0,
             "skipped_count": 0,
@@ -319,18 +469,22 @@ class ImportService:
             "import_preview": analysis.get("import_preview", {}),
             "_prepared_payload_path": str(payload_path),
         }
+        if overlap_warning:
+            result["overlap_warning"] = overlap_warning
+        return result
 
-    def _write_native_payload(self, file_path, analysis):
+    def _write_native_payload(self, file_path, analysis, is_standard_overlap_preview=False):
         os.makedirs(self.upload_folder, exist_ok=True)
         payload_path = Path(self.upload_folder) / f".gainz-import-preview-{uuid.uuid4().hex}.json"
         payload = {
             "source_path": str(Path(file_path).resolve()),
-            "source_sha256": analysis.get("_source_sha256"),
+            "source_sha256": analysis.get("_source_sha256") or _file_sha256(file_path),
             "detected_format": analysis.get("detected_format"),
             "header_row": analysis.get("header_row", 1),
             "data_start_row": analysis.get("data_start_row", 2),
             "expected_output_rows": (analysis.get("import_preview") or {}).get("output_rows", 0),
             "rows": analysis.get("_normalized_rows") or [],
+            "is_standard_overlap_preview": bool(is_standard_overlap_preview),
         }
         payload_path.write_text(
             json.dumps(payload, ensure_ascii=True, default=str, allow_nan=False),

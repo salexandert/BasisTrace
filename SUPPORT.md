@@ -66,6 +66,19 @@ Use the **Bug Report** issue template for app crashes, confusing workflow states
 
 For packaged app issues, include whether the launcher window opened, whether `http://127.0.0.1:5000/healthz` responded, and whether another app was already using port 5000.
 
+## My Filed Return Doesn't Match BasisTrace's Calculation — Why?
+
+A numeric difference between BasisTrace's calculated Form 8949-style totals and a filed IRS Schedule D or tax-software summary is an **investigation target, not automatic proof of unpaid tax or an error**. Before filing a support issue (and **never** paste real tax returns, IRS transcripts, or real dollar totals into GitHub), check these four common local causes:
+
+1. **Unclassified withdrawals (`Send` rows) shifting the FIFO lot queue:** BasisTrace intentionally refuses to guess whether an outgoing `Send` was a sale or a self-transfer, so those coins remain unconsumed in universal FIFO. For example, in a synthetic case where a user bought `0.20 BTC` in early 2023 at `$20,000/BTC`, withdrew `0.10 BTC` later in 2023 (unclassified), bought `0.10 BTC` in late 2024 at `$60,000/BTC`, and sold `0.10 BTC` in 2025 at `$80,000/BTC`, BasisTrace matches the older 2023 lot (`$6,000` long-term gain), whereas a prior return that treated the earlier withdrawal differently might match the 2024 lot (`$2,000` short-term gain).
+2. **Universal FIFO vs. per-wallet pooling or HIFO/LIFO/Specific ID:** Your filed return may have tracked cost basis per wallet/exchange or used Highest-In First-Out (HIFO) or Specific Identification rather than BasisTrace's universal FIFO.
+3. **Schedule D vs. Form 1040 total tax paid (and non-crypto assets):** Schedule D often combines stocks, ETFs, and crypto, and Form 1040 total tax paid reflects all income (W-2 wages, brackets, withholding, credits, and state returns) — not crypto gain/loss alone.
+4. **Whole-dollar IRS rounding:** Differences of `$1–$2` per line are normal on whole-dollar IRS filings (`Rounded match` in BasisTrace).
+
+If everything lines up with no open gaps, BasisTrace reports **"Looks consistent so far — still have a CPA verify."** Always verify with a qualified tax professional before amending or relying on any calculation.
+
+If you believe BasisTrace misparsed a file format (such as an exchange CSV, Form 1099-DA, or filed-gain summary CSV), open a **Parser or CSV Support Request** using **only 2–5 synthetic fake rows** — never attach real tax filings or transcripts.
+
 ## Security Or Privacy Concerns
 
 Do not open a public issue with sensitive details. Use GitHub private vulnerability reporting if available for this repository, or contact the maintainer through a private channel first.

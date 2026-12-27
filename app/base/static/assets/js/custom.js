@@ -241,13 +241,32 @@ function gainzRenderNativeImportPreview(result, fileName) {
     panel.data("preview-id", result.preview_id);
     $("#add-source-return").hide();
     var sourceFormat = result.detected_format || preview.source_format || "native";
-    var sourceLabel = sourceFormat === "ledger_live" ? "Ledger Live" : "Official Coinbase Raw";
-    $("#native_import_preview_heading").text("Review " + sourceLabel + " Import");
-    $("#native_import_preview_explanation").text(
-        sourceFormat === "ledger_live"
-            ? "BasisTrace recognized Ledger Live wallet movements. Review IN/OUT directions, asset quantities, and crypto-denominated network fees before importing. No USD value is inferred."
-            : "BasisTrace recognized Coinbase's dual-leg raw schema. Review how acquired and disposed legs will be split before importing."
+    var formatLabels = {
+        "ledger_live": "Ledger Live",
+        "coinbase_raw": "Official Coinbase Raw",
+        "coinbase": "Coinbase CSV",
+        "cashapp": "Cash App CSV",
+        "gdax": "GDAX / Coinbase Pro CSV"
+    };
+    var sourceLabel = formatLabels[sourceFormat] || "CSV";
+    var overlap = result.overlap_warning || null;
+    $("#native_import_preview_heading").text(
+        overlap ? ("Overlap Check Before Importing " + sourceLabel) : ("Review " + sourceLabel + " Import")
     );
+    $("#native_import_preview_explanation").text(
+        overlap
+            ? overlap.message
+            : (sourceFormat === "ledger_live"
+                ? "BasisTrace recognized Ledger Live wallet movements. Review IN/OUT directions, asset quantities, and crypto-denominated network fees before importing. No USD value is inferred."
+                : "BasisTrace recognized Coinbase's dual-leg raw schema. Review how acquired and disposed legs will be split before importing.")
+    );
+    $("#native_import_overlap_alert").remove();
+    if (overlap) {
+        $('<div id="native_import_overlap_alert" class="alert alert-warning mt-2" role="alert"></div>')
+            .append($("<strong></strong>").text("Pre-commit overlap warning: "))
+            .append(document.createTextNode(overlap.message))
+            .insertAfter("#native_import_preview_explanation");
+    }
     var summary = $("#native_import_preview_summary").empty();
     var typeCounts = preview.row_counts_by_type || {};
     var classification = ["Buy", "Sell", "Send", "Receive"].map(function(type) {
@@ -1449,8 +1468,10 @@ function gainzCollectColumnMapping() {
 if (window.Dropzone) {
     Dropzone.options.uploadCsvForm = {
         maxFilesize: 20,
+        parallelUploads: 1,
         acceptedFiles: ".csv",
-        dictDefaultMessage: "Click or drop files here to upload",
+        dictDefaultMessage: "Click or drop CSV files here to upload",
+        dictInvalidFileType: "Non-CSV files (PDFs, Excel workbooks, or images) cannot be imported as transaction histories. Upload tax returns, transcripts, or 1099-DA forms under Stage 4 (Tax Evidence) instead.",
         previewTemplate: [
             '<div class="dz-preview dz-file-preview gainz-upload-preview">',
             '  <div class="dz-details">',
@@ -1498,14 +1519,22 @@ if (window.Dropzone) {
             });
 
             this.on("error", function (file, response) {
-                var message = "Import failed for " + (file.name || "uploaded file") + ".";
-                if (response) {
-                    message += " " + (response.error || String(response));
+                var fileName = (file && file.name) || "uploaded file";
+                var lowerName = fileName.toLowerCase();
+                var isNonCsv = lowerName.indexOf(".") !== -1 && lowerName.slice(-4) !== ".csv";
+                var message;
+                if (isNonCsv) {
+                    message = fileName + " was skipped because it is not a CSV transaction file. Upload tax returns, IRS transcripts, or workbooks under Stage 4 (Tax Evidence) instead.";
+                } else {
+                    message = "Import failed for " + fileName + ".";
+                    if (response) {
+                        message += " " + (response.error || String(response));
+                    }
                 }
 
                 $("#import_upload_result")
                     .removeClass("alert-info")
-                    .addClass("alert-danger")
+                    .addClass(isNonCsv ? "alert-warning" : "alert-danger")
                     .text(message)
                     .show();
                 $("#import_selected_file_status").text("");
@@ -5190,7 +5219,18 @@ $(document).ready(function() {
             return;
         }
         button.prop('disabled', true);
-        $('#export_button_text').removeClass('text-danger').text('Generating audit packet (preparing reports, status memos, and manifest)...');
+        var stageMessages = [
+            'Step 1/4: Preparing Form 8949 reports and holdings reconciliation...',
+            'Step 2/4: Building Excel workbook and review memos...',
+            'Step 3/4: Writing manifests and SHA-256 checksums...',
+            'Step 4/4: Finalizing local packet folder...'
+        ];
+        var stageIndex = 0;
+        $('#export_button_text').removeClass('text-danger').text(stageMessages[0]);
+        var stageTimer = window.setInterval(function () {
+            stageIndex = Math.min(stageIndex + 1, stageMessages.length - 1);
+            $('#export_button_text').text(stageMessages[stageIndex]);
+        }, 4500);
         $.ajax({
             type: "POST",
             url: "/export/audit_packet",
@@ -5198,6 +5238,7 @@ $(document).ready(function() {
             dataType: "json",
             contentType: 'application/json',
             success: function (data) {
+                window.clearInterval(stageTimer);
                 var outputPath = exportResponsePath(data);
                 $('#export_button_text').text("Audit packet saved to " + outputPath);
                 if (data && data.success_url) {
@@ -5208,6 +5249,7 @@ $(document).ready(function() {
                 }
             },
             error: function (xhr) {
+                window.clearInterval(stageTimer);
                 var message = "Audit packet failed. Check the readiness blockers, output folder, and app log, then try again.";
                 if (xhr.responseJSON && xhr.responseJSON.message) {
                     message = xhr.responseJSON.message;

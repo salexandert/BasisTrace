@@ -97,6 +97,11 @@ Start with your immediate problem below, or search the full library. Reading tim
     <p>Step-by-step: <a href="https://github.com/salexandert/BasisTrace/wiki/Using-BasisTrace-From-Import-To-Audit-Packet#5-follow-next-action-and-declare-holdings" rel="noopener noreferrer">Enter a dated balance or record unknown holdings (GitHub Wiki)</a></p>
   </div>
 
+  <div class="paired-guide" data-guide-item data-categories="cpa" data-keywords="taxes paid match my return did I pay the right tax IRS transcript 1099-DA looks good when do I need a CPA FIFO lot drift">
+    <h3>Filed-return mismatches &amp; verifying taxes paid <span class="effort-tag">4 min read</span></h3>
+    <p>Overview: <a href="{{ '/guides/filed-return-mismatch-troubleshooting/' | relative_url }}">Why BasisTrace can disagree with a prior filing, Schedule D vs. Form 1040, and when things look consistent (still verify with a CPA)</a></p>
+  </div>
+
   <div class="paired-guide" data-guide-item data-categories="cpa" data-keywords="form 8949 audit packet cpa checklist draft packet readiness review not ready sample packet">
     <h3>CPA audit packet &amp; intake checklist <span class="effort-tag">5 min read</span></h3>
     <p>Overview: <a href="{{ '/guides/crypto-form-8949-audit-packet/' | relative_url }}">What goes into a BasisTrace Form 8949 audit packet</a> &middot; <a href="{{ '/guides/sample-crypto-audit-packet/' | relative_url }}">Explore the synthetic sample packet</a></p>

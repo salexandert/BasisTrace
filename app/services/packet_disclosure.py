@@ -97,9 +97,24 @@ REQUESTS = {
 }
 
 
-def questions_text(open_rows, assumptions):
+def questions_text(open_rows, assumptions, is_ready=False):
     counts = Counter(REQUESTS.get(row["blocker_type"], "What other records are needed to complete review?")
                      for row in open_rows)
+    if is_ready and not open_rows:
+        lines = [
+            "# BasisTrace | Questions only | Consistent — CPA verification recommended",
+            "",
+            "Looks consistent so far — still have a CPA verify.",
+            "Your imported transaction history, balances, and filed totals line up with no open gaps detected. "
+            "You should still have a CPA verify these results — mistakes, unimported accounts, or tax-rule nuances are always possible.",
+            "Only counts and general summary lines are included. No workbook, transactions, notes or source files. Nothing was sent.",
+            f"Open items: 0. Material inputs or assumptions in the local case: {len(assumptions)}.",
+            "",
+            "## Records to review",
+            "",
+            "- No open discrepancy or missing-record requests detected. Please verify overall completeness and state/federal filing details with a CPA.",
+        ]
+        return "\n".join(lines) + "\n"
     lines = ["# BasisTrace | Questions only | DRAFT", "",
              "Intake questions for review, not a filing result. Nothing was sent.",
              "Only counts and general requests are included. No workbook, transactions, notes or source files.",
@@ -107,5 +122,5 @@ def questions_text(open_rows, assumptions):
              "", "## Records to review", ""]
     lines.extend(f"- {request} ({count})" for request, count in counts.most_common())
     if not counts:
-        lines.append("No open requests recorded. This does not establish filing readiness.")
+        lines.append("No open requests recorded. Still have a CPA verify — this does not guarantee filing accuracy.")
     return "\n".join(lines) + "\n"

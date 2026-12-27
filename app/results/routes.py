@@ -8,7 +8,7 @@ from app.services.holdings_performance_service import (
     fetch_coinbase_usd_prices,
     get_holdings_performance_summary,
 )
-from utils import get_audit_readiness_summary, get_tax_filing_alignment_summary
+from utils import get_audit_readiness_summary, get_review_balance_context, get_tax_filing_alignment_summary
 
 from . import blueprint
 
@@ -51,9 +51,16 @@ def index():
     )
     audit_readiness = get_audit_readiness_summary(transactions)
     tax_alignment = get_tax_filing_alignment_summary(transactions)
+    balance_context = get_review_balance_context(transactions)
+    has_unknown_holdings = bool(
+        balance_context.get("balance_unverified")
+        or session.get("gainz_research_mode")
+    )
     taxable_activity_rows = [
         row for row in tax_alignment.get("rows", [])
-        if int(row.get("sell_count") or 0) > 0 or int(row.get("calculated_rows") or 0) > 0
+        if int(row.get("sell_count") or 0) > 0
+        or int(row.get("calculated_rows") or 0) > 0
+        or row.get("movements_only")
     ]
     gap_summary = {
         "missing_basis": audit_readiness["metrics"].get("missing_basis_rows", 0),
@@ -78,6 +85,7 @@ def index():
         audit_readiness=audit_readiness,
         tax_alignment=tax_alignment,
         taxable_activity_rows=taxable_activity_rows,
+        has_unknown_holdings=has_unknown_holdings,
         gap_summary=gap_summary,
         question=request.args.get("question") or default_question,
         price_status=request.args.get("price_status"),

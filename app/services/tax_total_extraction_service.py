@@ -18,9 +18,28 @@ from utils import currency
 
 MAX_TEXT_ROWS = 250
 MAX_PDF_PAGES = 20
+MAX_RETURN_PDF_PAGES = 80
+MAX_RETURN_TEXT_ROWS = 2500
 MAX_PDF_BYTES = 32 * 1024 * 1024
 MAX_WORKBOOK_ROWS = 250
 MAX_WORKBOOK_SHEETS = 8
+
+TARGETED_TAX_FORM_RE = re.compile(
+    r"\b(?:form\s*1040|schedule\s+d|form\s*8949|form\s*1099[- ]?da|record\s+of\s+account|wage\s+and\s+income\s+transcript)\b",
+    re.IGNORECASE,
+)
+FORM_1099_DA_RE = re.compile(r"\b(?:form\s*)?1099[- ]?da\b|digital\s+asset\s+proceeds", re.IGNORECASE)
+NONCOVERED_RE = re.compile(r"\b(?:noncovered|non-covered|basis\s+(?:is\s+)?not\s+reported|not\s+reported\s+to\s+the\s+irs)\b", re.IGNORECASE)
+BOX_PROCEEDS_RE = re.compile(
+    r"(?:box\s*1f\b[^:\n]*|gross\s+proceeds|total\s+proceeds|proceeds)\s*[:\-]?\s*"
+    r"(\(?-?\$?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?\)?)",
+    re.IGNORECASE,
+)
+BOX_BASIS_RE = re.compile(
+    r"(?:box\s*1g\b[^:\n]*|cost\s+or\s+other\s+basis|cost\s+basis|total\s+cost\s+basis)\s*[:\-]?\s*"
+    r"(\(?-?\$?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?\)?)",
+    re.IGNORECASE,
+)
 
 MONEY_RE = re.compile(r"-?\$?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2})?")
 PDF_YEAR_RE = re.compile(r"(?:tax|filing|reporting) year\s*:?\s*(20\d{2})", re.IGNORECASE)
@@ -59,6 +78,31 @@ FIELD_KEYWORDS = {
         "net gain",
         "net loss",
         "gain loss",
+        "total gain",
+        "total gain/loss",
+        "total",
+        "realized gain",
+        "realized gain/loss",
+    ),
+    "reported_short_gain_loss": (
+        "short-term",
+        "short term",
+        "short-term gain",
+        "short term gain",
+        "short-term gain/loss",
+        "short term gain/loss",
+        "st gain",
+        "st gain/loss",
+    ),
+    "reported_long_gain_loss": (
+        "long-term",
+        "long term",
+        "long-term gain",
+        "long term gain",
+        "long-term gain/loss",
+        "long term gain/loss",
+        "lt gain",
+        "lt gain/loss",
     ),
     "tax_paid": (
         "tax paid",
@@ -68,7 +112,7 @@ FIELD_KEYWORDS = {
 }
 
 HIGH_CONFIDENCE_TYPES = {"filed_return", "form_8949", "schedule_d", "crypto_workbook"}
-REVIEWABLE_TOTAL_TYPES = set(HIGH_CONFIDENCE_TYPES)
+REVIEWABLE_TOTAL_TYPES = set(HIGH_CONFIDENCE_TYPES) | {"broker_form"}
 GENERATED_OUTPUT_TERMS = {
     "audit packet",
     "cpa handoff",
@@ -95,11 +139,16 @@ def _empty_candidate(record):
         "reported_proceeds": None,
         "reported_cost_basis": None,
         "reported_gain_loss": None,
+        "reported_short_gain_loss": None,
+        "reported_long_gain_loss": None,
         "tax_paid": None,
         "reported_proceeds_display": "",
         "reported_cost_basis_display": "",
         "reported_gain_loss_display": "",
+        "reported_short_gain_loss_display": "",
+        "reported_long_gain_loss_display": "",
         "tax_paid_display": "",
+        "summary_not_tax_paid_warning": "",
         "confidence": "Low",
         "confidence_class": "status-needs-review",
         "notes": "",
@@ -175,10 +224,16 @@ def _allowed_fields_for_candidate(candidate):
     evidence_type = str(candidate.get("evidence_type") or "other")
     if evidence_type == "payment_receipt":
         return {"tax_paid"}
-    if evidence_type == 'account_transcript':
+    if evidence_type in {"account_transcript", "wage_income_transcript"}:
         return set()
     if evidence_type in REVIEWABLE_TOTAL_TYPES:
-        return {"reported_proceeds", "reported_cost_basis", "reported_gain_loss"}
+        return {
+            "reported_proceeds",
+            "reported_cost_basis",
+            "reported_gain_loss",
+            "reported_short_gain_loss",
+            "reported_long_gain_loss",
+        }
     return set()
 
 
@@ -255,7 +310,7 @@ def _read_xlsx_sheets(path):
     return sheets
 
 
-def _read_pdf_pages(path):
+def _read_pdf_pages(path, evidence_type=None):
     reader_class = None
     try:
         from pypdf import PdfReader  # type: ignore
@@ -271,7 +326,12 @@ def _read_pdf_pages(path):
 
     pages = []
     blank_pages = False
-    remaining_lines = MAX_TEXT_ROWS
+    allow_extended = str(evidence_type or "") in {
+        "filed_return",
+        "broker_form",
+        "account_transcript",
+        "wage_income_transcript",
+    }
     try:
         with (nullcontext(path) if hasattr(path, 'read') else Path(path).open('rb')) as stream:
             if stream.seek(0, os.SEEK_END) > MAX_PDF_BYTES:
@@ -279,10 +339,25 @@ def _read_pdf_pages(path):
             stream.seek(0)
             reader = reader_class(stream)
             if reader.is_encrypted:
-                return [], "Encrypted PDF. Use an unlocked local copy or review the original manually."
+                try:
+                    decrypted = reader.decrypt("")
+                except Exception:
+                    decrypted = 0
+                if not decrypted:
+                    return [], "Encrypted PDF. Use an unlocked local copy or review the original manually."
             page_count = len(reader.pages)
-            truncated = page_count > MAX_PDF_PAGES
-            for index in range(min(page_count, MAX_PDF_PAGES)):
+            # Detect IRS form headings on early pages so multi-page returns/transcripts use the targeted limit
+            if not allow_extended and page_count > MAX_PDF_PAGES:
+                probe_count = min(page_count, 5)
+                for p_idx in range(probe_count):
+                    sample_text = reader.pages[p_idx].extract_text() or ""
+                    if TARGETED_TAX_FORM_RE.search(sample_text):
+                        allow_extended = True
+                        break
+            max_pages = MAX_RETURN_PDF_PAGES if allow_extended else MAX_PDF_PAGES
+            remaining_lines = MAX_RETURN_TEXT_ROWS if allow_extended else MAX_TEXT_ROWS
+            truncated = page_count > max_pages
+            for index in range(min(page_count, max_pages)):
                 text = reader.pages[index].extract_text() or ""
                 lines = [line.strip() for line in text.splitlines() if line.strip()]
                 blank_pages |= not lines
@@ -295,7 +370,12 @@ def _read_pdf_pages(path):
         return [], "Could not read PDF text; review this evidence manually."
 
     if truncated:
-        return pages, "The PDF exceeds the local scan limit (20 pages or 250 text lines). Review the full document manually."
+        limit_label = (
+            f"{MAX_RETURN_PDF_PAGES} pages or {MAX_RETURN_TEXT_ROWS} text lines"
+            if allow_extended
+            else "20 pages or 250 text lines"
+        )
+        return pages, f"The PDF exceeds the local scan limit ({limit_label}). Review the full document manually."
     if not any(pages):
         return [], "No searchable text was found in this PDF. It may be scanned or image-only; review the evidence manually."
     if blank_pages:
@@ -303,9 +383,43 @@ def _read_pdf_pages(path):
     return pages, ""
 
 
-def _read_pdf_lines(path):
-    pages, note = _read_pdf_pages(path)
+def _read_pdf_lines(path, evidence_type=None):
+    pages, note = _read_pdf_pages(path, evidence_type=evidence_type)
     return [[line] for lines in pages for line in lines], note
+
+
+def _extract_1099_da_candidate(record, pages, year):
+    joined = "\n".join(line for lines in pages for line in lines)
+    if not FORM_1099_DA_RE.search(joined):
+        return None
+    is_noncovered = bool(NONCOVERED_RE.search(joined))
+    candidate = _empty_candidate(record)
+    candidate["review_only"] = True
+    for page_num, lines in enumerate(pages, start=1):
+        for line in lines:
+            p_match = BOX_PROCEEDS_RE.search(line)
+            if p_match:
+                val = parse_document_amount(p_match.group(1))
+                if val is not None:
+                    _merge_candidate_value(candidate, "reported_proceeds", val, f"Page {page_num}: {line}")
+            if not is_noncovered:
+                b_match = BOX_BASIS_RE.search(line)
+                if b_match:
+                    val = parse_document_amount(b_match.group(1))
+                    if val is not None:
+                        _merge_candidate_value(candidate, "reported_cost_basis", val, f"Page {page_num}: {line}")
+    if not candidate["matched_fields"]:
+        return None
+    candidate["matched_fields"] = sorted(set(candidate["matched_fields"]))
+    _finalize_candidate_notes(candidate)
+    if is_noncovered:
+        note = "Form 1099-DA noncovered digital asset proceeds (basis not reported to IRS — basis left blank, not $0). Review against original."
+    else:
+        note = "Form 1099-DA broker summary suggestion only. Verify covered/noncovered basis and tax year against original."
+    candidate["notes"] = f"{note} {candidate['notes']}".strip()
+    _apply_confidence(candidate)
+    candidate.update(confidence="Review required", confidence_class="status-needs-review")
+    return {"candidate": candidate, "note": candidate["notes"]}
 
 
 def get_pdf_totals_review(record):
@@ -320,7 +434,8 @@ def get_pdf_totals_review(record):
 
     if not path.is_file():
         return withhold('The source PDF is unavailable. Restore the original before recording document facts.')
-    pages, note = _read_pdf_pages(path)
+    evidence_type = record.get('evidence_type')
+    pages, note = _read_pdf_pages(path, evidence_type=evidence_type)
     if note:
         return withhold(note)
     # Only explicit page markers are evidence of a missing or reordered page.
@@ -329,11 +444,16 @@ def get_pdf_totals_review(record):
             marker = PDF_PAGE_RE.fullmatch(line)
             if marker and (int(marker[1]) != index or int(marker[2]) != len(pages)):
                 return withhold("Printed page numbers do not match the PDF. Check for missing or reordered pages.")
-    if record.get('evidence_type') not in REVIEWABLE_TOTAL_TYPES:
+    if evidence_type not in REVIEWABLE_TOTAL_TYPES:
         return withhold('This document type has no automatic PDF totals. Review the original to record specific facts.')
     year = str(record.get('year') or '')
     if not year:
         return withhold('The tax year is not assigned. Check the original before recording a fact and its year.')
+    if evidence_type == 'broker_form':
+        da_review = _extract_1099_da_candidate(record, pages, year)
+        if da_review is not None:
+            return da_review
+        return withhold('This broker form has no clearly labeled Form 1099-DA totals. Review the original to record specific facts.')
 
     blocks = []
     for page, lines in enumerate(pages, start=1):
@@ -425,22 +545,87 @@ def _apply_confidence(candidate):
         candidate["confidence"] = "Low"
         candidate["confidence_class"] = "status-needs-review"
 
-    for field in ("reported_proceeds", "reported_cost_basis", "reported_gain_loss", "tax_paid"):
+    for field in (
+        "reported_proceeds",
+        "reported_cost_basis",
+        "reported_gain_loss",
+        "reported_short_gain_loss",
+        "reported_long_gain_loss",
+        "tax_paid",
+    ):
         value = candidate.get(field)
         candidate[f"{field}_display"] = currency(value) if value is not None else ""
 
+    searchable_label = _normalize_text(
+        f"{Path(str(candidate.get('source_path') or '')).name} {candidate.get('source_label') or ''}"
+    )
+    has_gain_fields = bool(
+        {"reported_gain_loss", "reported_short_gain_loss", "reported_long_gain_loss"} & matched
+    )
+    if (
+        has_gain_fields
+        and candidate.get("evidence_type") != "payment_receipt"
+        and any(token in searchable_label for token in ("tax", "paid"))
+    ):
+        candidate["summary_not_tax_paid_warning"] = "Filed-gain summary clue — not proof of tax paid"
+        if "Filed-gain summary clue" not in str(candidate.get("notes") or ""):
+            existing_notes = str(candidate.get("notes") or "").strip()
+            prefix = "Filed-gain summary clue — not proof of tax paid."
+            candidate["notes"] = f"{prefix} {existing_notes}".strip()
 
-def _candidate_from_record(record):
-    if Path(record.get('evidence_path') or '').suffix.lower() not in {'.pdf', '.csv', '.xlsx'}:
-        return None
+
+def _discover_tabular_years(path):
+    suffix = Path(path).suffix.lower()
+    years = set()
+    try:
+        rows_groups = [_read_csv_rows(path)] if suffix == ".csv" else [rows for _, rows in _read_xlsx_sheets(path)]
+    except Exception:
+        return []
+    for rows in rows_groups:
+        year_col = None
+        for row in rows:
+            cells = [_normalize_text(c).rstrip(":") for c in row]
+            if year_col is None:
+                for idx, cell in enumerate(cells):
+                    if cell in {"year", "tax year", "filing year"}:
+                        year_col = idx
+                        break
+                continue
+            if year_col < len(row):
+                text = str(row[year_col] or "").strip()
+                if re.fullmatch(r"(?:19|20)\d{2}(?:\.0+)?", text):
+                    years.add(int(float(text)))
+    return sorted(years)
+
+
+def _candidates_from_record(record):
+    path_str = str(record.get('evidence_path') or '')
+    suffix = Path(path_str).suffix.lower()
+    if suffix not in {'.pdf', '.csv', '.xlsx'}:
+        return []
     digest = document_hash(record)
     if not digest:
-        return None
+        return []
+    if record.get("year") in (None, "") and suffix in {'.csv', '.xlsx'}:
+        found_years = _discover_tabular_years(path_str)
+        out = []
+        for yr in found_years:
+            scoped = dict(record, year=yr)
+            cand = _extract_candidate(scoped)
+            if cand and document_hash(record) == digest:
+                cand['source_sha256'] = digest
+                out.append(cand)
+        return out
     candidate = _extract_candidate(record)
     if not candidate or document_hash(record) != digest:
-        return None
+        return []
     candidate['source_sha256'] = digest
-    return candidate
+    return [candidate]
+
+
+def _candidate_from_record(record):
+    candidates = _candidates_from_record(record)
+    return candidates[0] if candidates else None
 
 
 def _extract_candidate(record):
@@ -619,9 +804,7 @@ def get_suggested_filed_totals(transactions):
         records_by_key[key] = record
 
     for record in records_by_key.values():
-        candidate = _candidate_from_record(record)
-        if candidate:
-            candidates.append(candidate)
+        candidates.extend(_candidates_from_record(record))
 
     confidence_rank = {"High": 0, "Medium": 1, "Low": 2}
     candidates = _dedupe_candidates(candidates)

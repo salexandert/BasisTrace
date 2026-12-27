@@ -365,20 +365,31 @@ def bulk_holdings():
 def review_scope():
     from datetime import date
     transactions = current_app.config['transactions']
+    unknown = request.form.get('unknown_balance') == '1'
+    raw_year = str(request.form.get('target_year') or '').strip()
+    cutoff_text = str(request.form.get('balance_cutoff') or '').strip()
     try:
-        year = int(request.form.get('target_year'))
-        if not 2009 <= year <= date.today().year:
+        if raw_year:
+            year = int(raw_year)
+            if not 2009 <= year <= date.today().year:
+                raise ValueError
+        elif unknown:
+            year = None
+        else:
             raise ValueError
-        cutoff_text = request.form.get('balance_cutoff', '').strip()
-        unknown = request.form.get('unknown_balance') == '1'
         cutoff = date.fromisoformat(cutoff_text).isoformat() if cutoff_text else None
         if not cutoff and not unknown:
             raise ValueError
     except (ValueError, TypeError):
-        return redirect(url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, scope_error=1))
+        return redirect(url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare', scope_error=1))
     transactions.set_tax_evidence_record(
         year=year, evidence_type='review_scope', evidence_label='Review year and balance cutoff',
-        notes=json.dumps({'target_year': year, 'balance_cutoff': cutoff, 'balance_unverified': unknown}),
+        notes=json.dumps({
+            'target_year': year,
+            'balance_cutoff': cutoff,
+            'balance_unverified': unknown,
+            'holdings_status': 'unknown' if unknown else 'dated',
+        }),
     )
     if unknown:
         for asset in _all_crypto_assets(transactions):
@@ -390,8 +401,14 @@ def review_scope():
             transactions.set_basis_review_note(asset, status=previous.get('status') or 'needs_research', note=note)
         session['gainz_research_mode'] = True
     transactions.save(description='Recorded review year, balance cutoff, and unresolved balance retrieval task')
-    return redirect(url_for('tax_filing_review_blueprint.index', guided=1) if unknown else url_for(
-        'holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare'))
+    if unknown:
+        next_dest = str(request.form.get('next_stage') or '').strip().lower()
+        if next_dest == 'gaps':
+            return redirect(url_for('export_blueprint.review_queue', guided=1))
+        if next_dest == 'results':
+            return redirect(url_for('results_blueprint.index', guided=1))
+        return redirect(url_for('tax_filing_review_blueprint.index', guided=1))
+    return redirect(url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare'))
 
 
 @blueprint.route('/difference_breakdown', methods=['POST'])

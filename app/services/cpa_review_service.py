@@ -133,14 +133,19 @@ def cpa_review_brief(transactions, readiness, manifest_rows=None):
         elif row['status'] not in {'Ready', 'Not applicable / zero confirmed', 'Open tax year - filing not due'}:
             status = 'Evidence follow-up required'
             action = row['next_action']
-        elif comparison.get('status') not in {'Aligned', 'Open tax year - filing not due'}:
+        elif comparison.get('status') not in {'Aligned', 'Open tax year - filing not due', 'Movement review only'}:
             status = 'Filed comparison needs review'
             action = comparison.get('next_action') or 'Confirm the scope of filed totals before comparing them.'
         else:
-            status = 'Professional review required'
-            action = 'Review source completeness, classifications, lot detail, and filed scope before filing.'
+            status = 'Looks consistent so far — still have a CPA verify'
+            action = (
+                'Looks aligned with filed totals — still have a CPA verify, and attach full Form 8949 / state returns when available.'
+                if not row['filing_facts'].get('form_8949_detail_present')
+                else 'Review source completeness, classifications, lot detail, and filed scope with a CPA before relying on filing results.'
+            )
         years.append({
             'year': row['year'], 'status': status, 'next_action': action,
+            'year_verdict': row.get('year_verdict', status),
             'calculation_scope': scope['status'],
             'sale_transaction_count': scope['sale_transaction_count'],
             'sales_missing_basis_count': scope['sales_missing_basis_count'],
@@ -154,6 +159,7 @@ def cpa_review_brief(transactions, readiness, manifest_rows=None):
             'filing_facts': row['filing_facts'],
             'filed_comparison': comparison.get('status', 'Not compared'),
             'filed_totals_scope': comparison.get('totals_scope', 'Not confirmed'),
+            'discrepancy_clues': comparison.get('discrepancy_clues') or [],
         })
 
     work_order = reconciliation_work_order_rows(readiness, transactions)
@@ -220,6 +226,14 @@ def cpa_review_brief(transactions, readiness, manifest_rows=None):
     return {
         'schema_version': '1.1',
         'status': 'Draft - not filing ready' if not readiness['is_ready'] else 'Professional filing review required',
+        'verdict_is_consistent': bool(readiness.get('verdict_is_consistent', readiness.get('is_ready'))),
+        'verdict_headline': readiness.get('verdict_headline') or (
+            'Looks consistent so far — still have a CPA verify.'
+            if readiness['is_ready']
+            else 'CPA review needed — open items explain why'
+        ),
+        'verdict_detail': readiness.get('verdict_detail') or readiness['summary'],
+        'cpa_needed_categories': readiness.get('cpa_needed_categories') or [],
         'summary': readiness['summary'],
         'next_action': readiness['next_action'],
         'years': years,
@@ -247,16 +261,24 @@ def cpa_review_markdown(brief):
         '# CPA Review Brief',
         '',
         f"Status: {brief['status']}",
+        f"Verdict: {brief.get('verdict_headline', brief['status'])}",
         f"Years covered: {years_label}",
         f"Active local revision: {brief.get('revision_num', 0)}",
         '',
-        brief['summary'],
+        brief.get('verdict_detail') or brief['summary'],
         '',
         f"First action: {brief['next_action']}",
         '',
+    ]
+    if brief.get('cpa_needed_categories'):
+        lines.extend(['## Why a CPA Is Needed', ''])
+        for cat in brief['cpa_needed_categories']:
+            lines.append(f"- **{cat['title']}**: {cat['explanation']}")
+        lines.append('')
+    lines.extend([
         '## Executive Gap Summary',
         '',
-    ]
+    ])
     if brief.get('executive_gap_summary'):
         lines.append('| Category | Items | Assets | Years | Known Calc-Change Estimate (Not Tax Owed) | Unknown Impact Items |')
         lines.append('|---|---:|---|---|---:|---:|')
@@ -329,6 +351,7 @@ def cpa_review_markdown(brief):
             f"- Federal filing confirmed: {'Yes' if facts['federal_filing_confirmed'] else 'Not confirmed'}",
             f"- Form 8949 detail present: {'Yes' if facts['form_8949_detail_present'] else 'Not confirmed'}",
             f"- Filed comparison: {row['filed_comparison']}; scope: {row['filed_totals_scope']}",
+            *[f"- Discrepancy clue: {clue}" for clue in (row.get('discrepancy_clues') or [])],
             f"- Next action: {row['next_action']}", '',
         ])
     if not brief['years']:

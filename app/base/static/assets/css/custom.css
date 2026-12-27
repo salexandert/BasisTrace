@@ -1736,6 +1736,7 @@
 .gainz-interview {
   margin: 0 auto;
   max-width: 1080px;
+  padding-bottom: 92px;
 }
 
 .gainz-interview-heading {
@@ -1755,6 +1756,23 @@
   font-weight: 650;
   line-height: 1.2;
   margin: 0 0 10px;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.badge-warning {
+  background-color: #f59e0b !important;
+  color: #1f2937 !important;
+}
+
+.badge-light {
+  background-color: #e9eef0 !important;
+  color: #1f2937 !important;
+}
+
+.text-nowrap {
+  white-space: nowrap !important;
+  min-width: max-content;
 }
 
 .gainz-interview-heading p:last-child {

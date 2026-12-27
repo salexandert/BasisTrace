@@ -78,6 +78,21 @@
           <strong>Review guidance:</strong> {{ evidence_inventory.next_action }}
         </div>
 
+        {% if alignment.overall_status == 'Aligned' and evidence_inventory.metrics.years_needing_review == 0 %}
+        <div class="gainz-inline-success mt-3" role="status">
+          <strong>Looks consistent so far — still have a CPA verify.</strong>
+          Your imported transaction history, balances, and filed totals line up with no open tax-evidence gaps detected. You should still have a CPA verify these results — mistakes, unimported accounts, or tax-rule nuances are always possible.
+        </div>
+        {% endif %}
+
+        <details class="gainz-interview-details mt-3">
+          <summary>How crypto gains compare to taxes paid (Schedule D vs. Form 1040)</summary>
+          <div class="gainz-details-body">
+            <p class="mb-2"><strong>Form 8949 / Schedule D capital gain or loss is not the same number as Form 1040 total tax paid.</strong></p>
+            <p class="mb-0">Your Form 1040 total tax paid reflects all income (W-2 wages, ordinary income, capital gains), tax brackets, deductions, credits, withholding, estimated payments, and separate state returns. Comparing BasisTrace against Schedule D checks whether crypto disposals line up — always review total tax paid and state filings with a CPA.</p>
+          </div>
+        </details>
+
         <p class="text-muted mb-0">
           BasisTrace separates calculated transaction totals, filed totals you record, local evidence references, payment evidence, and user confirmations. This is documentation support only, not tax, legal, or financial advice.
         </p>
@@ -226,6 +241,9 @@
                 <td>
                   <strong>{{ candidate.source_label }}</strong><br>
                   <span class="text-muted">{{ candidate.evidence_type_label }}</span>
+                  {% if candidate.summary_not_tax_paid_warning %}
+                  <div class="mt-1"><span class="badge badge-warning">{{ candidate.summary_not_tax_paid_warning }}</span></div>
+                  {% endif %}
                   {% if candidate.field_provenance %}
                   <details class="mt-1">
                     <summary>Show extracted field sources</summary>
@@ -413,16 +431,16 @@
                 </div>
               </div>
               <div class="row mt-3">
-                <div class="col-md-7">
+                <div class="col-md-5">
                   <label for="tax_evidence_reference">Path Or Reference</label>
                   <input id="tax_evidence_reference" name="evidence_reference" type="text" class="form-control" placeholder="Example: 2023 filed return PDF or local file path">
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-4">
                   <label for="evidence_notes">Notes</label>
                   <input id="evidence_notes" name="evidence_notes" type="text" class="form-control" placeholder="Example: virtual currency yes">
                 </div>
-                <div class="col-md-2 d-flex align-items-end">
-                  <button type="submit" class="btn btn-success btn-block">Add Evidence</button>
+                <div class="col-md-3 d-flex align-items-end">
+                  <button type="submit" class="btn btn-success btn-block text-nowrap">Add Evidence</button>
                 </div>
               </div>
               <div class="gainz-native-checkbox-row mt-3">
@@ -597,9 +615,15 @@
     <div class="card">
       <div class="card-body">
         <h5 class="card-title">Year Alignment</h5>
-        {% for row in alignment.rows %}<details class="gainz-interview-details"><summary>{{ row.year }}: short-/long-term comparison and scope</summary><div class="gainz-details-body">
+        {% for row in alignment.rows %}<details class="gainz-interview-details"><summary>{{ row.year }}: short-/long-term comparison, scope &amp; discrepancy clues{% if row.is_rounded_match %} (Rounded match){% endif %}</summary><div class="gainz-details-body">
           <p>Filed totals scope: {{ row.totals_scope }}. Payment amount meaning: {{ row.tax_paid_scope }}. Numeric differences are investigation targets, not proof of unpaid tax.</p>
+          {% if row.rounding_note %}<p><strong>{{ row.rounding_note }}</strong></p>{% endif %}
+          {% if row.dust_note %}<p class="text-muted">{{ row.dust_note }}</p>{% endif %}
           {% for name, comparison in [('Short-term', row.short_term_comparison), ('Long-term', row.long_term_comparison)] %}<p>{{ name }} gain/loss (USD): BasisTrace {{ comparison.calculated if comparison.calculated is not none else 'Withheld' }}; filed {{ comparison.filed if comparison.filed is not none else 'Not confirmed' }}; difference {{ comparison.difference if comparison.difference is not none else 'Not compared' }}.</p>{% endfor %}
+          {% if row.discrepancy_clues %}
+          <p class="mb-1"><strong>Why BasisTrace may differ from your filed return for {{ row.year }}:</strong></p>
+          <ul class="mb-0 pl-3">{% for clue in row.discrepancy_clues %}<li>{{ clue }}</li>{% endfor %}</ul>
+          {% endif %}
         </div></details>{% endfor %}
         <p class="text-muted">A year can align only after basis links are complete and filed totals are recorded.</p>
         <div class="table-responsive">

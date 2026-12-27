@@ -35,7 +35,9 @@ TAX_EVIDENCE_TYPES = {
     "form_8949": "Form 8949",
     "schedule_d": "Schedule D",
     "payment_receipt": "Payment receipt",
+    "no_separate_payment": "No separate payment evidence applies",
     "account_transcript": "Tax account transcript",
+    "wage_income_transcript": "Wage and income transcript",
     "crypto_workbook": "Crypto workbook",
     "broker_form": "Broker form",
     "transaction_csv": "Transaction CSV",
@@ -55,6 +57,7 @@ TAX_EVIDENCE_TYPE_CHOICES = [
     ("schedule_d", TAX_EVIDENCE_TYPES["schedule_d"]),
     ("payment_receipt", TAX_EVIDENCE_TYPES["payment_receipt"]),
     ("account_transcript", TAX_EVIDENCE_TYPES["account_transcript"]),
+    ("wage_income_transcript", TAX_EVIDENCE_TYPES["wage_income_transcript"]),
     ('federal_filing_confirmed', TAX_EVIDENCE_TYPES['federal_filing_confirmed']),
     ('state_evidence', TAX_EVIDENCE_TYPES['state_evidence']),
     ("crypto_workbook", TAX_EVIDENCE_TYPES["crypto_workbook"]),
@@ -194,6 +197,8 @@ def classify_tax_evidence(reference="", notes="", selected_type="auto"):
 
     if any(term in text for term in ("estimate", "estimated", "draft", "projection")):
         return "estimate"
+    if any(term in text for term in ("wage and income", "wage income transcript", "wage income")):
+        return "wage_income_transcript"
     if any(term in text for term in ("account transcript", "record of account", "tax transcript")):
         return "account_transcript"
     if any(term in text for term in ("workbook", "worksheet", "crypto tax", "crypto taxes", "cointracker", "koinly", "taxbit", "spreadsheet")):
@@ -289,6 +294,25 @@ def _record_has_confirmed_totals(record):
 
 
 INTERNAL_SETTING_EVIDENCE_TYPES = {"review_scope", "guided_year_complete"}
+SATOSHI_DUST_QTY = 1e-7
+SATOSHI_DUST_USD = 0.01
+
+
+def payment_confirmed_for_year(records, tax_record=None):
+    """Return True when payment evidence or an explicit no-separate-payment confirmation exists."""
+    if _has_evidence(records or [], "payment_receipt", "no_separate_payment"):
+        return True
+    if tax_record and tax_record.get("tax_paid") is not None:
+        return True
+    for item in records or []:
+        notes_lower = str(item.get("notes") or "").lower()
+        if "no separate payment" in notes_lower or "payment evidence: no_separate_payment" in notes_lower:
+            return True
+    if tax_record:
+        notes_lower = str(tax_record.get("notes") or "").lower()
+        if "no separate payment" in notes_lower or "payment evidence: no_separate_payment" in notes_lower:
+            return True
+    return False
 
 
 def _year_from_date_value(value):
@@ -340,17 +364,33 @@ def _year_partial_support_summary(transactions, year):
         bucket["total_proceeds"] += total_net
 
     partial_assets = []
+    dust_assets = []
     for asset, b in sorted(by_asset.items()):
-        if b["excluded_qty"] > 1e-9:
+        excluded_qty = b["excluded_qty"]
+        excluded_proceeds = abs(b["excluded_proceeds"])
+        if excluded_qty > SATOSHI_DUST_QTY or (excluded_qty > 1e-12 and excluded_proceeds >= SATOSHI_DUST_USD):
             partial_assets.append({
                 "asset": asset,
                 "supported_qty": b["supported_qty"],
                 "total_qty": b["total_qty"],
-                "excluded_qty": b["excluded_qty"],
+                "excluded_qty": excluded_qty,
                 "excluded_proceeds": round(b["excluded_proceeds"], 2),
                 "label": f"{format_quantity(b['supported_qty'])} of {format_quantity(b['total_qty'])} {asset}",
-                "excluded_label": f"{format_quantity(b['excluded_qty'])} {asset} / {currency(b['excluded_proceeds'])} net proceeds; gain unknown",
+                "excluded_label": f"{format_quantity(excluded_qty)} {asset} / {currency(b['excluded_proceeds'])} net proceeds; gain unknown",
             })
+        elif excluded_qty > 1e-12:
+            dust_assets.append({
+                "asset": asset,
+                "excluded_qty": excluded_qty,
+                "excluded_proceeds": round(b["excluded_proceeds"], 2),
+                "label": f"{format_quantity(excluded_qty)} {asset} ({currency(b['excluded_proceeds'])}) — dust / rounding tolerance",
+            })
+
+    dust_summary = (
+        "Dust / rounding tolerance: " + "; ".join(item["label"] for item in dust_assets)
+        if dust_assets
+        else ""
+    )
 
     if not partial_assets:
         return {
@@ -358,6 +398,8 @@ def _year_partial_support_summary(transactions, year):
             "support_qualifier": "",
             "excluded_summary": "",
             "partial_assets": [],
+            "dust_assets": dust_assets,
+            "dust_summary": dust_summary,
         }
     qualifier = "Supported portion only: " + ", ".join(item["label"] for item in partial_assets)
     excluded = "Excluded: " + "; ".join(item["excluded_label"] for item in partial_assets)
@@ -366,6 +408,8 @@ def _year_partial_support_summary(transactions, year):
         "support_qualifier": qualifier,
         "excluded_summary": excluded,
         "partial_assets": partial_assets,
+        "dust_assets": dust_assets,
+        "dust_summary": dust_summary,
     }
 
 
@@ -401,7 +445,9 @@ def _needs_for_status(year, status, records, tax_record):
     if status == 'Federal filing evidence found; confirm details':
         return f'{year}: review the IRS transcript for filing confirmation and Schedule D totals. Record the supported facts; retrieve full Form 8949 lot detail. An estimate does not override this evidence.'
     if status == "Ready":
-        return "Review and keep evidence with the audit packet."
+        if not _has_evidence(records, "form_8949"):
+            return "Looks consistent so far — still have a CPA verify (attach full Form 8949 / state returns if available)."
+        return "Looks consistent so far — still have a CPA verify. Keep source records and filing evidence with the audit packet."
     if status == "Needs research":
         return f"{year}: review the source evidence and enter filed totals only after they are confirmed from official filing records."
     if status == "Not applicable / zero confirmed":
@@ -471,17 +517,25 @@ def _legacy_evidence_records(tax_record):
 
 def _year_inventory_status(year, calculated, tax_record, records, alignment_row):
     has_filed_return = _has_evidence(records, "filed_return")
-    has_payment = _has_evidence(records, "payment_receipt")
+    has_payment_confirmed = payment_confirmed_for_year(records, tax_record)
     has_workbook = _has_evidence(records, "crypto_workbook")
     has_estimate = _has_evidence(records, "estimate")
     has_zero_confirmation = _has_evidence(records, "zero_confirmation")
     has_filing_detail = _has_evidence(records, "form_8949", "schedule_d", "broker_form")
     has_totals = _record_has_confirmed_totals(tax_record)
-    has_payment_record = bool(tax_record and tax_record.get("tax_paid") is not None)
 
     explicitly_filed = tax_record_is_filed(tax_record)
-    has_transcript = _has_evidence(records, 'account_transcript')
+    has_transcript = _has_evidence(records, 'account_transcript', 'wage_income_transcript')
     federal_confirmed = explicitly_filed or _has_evidence(records, 'federal_filing_confirmed')
+    alignment_status = (alignment_row or {}).get("status")
+    aligned_with_totals = bool(
+        has_totals
+        and (alignment_row is None or alignment_status in ("Aligned", "Rounded match", "Ready"))
+    )
+
+    if aligned_with_totals and has_payment_confirmed:
+        return "Ready", "status-verified"
+
     if federal_confirmed and not _has_evidence(records, 'form_8949'):
         return 'Federal filing confirmed; full Form 8949 detail still needed', 'status-needs-review'
     if has_transcript and not (federal_confirmed or has_filed_return):
@@ -495,15 +549,15 @@ def _year_inventory_status(year, calculated, tax_record, records, alignment_row)
         return "Not applicable / zero confirmed", "status-verified"
     if has_estimate and not has_filed_return and not has_totals:
         return "Estimate only", "status-unlinked-sales"
-    if has_workbook and not has_filed_return:
+    if has_workbook and not has_filed_return and not has_totals:
         return "Workbook totals found, filed return missing", "status-needs-review"
     if has_filed_return and not (has_totals or has_filing_detail or has_workbook):
         return "Return found, crypto totals not found", "status-needs-review"
     if not has_totals:
         return "Needs filed totals", "status-needs-declared-holdings"
-    if alignment_row and alignment_row.get("status") not in ("Aligned", "Ready"):
+    if alignment_row and alignment_status not in ("Aligned", "Rounded match", "Ready"):
         return alignment_row["status"], alignment_row["status_class"]
-    if not (has_payment or has_payment_record):
+    if not has_payment_confirmed:
         return "Payment evidence missing", "status-unlinked-sales"
     if not has_filed_return:
         return "Needs filed return evidence", "status-needs-review"
@@ -603,6 +657,20 @@ def get_tax_evidence_inventory_summary(transactions, alignment=None):
                 f"{currency(calculated['gain_loss'])} gain/loss from "
                 f"{currency(calculated['proceeds'])} proceeds and {currency(calculated['cost_basis'])} basis"
             )
+        if status == "Ready":
+            year_verdict = (
+                "Looks consistent so far — still have a CPA verify (attach full Form 8949 / state returns if available)."
+                if not _has_evidence(doc_records, "form_8949")
+                else "Looks consistent so far — still have a CPA verify."
+            )
+        elif status == "Open tax year - filing not due":
+            year_verdict = "Open tax year — filing not due yet."
+        elif status == "Not applicable / zero confirmed":
+            year_verdict = "Confirmed zero / not applicable — still verify with a CPA if other activity exists."
+        elif has_activity_only:
+            year_verdict = "Movement review only — verify whether transfers or deposits were taxable."
+        else:
+            year_verdict = f"CPA review needed — {status}."
         rows.append({
             "year": year,
             "calculated_rows": calculated["rows"],
@@ -611,11 +679,13 @@ def get_tax_evidence_inventory_summary(transactions, alignment=None):
             "support_qualifier": partial_summary["support_qualifier"],
             "excluded_summary": partial_summary["excluded_summary"],
             "partial_assets": partial_summary["partial_assets"],
+            "dust_summary": partial_summary.get("dust_summary", ""),
+            "year_verdict": year_verdict,
             "has_disposal": has_disposal,
             "movements_only": has_activity_only,
             "movement_count": movement_counts_by_year.get(year, 0),
-            "filed_return_evidence": _evidence_labels(doc_records, {"filed_return", "account_transcript"}),
-            "payment_evidence": _evidence_labels(doc_records, {"payment_receipt"}),
+            "filed_return_evidence": _evidence_labels(doc_records, {"filed_return", "account_transcript", "wage_income_transcript"}),
+            "payment_evidence": _evidence_labels(doc_records, {"payment_receipt", "no_separate_payment"}),
             "crypto_total_evidence": _evidence_labels(doc_records, {"form_8949", "schedule_d", "crypto_workbook", "broker_form", "estimate"}),
             "status": status,
             "status_class": status_class,
@@ -628,12 +698,12 @@ def get_tax_evidence_inventory_summary(transactions, alignment=None):
             "filing_facts": {
                 'federal_filing_confirmed': _has_evidence(doc_records, 'federal_filing_confirmed') or
                     tax_record_is_filed(tax_record),
-                'federal_transcript_found': _has_evidence(doc_records, 'account_transcript'),
+                'federal_transcript_found': _has_evidence(doc_records, 'account_transcript', 'wage_income_transcript'),
                 'full_return_present': _has_evidence(doc_records, 'filed_return'),
                 'schedule_d_totals_confirmed': _record_has_confirmed_totals(tax_record) or any(
                     (item.get('reviewed_fact') or {}).get('field') == 'schedule_d_totals_confirmed' for item in doc_records),
                 'form_8949_detail_present': _has_evidence(doc_records, 'form_8949'),
-                'payment_evidence_present': _has_evidence(doc_records, 'payment_receipt'),
+                'payment_evidence_present': payment_confirmed_for_year(doc_records, tax_record),
                 'state_evidence_present': _has_evidence(doc_records, 'state_evidence'),
                 'recalculated_alignment': (alignment_rows.get(year) or {}).get('status', 'Not compared'),
                 'filed_totals_scope': (tax_record or {}).get('totals_scope') or 'Not confirmed: may include all capital assets',

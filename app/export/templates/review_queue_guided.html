@@ -88,6 +88,10 @@
     <input type="hidden" name="guided" value="1">
     <input type="hidden" name="item_id" value="{{ item.item_id }}">
     <input type="hidden" name="workflow_action" value="quick_unknown">
+    {% if sort_mode %}<input type="hidden" name="sort" value="{{ sort_mode }}">{% endif %}
+    {% if year_filter %}<input type="hidden" name="year" value="{{ year_filter }}">{% endif %}
+    {% if impact_filter %}<input type="hidden" name="impact" value="{{ impact_filter }}">{% endif %}
+    {% if quick_wins %}<input type="hidden" name="quick_wins" value="1">{% endif %}
     <button class="btn btn-outline-primary" type="submit">I don't know yet — save retrieval task &amp; move on</button>
   </form>
   {% endif %}
@@ -131,6 +135,10 @@
   <form class="gainz-question-panel" method="POST" action="{{ url_for('export_blueprint.review_queue_save') }}" data-save-once>
     <input type="hidden" name="workflow_action" value="configure">
     <input type="hidden" name="guided" value="1"><input type="hidden" name="item_id" value="{{ item.item_id }}">
+    {% if sort_mode %}<input type="hidden" name="sort" value="{{ sort_mode }}">{% endif %}
+    {% if year_filter %}<input type="hidden" name="year" value="{{ year_filter }}">{% endif %}
+    {% if impact_filter %}<input type="hidden" name="impact" value="{{ impact_filter }}">{% endif %}
+    {% if quick_wins %}<input type="hidden" name="quick_wins" value="1">{% endif %}
     <h2>{{ item.review_question }}</h2>
     <fieldset class="gainz-choice-list"><legend class="sr-only">Choose a supported outcome</legend>{% for choice in choices %}{% if choice.value not in ['conservative_max_gain', 'resolved', 'zero_basis_cpa_review', 'ignored_for_draft'] %}<label class="gainz-choice-option"><input type="radio" name="decision" value="{{ choice.value }}" required><span><strong>{{ choice.label }}</strong></span></label>{% endif %}{% endfor %}</fieldset>
     <details class="gainz-interview-details"><summary>Why am I seeing this?</summary><div class="gainz-details-body"><p>{{ item.why_it_matters }}</p><p class="small text-muted">Source citation: {{ item.source_file or 'Case summary' }}{% if item.source_row %}, row {{ item.source_row }}{% endif %}{% if item.date %} &middot; Event date: {{ item.date }}{% endif %}.</p>{% if item.professional_review_options %}<ul>{% for option in item.professional_review_options %}<li><strong>{{ option[0] }}</strong>: {{ option[1] }}</li>{% endfor %}</ul>{% endif %}</div></details>
@@ -150,7 +158,7 @@
       <ol class="pl-3 mb-0">
         {% for lead in item.evidence_leads %}
         <li class="mb-2">
-          <div><strong>{{ lead.label }}</strong> <span class="badge badge-light border">{{ lead.status_label }}</span></div>
+          <div><strong>{{ lead.label }}</strong> <span class="badge badge-light text-dark border">{{ lead.status_label }}</span></div>
           <div class="small text-muted">{{ lead.guidance }}</div>
           <form method="POST" action="{{ url_for('export_blueprint.review_queue_lead') }}" class="mt-1 d-flex flex-wrap align-items-center">
             <input type="hidden" name="guided" value="1">

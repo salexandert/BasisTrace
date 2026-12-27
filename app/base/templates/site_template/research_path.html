@@ -6,6 +6,7 @@
     <form method="post" action="{{ url_for('import_transactions_blueprint.continue_research') }}">
       <input type="hidden" name="return_to" value="{{ request.full_path }}">
       {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+      <button type="submit" class="btn btn-outline-primary" name="destination" value="gaps">Review open gaps</button>
       <button type="submit" class="btn btn-outline-primary" name="destination" value="evidence">Continue gathering evidence</button>
       <button type="submit" class="btn btn-outline-secondary" name="destination" value="packet">Prepare a research packet</button>
     </form>

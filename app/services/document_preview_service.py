@@ -28,6 +28,7 @@ _MARKERS = {
     'schedule_d': r'\bschedule\s+d\b',
     'broker_form': r'\b(?:(?:form\s*|broker\s+)1099(?:[- ](?:da|b|misc|int))?|1099[- ](?:da|b|misc|int)|broker summary)\b',
     'filed_return': r'\b(?:form\s*1040|individual income tax return)\b',
+    'wage_income_transcript': r'\b(?:wage\s+and\s+income\s+transcript|wage\s*&\s*income\s+transcript)\b',
     'account_transcript': r'\b(?:account transcript|record of account)\b',
     'payment_receipt': r'\b(?:payment confirmation|payment receipt|eftps)\b',
     'estimate': r'\b(?:draft|estimate|projection)\b',

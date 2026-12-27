@@ -174,7 +174,8 @@ class AuditPacketService:
         manifests.mkdir(parents=True)
         rows = unresolved_gap_memo_rows(reconciliation_work_order_rows(readiness, transactions))
         assumptions = material_assumption_rows(transactions)
-        content = questions_text(rows, assumptions)
+        is_clean_questions = bool(readiness.get("is_ready")) and len(rows) == 0
+        content = questions_text(rows, assumptions, is_ready=is_clean_questions)
         (folder / "README_FIRST.md").write_text(content, encoding="utf-8")
         with (manifests / "evidence_manifest.csv").open("w", newline="", encoding="utf-8") as file:
             writer = csv.DictWriter(
@@ -195,8 +196,15 @@ class AuditPacketService:
         summary = dict(
             packet_contract_version=self.PACKET_CONTRACT_VERSION,
             packet_mode="questions_only",
-            readiness_is_ready=False,
-            readiness_summary="Draft intake questions only. No transactions, notes, identifiers, or attachments.",
+            readiness_is_ready=is_clean_questions,
+            readiness_summary=(
+                readiness.get("verdict_headline", "Looks consistent so far — still have a CPA verify.")
+                if is_clean_questions
+                else "Draft intake questions only. No transactions, notes, identifiers, or attachments."
+            ),
+            verdict_headline=readiness.get("verdict_headline", ""),
+            verdict_detail=readiness.get("verdict_detail", ""),
+            export_verdict_label=readiness.get("export_verdict_label", ""),
             open_questions_count=len(rows),
             material_assumptions_count=len(assumptions),
             readiness_blocker_groups=[],
@@ -618,9 +626,10 @@ class AuditPacketService:
             "This one-page cover summarizes what a CPA or preparer can review without opening BasisTrace.",
             "",
             f"- **Packet status:** {status}",
+            f"- **Verdict:** {readiness.get('verdict_headline', status)}",
             f"- **Years covered:** {years_label}",
             f"- **Active local revision:** {getattr(transactions, 'revision_num', 0)} (full log in `01_reports/revision_history.csv`)",
-            f"- **Readiness summary:** {readiness['summary']}",
+            f"- **Readiness summary:** {readiness.get('verdict_detail') or readiness['summary']}",
             "",
             "## Highest-Impact Open Questions",
             "",
@@ -659,6 +668,11 @@ class AuditPacketService:
         else:
             readme_lines.append("No open gap categories.")
 
+        source_folder_desc = (
+            "- `02_source_files/`: (empty in Detailed CPA workpapers — original source CSVs omitted for sharing)."
+            if getattr(self, "_packet_mode", "full_archive") == "shareable_brief"
+            else "- `02_source_files/`: copied transaction source files and explicitly copied tax evidence files."
+        )
         readme_lines.extend([
             "",
             "## Quick Review Order (No App Needed)",
@@ -672,7 +686,7 @@ class AuditPacketService:
             "## Folder Map",
             "",
             "- `01_reports/`: generated workbook, Form 8949-style CSVs, holdings reconciliation, revision history, tax evidence inventory, and work order outputs.",
-            "- `02_source_files/`: copied transaction source files and explicitly copied tax evidence files.",
+            source_folder_desc,
             "- `03_manifests/`: evidence manifest, packet inventory, hashes, and JSON summaries.",
             "- `00_memos/`: methodology and draft-status notes.",
             "",

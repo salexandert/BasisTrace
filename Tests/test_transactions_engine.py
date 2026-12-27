@@ -70,7 +70,7 @@ class TransactionsEngineTests(unittest.TestCase):
             case = Transactions()
             prior = Path(case.save('Before import'))
             original = prior.read_bytes()
-            with patch.object(Workbook, 'save', side_effect=OSError('disk full')):
+            with patch.object(transactions_module.os, 'replace', side_effect=OSError('disk full')):
                 with self.assertRaisesRegex(OSError, 'disk full'):
                     case.save('Failed import')
             self.assertEqual([prior], list(prior.parent.iterdir()))

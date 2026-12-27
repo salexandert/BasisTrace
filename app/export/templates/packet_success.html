@@ -29,7 +29,7 @@
   <div class="gainz-question-panel gainz-packet-receipt">
     <div class="gainz-packet-receipt-status">
       <span class="gainz-status-badge {{ packet.status_class }}">{{ packet.status }}</span>
-      <strong>{% if packet.is_draft %}Draft packet{% else %}Reconciliation-complete packet{% endif %}</strong>
+      <strong>{% if packet.is_draft %}Unresolved items preserved for CPA review{% else %}{{ packet.export_verdict_label }}{% endif %}</strong>
     </div>
     <dl>
       <div><dt>Sharing mode</dt><dd>{{ packet.audience_label }}</dd></div>
@@ -55,14 +55,25 @@
     <ol>{% for item in packet.review_first %}<li>{{ item }}</li>{% endfor %}</ol>
   </details>
 
+  {% if packet.readme_first_preview %}
+  <details class="gainz-interview-details"{% if packet.packet_mode == 'questions_only' %} open{% endif %}>
+    <summary>Preview README_FIRST.md inline</summary>
+    <div class="gainz-details-body">
+      <pre class="border rounded p-3 bg-light mb-0" style="white-space: pre-wrap;">{{ packet.readme_first_preview }}</pre>
+    </div>
+  </details>
+  {% endif %}
+
   <details class="gainz-interview-details">
-    <summary>Review material inputs and assumptions</summary>
+    <summary>Review material inputs and assumptions ({{ packet.material_assumptions_count }})</summary>
     {% if packet.material_assumptions %}
     <div class="gainz-assumption-list">
       {% for assumption in packet.material_assumptions %}
       <article><span>{{ assumption.category }} · {{ assumption.status }}</span><strong>{{ assumption.title }}</strong><p>{{ assumption.detail }}</p></article>
       {% endfor %}
     </div>
+    {% elif packet.packet_mode == 'questions_only' and packet.material_assumptions_count > 0 %}
+    <p>{{ packet.material_assumptions_count }} material calculation input/assumption recorded in the local case (details are intentionally omitted in Questions only mode).</p>
     {% else %}
     <p>No material calculation assumptions were recorded.</p>
     {% endif %}

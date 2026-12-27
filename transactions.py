@@ -20,6 +20,29 @@ from time import strftime
 basedir = str(data_dir())
 resource_basedir = str(resource_dir())
 FIAT_ASSET_SYMBOLS = {"USD"}
+_SAVE_METADATA_CACHE = {}
+
+
+def _read_save_metadata(save_as_filename):
+    stat = os.stat(save_as_filename)
+    cache_key = (save_as_filename, stat.st_mtime_ns, stat.st_size)
+    cached = _SAVE_METADATA_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    description = ""
+    revision_num = None
+    workbook = load_workbook(filename=save_as_filename, read_only=True, data_only=True)
+    try:
+        if 'Description' in workbook.sheetnames:
+            sheet = workbook['Description']
+            first_row = next(sheet.iter_rows(min_row=1, max_row=1, min_col=1, max_col=2, values_only=True), None)
+            if first_row:
+                description = first_row[0]
+                revision_num = first_row[1] if len(first_row) > 1 else None
+    finally:
+        workbook.close()
+    _SAVE_METADATA_CACHE[cache_key] = (description, revision_num)
+    return description, revision_num
 LEGACY_ASSET_HOLDINGS_COLUMN = "ho" + "dl"
 TAX_YEAR_RECORD_COLUMNS = [
     "year",
@@ -326,15 +349,7 @@ class Transactions:
                     if not zipfile.is_zipfile(save_as_filename):
                         print(f"File {save_as_filename} is not a zip file")
                         continue
-                    workbook = load_workbook(filename=save_as_filename)
-                    if 'Description' in workbook.sheetnames:
-                        sheet = workbook['Description']
-                        description = sheet.cell(column=1, row=1).value
-                        revision_num = sheet.cell(column=2, row=1).value
-                    else:
-                        description = ""
-
-                    workbook.close()
+                    description, revision_num = _read_save_metadata(save_as_filename)
                     saves.append({
                         'label': save_as_filename,
                         'value': save_as_filename,
@@ -1280,6 +1295,11 @@ class Transactions:
             })
         links_df = pd.DataFrame(links_data)
 
+        revision_num = self.revision_num
+        if revision_num is None:
+            revision_num = 0
+        next_revision_num = revision_num + 1
+
         with _revision_paths() as (staged, save_as_filename):
             with pd.ExcelWriter(staged, engine='xlsxwriter') as writer:
                 trans_df.to_excel(writer, sheet_name="All Transactions")
@@ -1300,27 +1320,22 @@ class Transactions:
                     evidence_leads_df.to_excel(writer, sheet_name="Evidence Leads", index=False)
                 import_receipts_df.to_excel(writer, sheet_name="Import Row Receipts", index=False)
 
-            # Open file to add description and update revision number
-            workbook = load_workbook(filename=staged)
+                desc_sheet = writer.book.add_worksheet('Description')
+                if description is not None:
+                    desc_sheet.write(0, 0, description)
+                desc_sheet.write(0, 1, next_revision_num)
 
-            # Add description sheet
-            sheet = workbook.create_sheet('Description')
-            sheet.cell(row=1, column=1, value=description)
-            revision_num = self.revision_num
-            if revision_num is None:
-                revision_num = 0
-            next_revision_num = revision_num + 1
-            sheet.cell(row=1, column=2, value=next_revision_num)
+                if getattr(self, 'import_warnings', None):
+                    warnings_sheet = writer.book.add_worksheet('Import Warnings')
+                    warnings_sheet.write(0, 0, 'Warning')
+                    for row_idx, warning in enumerate(self.import_warnings, start=1):
+                        warnings_sheet.write(row_idx, 0, warning)
 
-            if getattr(self, 'import_warnings', None):
-                warnings_sheet = workbook.create_sheet('Import Warnings')
-                warnings_sheet.cell(row=1, column=1, value='Warning')
-                for row_num, warning in enumerate(self.import_warnings, start=2):
-                    warnings_sheet.cell(row=row_num, column=1, value=warning)
-
-            # Save and close
-            workbook.save(staged)
-            workbook.close()
+        try:
+            stat = os.stat(save_as_filename)
+            _SAVE_METADATA_CACHE[(save_as_filename, stat.st_mtime_ns, stat.st_size)] = (description, next_revision_num)
+        except OSError:
+            pass
 
         print(f"{'[' + description + ']' if description else ''} Saving to {save_as_filename}")
 

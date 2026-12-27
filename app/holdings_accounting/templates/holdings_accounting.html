@@ -17,14 +17,34 @@
   <p>Use the date on your wallet or exchange statement. If you do not have one, leave the balance unknown and continue with other evidence.</p>
   {% if balance_context.balance_unverified %}<p role="status">Your balance is recorded as unknown. No zero balance has been assumed.</p>{% endif %}
   {% if request.args.get('scope_error') %}<p class="alert alert-danger" role="alert">Enter a tax year and dated balance, or choose that the balance cannot be verified yet.</p>{% endif %}
-  <form method="post" action="{{ url_for('holdings_accounting_blueprint.review_scope') }}">
+  <form method="post" action="{{ url_for('holdings_accounting_blueprint.review_scope') }}" id="review-scope-form">
     {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
-    <div class="form-group"><label for="review-target-year">Target tax year</label><input class="form-control" id="review-target-year" type="number" min="2009" max="2100" name="target_year" value="{{ review_scope.year if review_scope else '' }}" required></div>
+    <div class="form-group"><label for="review-target-year">Target tax year <small class="text-muted">(optional if balance/date cannot be verified yet)</small></label><input class="form-control" id="review-target-year" type="number" min="2009" max="2100" name="target_year" value="{{ review_scope.year if review_scope and review_scope.year else '' }}" required></div>
     <div class="form-group"><label for="review-cutoff">Balance evidence date</label><input class="form-control" id="review-cutoff" type="date" name="balance_cutoff"></div>
-    <label><input class="gainz-native-checkbox" type="checkbox" name="unknown_balance" value="1"> I cannot verify this balance or date yet</label>
-    <p>Unknown balances stay blank. BasisTrace will keep a task to retrieve dated wallet or exchange balance evidence.</p>
-    <button class="btn btn-primary" type="submit">Save review scope and continue</button>
+    <label><input class="gainz-native-checkbox" id="review-unknown-balance" type="checkbox" name="unknown_balance" value="1" {% if balance_context.balance_unverified %}checked{% endif %}> I cannot verify this balance or date yet</label>
+    <p>Unknown balances stay blank — never invent a year or balance. BasisTrace will keep a retrieval task and still let you review Resolve Gaps, Tax Evidence, and Results.</p>
+    <div class="d-flex flex-wrap align-items-center" style="gap: 10px;">
+      <button class="btn btn-primary" type="submit">Save review scope and continue</button>
+      <button class="btn btn-outline-secondary" type="submit" name="next_stage" value="gaps" id="review-unknown-to-gaps" {% if not balance_context.balance_unverified %}hidden{% endif %}>Save unknown balance &amp; go to Resolve Gaps</button>
+      <button class="btn btn-outline-secondary" type="submit" name="next_stage" value="results" id="review-unknown-to-results" {% if not balance_context.balance_unverified %}hidden{% endif %}>Save unknown balance &amp; view Results</button>
+    </div>
   </form>
+  <script>
+    (function () {
+      var cb = document.getElementById('review-unknown-balance');
+      var yr = document.getElementById('review-target-year');
+      var gapsBtn = document.getElementById('review-unknown-to-gaps');
+      var resultsBtn = document.getElementById('review-unknown-to-results');
+      if (!cb || !yr) return;
+      function sync() {
+        yr.required = !cb.checked;
+        if (gapsBtn) gapsBtn.hidden = !cb.checked;
+        if (resultsBtn) resultsBtn.hidden = !cb.checked;
+      }
+      cb.addEventListener('change', sync);
+      sync();
+    })();
+  </script>
   {% if not review_scope and holdings_summary.assets_needing_holdings == 0 and guided_interview and guided_interview.active_stage.number > 2 %}
     <a class="btn btn-link" href="{{ guided_interview.active_stage.url }}">Resume {{ guided_interview.active_stage.title }}</a>
   {% endif %}

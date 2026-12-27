@@ -760,14 +760,39 @@ def complete_guided_sources():
 @blueprint.route('/guided/research', methods=['POST'])
 @login_required
 def continue_research():
+    transactions = current_app.config['transactions']
     session['gainz_research_mode'] = True
     return_to = request.form.get('return_to', '')
     if return_to.startswith('/') and not return_to.startswith('//') and '\\' not in return_to:
         session['gainz_research_return'] = return_to
     session.modified = True
     destination = request.form.get('destination')
+    if destination in {'evidence', 'packet', 'gaps', 'results'}:
+        has_scope = any(
+            row.get('evidence_type') == 'review_scope'
+            for row in getattr(transactions, 'tax_evidence_records', []) or []
+        )
+        holdings_rows = get_multi_asset_holdings_reconciliation_table_data(transactions)
+        needs_holdings = any(len(r) > 6 and r[6] == 'Needs declared holdings' for r in holdings_rows)
+        if not has_scope and needs_holdings:
+            transactions.set_tax_evidence_record(
+                year=None,
+                evidence_type='review_scope',
+                evidence_label='Review year and balance cutoff',
+                notes=json.dumps({
+                    'target_year': None,
+                    'balance_cutoff': None,
+                    'balance_unverified': True,
+                    'holdings_status': 'unknown',
+                }),
+            )
+            transactions.save(description='Recorded unknown holdings status while continuing evidence review')
     if destination == 'holdings':
         return redirect(url_for('holdings_accounting_blueprint.holdings_accounting', guided=1, mode='declare'))
+    if destination == 'gaps':
+        return redirect(url_for('export_blueprint.review_queue', guided=1))
+    if destination == 'results':
+        return redirect(url_for('results_blueprint.index', guided=1))
     return redirect(url_for('export_blueprint.index' if destination == 'packet' else 'tax_filing_review_blueprint.index', guided=1))
 
 

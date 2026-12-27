@@ -169,11 +169,12 @@ def get_packet_preview(transactions, readiness, output_dir, packet_mode="full_ar
     assumptions = material_assumption_rows(transactions)
     questions = unresolved_gap_memo_rows(reconciliation_work_order_rows(readiness, transactions))
 
+    is_clean_questions = bool(readiness.get("is_ready")) and len(questions) == 0
     return {
         "delivery_inventory": inventory,
         "packet_mode": packet_mode,
         "audience": MODES[packet_mode],
-        "questions_text": questions_text(questions, assumptions) if minimal else "",
+        "questions_text": questions_text(questions, assumptions, is_ready=is_clean_questions) if minimal else "",
         "open_questions_count": len(questions),
         "status": packet_review_status(is_ready),
         "status_class": readiness.get("status_class", ""),
@@ -1354,16 +1355,19 @@ def rank_work_order_rows(
     if str(sort_mode or "leverage").strip().lower() == "original":
         return sorted(filtered, key=lambda row: row["original_order"])
 
-    # Default leverage sort: most related gaps first, respecting causal priority
-    # (source integrity -> missing basis -> movements -> holdings), then highest known impact
-    # while keeping unknown impact ahead of low-impact items so unknown is NEVER ranked as $0.
+    # Default leverage sort: active unanswered items strictly ahead of deferred/waiting items,
+    # respecting causal priority (source integrity -> missing basis -> holdings -> movements),
+    # then highest known dollar impact while keeping unknown impact ahead of low-impact items
+    # so unknown is NEVER ranked as $0.
     def leverage_key(row):
+        is_deferred_warning = row.get("blocker_type") == "Reviewed import warning blocker"
         impact_rank = 0 if row["impact_band"] == "high" else 1 if row["impact_band"] == "unknown" else 2 if row["impact_band"] == "medium" else 3
         return (
-            -int(row.get("related_gap_count") or 0),
+            1 if is_deferred_warning else 0,
             int(row.get("priority") or 80),
             impact_rank,
             -(float(row["estimated_impact_usd"]) if row["impact_known"] else 0.0),
+            -int(row.get("related_gap_count") or 0),
             row["original_order"],
         )
 

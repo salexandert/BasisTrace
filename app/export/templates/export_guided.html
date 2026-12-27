@@ -12,15 +12,21 @@
     {% if audit_readiness.calculation_scope %}<p>{{ audit_readiness.calculation_scope.status }}. {{ audit_readiness.calculation_scope.sales_missing_basis_count }} sale transaction{% if audit_readiness.calculation_scope.sales_missing_basis_count != 1 %}s{% endif %} lack complete acquisition support. Source defects: {{ audit_readiness.calculation_scope.source_issue_count }}.</p>{% endif %}
   </header>
   <div class="gainz-results-cards gainz-export-readiness-cards">
-    <article><span>Status</span><strong>{{ audit_readiness.status }}</strong><small>{{ audit_readiness.summary }}</small></article>
+    <article><span>Status</span><strong>{{ audit_readiness.export_verdict_label if audit_readiness.verdict_is_consistent else audit_readiness.status }}</strong><small>{{ audit_readiness.verdict_headline if audit_readiness.verdict_is_consistent else audit_readiness.summary }}</small></article>
     <article><span>Unresolved groups</span><strong>{{ audit_readiness.blocker_groups|length }}</strong><small>Carried into packet status and the work order.</small></article>
-    <article><span>Reference-only evidence</span><strong>{{ packet_preview.reference_only_files_count }}</strong><small>Listed by path or label; files are not copied.</small></article>
-    <article><span>Copied files</span><strong>{{ packet_preview.copied_files_count }}</strong><small>Included inside the packet and listed with hashes.</small></article>
+    <article><span>Reference-only evidence (default policy)</span><strong>{{ packet_preview.reference_only_files_count }}</strong><small>Reflects default {{ packet_preview.audience }} policy; you can choose Detailed CPA workpapers or Full local archive on Question 3.</small></article>
+    <article><span>Copied files (default policy)</span><strong>{{ packet_preview.copied_files_count }}</strong><small>Reflects default {{ packet_preview.audience }} policy; updated after Question 3.</small></article>
   </div>
   {% if audit_readiness.is_ready %}
-  <div class="gainz-inline-success"><strong>Ready for review output.</strong> Generate files, then compare them with source records before filing.</div>
+  <div class="gainz-inline-success"><strong>{{ audit_readiness.verdict_headline }}</strong> {{ audit_readiness.verdict_detail }}</div>
   {% else %}
-  <div class="gainz-conservative-scenario"><h2>Draft output required</h2><p>{{ audit_readiness.next_action }} You may continue for research or professional handoff, but the generated files will remain visibly marked DRAFT.</p></div>
+  <div class="gainz-conservative-scenario">
+    <h2>Draft output required</h2>
+    <p>{{ audit_readiness.next_action }} You may continue for research or professional handoff, but the generated files will remain visibly marked DRAFT.</p>
+    {% if audit_readiness.cpa_needed_categories %}
+    <ul class="mb-0 pl-3">{% for cat in audit_readiness.cpa_needed_categories %}<li><strong>{{ cat.title }}</strong>: {{ cat.explanation }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
   {% endif %}
   {% include 'cpa_review_summary.html' %}
   <div class="gainz-sticky-actions">
@@ -127,7 +133,7 @@
   <div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('export_blueprint.index', guided=1, question='type', output_location=selected_output_location, output_type=selected_export_type, packet_mode=selected_packet_mode, draft=(1 if guided_draft_selected else none)) }}">Back</a><a class="btn btn-primary" href="{{ url_for('export_blueprint.index', guided=1, question='generate', output_location=selected_output_location, output_type=selected_export_type, packet_mode=selected_packet_mode, draft=(1 if guided_draft_selected else none)) }}">Continue to acknowledgment</a></div>
 
   {% else %}
-  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Final question</p><h1 id="export-question">Generate the {% if selected_export_type == 'workbook' %}workbook{% elif selected_export_type == 'both' %}audit packet and workbook{% else %}{{ packet_preview.audience|lower }}{% endif %}?</h1><p>BasisTrace will save this output locally and preserve the previewed disclosure policy and readiness status. Nothing is sent automatically.</p></header>
+  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Final question</p><h1 id="export-question">Generate the {% if selected_export_type == 'workbook' %}workbook{% elif selected_export_type == 'both' %}audit packet and workbook{% else %}{{ packet_preview.audience }}{% endif %}?</h1><p>BasisTrace will save this output locally and preserve the previewed disclosure policy and readiness status. Nothing is sent automatically.</p></header>
   <div class="gainz-question-panel">
     <label for="export_output_location" class="sr-only">Output folder</label><select id="export_output_location" class="form-control gainz-hidden-control" aria-hidden="true" tabindex="-1">{% for location in output_location_choices %}<option value="{{ location.value }}" data-folder="{{ location.path }}" {% if location.value == selected_output_location %}selected{% endif %}>{{ location.label }}</option>{% endfor %}</select>
     <div class="gainz-inline-note mb-3">
@@ -158,7 +164,7 @@
     <p id="export_button_text" class="gainz-export-status" role="status"></p>
     <div class="gainz-sticky-actions">
       <a class="btn btn-link" href="{{ url_for('export_blueprint.index', guided=1, question='contents', output_location=selected_output_location, output_type=selected_export_type, packet_mode=selected_packet_mode, draft=(1 if guided_draft_selected else none)) }}">Back</a>
-      {% if selected_export_type == 'workbook' %}<button type="button" id="export_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready %}workbook{% else %}draft workbook{% endif %}</button>{% elif selected_export_type == 'both' %}<button type="button" id="both_output_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready %}packet and workbook{% else %}draft packet and workbook{% endif %}</button>{% else %}<button type="button" id="audit_packet_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready and selected_packet_mode != 'questions_only' %}audit packet{% else %}draft {{ packet_preview.audience|lower }}{% endif %}</button>{% endif %}
+      {% if selected_export_type == 'workbook' %}<button type="button" id="export_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready %}workbook{% else %}draft workbook{% endif %}</button>{% elif selected_export_type == 'both' %}<button type="button" id="both_output_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready %}packet and workbook{% else %}draft packet and workbook{% endif %}</button>{% else %}<button type="button" id="audit_packet_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready %}{{ packet_preview.audience }}{% else %}draft {{ packet_preview.audience }}{% endif %}</button>{% endif %}
     </div>
   </div>
   {% endif %}

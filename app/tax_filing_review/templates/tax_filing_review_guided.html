@@ -129,7 +129,7 @@
           <option value="form_8949">Form 8949</option><option value="schedule_d">Schedule D</option>
           <option value="filed_return">Filed return</option><option value="crypto_workbook">Crypto workbook or tax-software summary</option>
           <option value="broker_form">Broker form or summary</option><option value="payment_receipt">Payment receipt</option>
-          <option value="account_transcript">Account transcript</option><option value="estimate">Estimate or draft</option>
+          <option value="account_transcript">Account transcript</option><option value="wage_income_transcript">Wage and income transcript</option><option value="estimate">Estimate or draft</option>
           <option value="other">Unknown or other supporting document</option>
         </select>
         <p>This saves evidence only. It does not add transactions or confirm filed totals or payments.</p>
@@ -138,7 +138,7 @@
       </div>
       <button type="button" class="btn btn-link" data-clear-document>Cancel and clear document</button>
     </div>
-    <div class="gainz-conditional-fields" data-show-for="reference_path" hidden><div class="form-group"><label for="guided_document_reference">Local file path or clear reference</label><input id="guided_document_reference" name="evidence_reference" type="text" class="form-control" placeholder="Example: C:\Taxes\2019 Form 8949.pdf"></div><div class="form-group"><label for="guided_document_type_path">Document type</label><select id="guided_document_type_path" name="document_type" class="form-control"><option value="form_8949">Form 8949</option><option value="schedule_d">Schedule D</option><option value="filed_return">Filed return</option><option value="crypto_workbook">Crypto workbook or tax-software summary</option><option value="broker_form">Broker form</option><option value="other">Other supporting document</option></select></div></div>
+    <div class="gainz-conditional-fields" data-show-for="reference_path" hidden><div class="form-group"><label for="guided_document_reference">Local file path or clear reference</label><input id="guided_document_reference" name="evidence_reference" type="text" class="form-control" placeholder="Example: C:\Taxes\2019 Form 8949.pdf"></div><div class="form-group"><label for="guided_document_type_path">Document type</label><select id="guided_document_type_path" name="document_type" class="form-control"><option value="form_8949">Form 8949</option><option value="schedule_d">Schedule D</option><option value="filed_return">Filed return</option><option value="account_transcript">Account transcript</option><option value="wage_income_transcript">Wage and income transcript</option><option value="crypto_workbook">Crypto workbook or tax-software summary</option><option value="broker_form">Broker form</option><option value="other">Other supporting document</option></select></div></div>
     <div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('tax_filing_review_blueprint.index', guided=1, year=selected_year, question='crypto') }}">Back</a><button class="btn btn-primary" type="submit">Save and continue</button></div>
   </form>
 
@@ -180,7 +180,29 @@
   {% if selected_year_evidence %}<details class="gainz-interview-details"><summary>View {{ selected_year_evidence|length }} item{% if selected_year_evidence|length != 1 %}s{% endif %} recorded for {{ selected_year }}</summary><div class="gainz-details-body gainz-evidence-list">{% for evidence in selected_year_evidence %}<article><strong>{{ evidence.evidence_type_label }}</strong><span>{{ evidence.display_name }}</span><small>{% if evidence.evidence_type in ['review_scope', 'guided_year_complete'] %}Internal review setting (not a supporting document){% elif evidence.copy_to_packet %}Copied to packet{% else %}Reference only{% endif %}</small>{% if evidence.evidence_type not in ['review_scope', 'guided_year_complete'] %}<a href="{{ url_for('tax_filing_review_blueprint.evidence_facts', evidence_id=evidence.evidence_id, guided=1, return_to=request.full_path) }}">Review this document's facts and tax years</a>{% endif %}</article>{% endfor %}</div></details>{% endif %}
   <p class="gainz-expert-link"><a href="{{ url_for('tax_filing_review_blueprint.index', expert=1) }}">Open Expert Tax Evidence tools</a></p>
   {% else %}
-  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 4: Tax Evidence</p><h1 id="tax-evidence-question">Tax evidence review is complete</h1><p>Each relevant year has a saved receipt. Missing or uncertain evidence remains visible as a draft limitation.</p></header>
+  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 4: Tax Evidence</p><h1 id="tax-evidence-question">Tax evidence review is complete</h1>
+    {% if alignment.overall_status == 'Aligned' and evidence_inventory.metrics.years_needing_review == 0 %}
+    <p>Looks consistent so far — still have a CPA verify. Your imported transaction history, balances, and filed totals line up with no open tax-evidence gaps detected.</p>
+    {% else %}
+    <p>Each relevant year has a saved receipt. Missing or uncertain evidence remains visible as a draft limitation.</p>
+    {% endif %}
+  </header>
+  {% if evidence_inventory.rows %}
+  <div class="gainz-question-panel mb-3">
+    <h2>Year-by-year tax-match verdicts</h2>
+    <dl class="gainz-definition-list">
+      {% for row in evidence_inventory.rows %}
+      <div><dt>{{ row.year }}</dt><dd><strong>{{ row.year_verdict }}</strong></dd></div>
+      {% endfor %}
+    </dl>
+  </div>
+  {% endif %}
+  <details class="gainz-interview-details">
+    <summary>How crypto gains compare to taxes paid (Schedule D vs. Form 1040)</summary>
+    <div class="gainz-details-body">
+      <p class="mb-0">Form 8949 / Schedule D capital gain or loss is not the same number as Form 1040 total tax paid (which combines W-2/ordinary income, tax brackets, withholding, credits, and separate state returns). Always have a CPA verify your overall filing.</p>
+    </div>
+  </details>
   <div class="gainz-question-panel"><div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('export_blueprint.review_queue', guided=1) }}">Back</a><a class="btn btn-primary" href="{{ url_for('results_blueprint.index', guided=1) }}">Continue to Results</a></div></div>
   {% endif %}
 </section>

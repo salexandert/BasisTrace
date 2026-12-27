@@ -737,6 +737,16 @@ def save_guided_tax_question():
                 trusted_path=trusted_path,
             )
             transactions.save(description=f"Recorded guided payment evidence for {year}")
+        elif answer == "no_separate_payment":
+            transactions.set_tax_evidence_record(
+                year=year,
+                evidence_type="no_separate_payment",
+                evidence_label=f"{year} no separate payment evidence applies",
+                evidence_path="",
+                copy_to_packet=False,
+                notes=note or "User confirmed no separate payment evidence applies; this does not assign $0 tax to crypto.",
+            )
+            transactions.save(description=f"Recorded no-separate-payment confirmation for {year}")
         state.update({"payment": answer, "payment_reference": reference})
         next_question = "receipt"
 
@@ -916,7 +926,19 @@ def save_guided_payment_review():
             copy_to_packet=request.form.get("copy_to_packet") == "1",
             trusted_path=os.path.exists(reference),
         )
-    elif decision in {"no_separate_payment", "needs_research"}:
+    elif decision == "no_separate_payment":
+        transactions.set_tax_evidence_record(
+            year=year,
+            evidence_type="no_separate_payment",
+            evidence_label=f"{year} no separate payment evidence applies",
+            evidence_path="",
+            copy_to_packet=False,
+            notes=(
+                note
+                or "User confirmed no separate payment evidence applies; this does not establish $0 tax attributable to crypto."
+            ),
+        )
+    elif decision == "needs_research":
         transactions.set_tax_evidence_record(
             year=year,
             evidence_type="other",
@@ -925,11 +947,7 @@ def save_guided_payment_review():
             copy_to_packet=False,
             notes=(
                 note
-                or (
-                    "User reported no separate payment evidence; this does not establish tax attributable to crypto."
-                    if decision == "no_separate_payment"
-                    else "Payment evidence needs research; no crypto-specific tax amount was inferred."
-                )
+                or "Payment evidence needs research; no crypto-specific tax amount was inferred."
             ),
         )
     else:
@@ -1038,7 +1056,7 @@ def confirm_suggested_filed_totals():
     year = request.form.get("year", type=int)
     evidence_id = request.form.get("evidence_id")
     evidence = next((row for row in transactions.tax_evidence_records
-                     if evidence_id and row.get('evidence_id') == evidence_id and row.get('year') == year), None)
+                     if evidence_id and row.get('evidence_id') == evidence_id and row.get('year') in (year, None, '')), None)
     source = Path(evidence.get('evidence_path') or '') if evidence else None
     if not source or source.suffix.lower() not in {'.csv', '.xlsx'} or not source.is_file():
         abort(400, 'Only an available CSV or XLSX evidence record for this year can use this confirmation. Review PDF facts separately.')

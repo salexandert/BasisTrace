@@ -1243,16 +1243,39 @@ def _packet_success_context(packet_path):
             "(Local folder path intentionally omitted — use Copy path separately.)"
         )
 
+    readme_first_path = packet_path / "README_FIRST.md"
+    readme_first_preview = ""
+    if readme_first_path.exists() and readme_first_path.is_file():
+        try:
+            readme_first_preview = readme_first_path.read_text(encoding="utf-8", errors="replace")[:12000]
+        except OSError:
+            readme_first_preview = ""
+    material_assumptions = summary.get("material_assumptions") or []
+    material_assumptions_count = int(summary.get("material_assumptions_count", len(material_assumptions)) or 0)
+    verdict_headline = summary.get("verdict_headline") or (
+        "Looks consistent so far — still have a CPA verify."
+        if is_ready
+        else "CPA review needed — draft packet preserves open items"
+    )
+    export_verdict_label = summary.get("export_verdict_label") or (
+        "Consistent — CPA verification recommended"
+        if is_ready
+        else "Draft packet"
+    )
+
     return {
         "packet_path": str(packet_path),
         "packet_name": packet_path.name,
         "packet_mode": packet_mode,
         "audience_label": audience_label,
-        "readme_first_path": str(packet_path / "README_FIRST.md"),
+        "readme_first_path": str(readme_first_path),
+        "readme_first_preview": readme_first_preview,
         "packet_exists": packet_path.exists() and packet_path.is_dir(),
         "status": packet_review_status(is_ready),
         "status_class": "status-verified" if is_ready else "status-needs-review",
         "is_draft": not is_ready,
+        "verdict_headline": verdict_headline,
+        "export_verdict_label": export_verdict_label,
         "summary": summary.get("readiness_summary", "Open the packet status file for details."),
         "generated_at": generated_at or "Unknown",
         "packet_size": _format_bytes(packet_size),
@@ -1262,7 +1285,8 @@ def _packet_success_context(packet_path):
         "missing_transaction_source_count": counts['missing_transaction_sources'],
         "open_questions_count": summary.get("open_questions_count", 0),
         "open_blocker_groups": blocker_groups,
-        "material_assumptions": summary.get("material_assumptions") or [],
+        "material_assumptions": material_assumptions,
+        "material_assumptions_count": material_assumptions_count,
         "review_first": review_first,
         "cpa_summary": cpa_summary,
     }
@@ -1556,6 +1580,11 @@ def review_queue():
 def review_queue_lead():
     transactions = current_app.config['transactions']
     guided_mode = _guided_requested()
+    filter_params = {}
+    for param in ("sort", "year", "impact", "quick_wins"):
+        val = str(request.form.get(param) or request.args.get(param) or "").strip()
+        if val:
+            filter_params[param] = val
     item_id = str(request.form.get("item_id") or "").strip()
     lead_key = str(request.form.get("lead_key") or "").strip()
     lead_label = str(request.form.get("lead_label") or lead_key).strip()
@@ -1608,6 +1637,11 @@ def undo_retrieval():
 def review_queue_save():
     transactions = current_app.config['transactions']
     guided_mode = _guided_requested()
+    filter_params = {}
+    for param in ("sort", "year", "impact", "quick_wins"):
+        val = str(request.form.get(param) or request.args.get(param) or "").strip()
+        if val:
+            filter_params[param] = val
     item_id = str(request.form.get("item_id") or "").strip()
     decision = str(request.form.get("decision") or "").strip()
     workflow_action = str(request.form.get("workflow_action") or "apply").strip()
@@ -1632,7 +1666,7 @@ def review_queue_save():
         previous = transactions.work_order_reviews
         existing = transactions.get_work_order_review(item_id)
         if existing and existing.get("decision") == "needs_research":
-            return redirect(url_for('export_blueprint.review_queue', guided=1, saved=1))
+            return redirect(url_for('export_blueprint.review_queue', guided=1, saved=1, **filter_params))
         if existing:
             return 'This item already has a review. Reload the queue to see the current decision.', 409
         retrieval_task = note or (
@@ -1675,6 +1709,7 @@ def review_queue_save():
             guided=1 if guided_mode else None,
             expert=None if guided_mode else 1,
             saved=1,
+            **filter_params,
         ))
 
     session.pop('retrieval_undo', None)
@@ -1790,7 +1825,7 @@ def review_queue_save():
     transactions.save(description=f"Updated review queue item: {WORK_ORDER_REVIEW_DECISIONS[decision]}")
     session.pop("gainz_resolution_preview", None)
 
-    return redirect(url_for('export_blueprint.review_queue', guided=1, saved=1))
+    return redirect(url_for('export_blueprint.review_queue', guided=1, saved=1, **filter_params))
 
 
 @blueprint.route('/review_queue/reverse', methods=['POST'])
