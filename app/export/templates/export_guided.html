@@ -49,17 +49,33 @@
   </form>
 
   {% elif guided_question == 'type' %}
-  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Question 3 of 5</p><h1 id="export-question">What should BasisTrace generate?</h1><p>An audit packet is recommended for a complete handoff. A workbook is useful for spreadsheet review.</p></header>
+  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Question 3 of 5</p><h1 id="export-question">Who is this output for, and what should BasisTrace generate?</h1><p>Choose your sharing and disclosure policy before previewing contents so every count matches what gets written.</p></header>
   <form class="gainz-question-panel" method="GET" action="{{ url_for('export_blueprint.index') }}">
     <input type="hidden" name="guided" value="1"><input type="hidden" name="question" value="contents"><input type="hidden" name="output_location" value="{{ selected_output_location }}">{% if guided_draft_selected %}<input type="hidden" name="draft" value="1">{% endif %}
-    <fieldset class="gainz-choice-list"><legend class="sr-only">Choose output type</legend><label class="gainz-choice-option"><input type="radio" name="output_type" value="packet" checked><span><strong>CPA audit packet</strong><small>Workbook, status documents, work order, evidence manifest, source receipts, and CPA handoff notes.</small></span></label><label class="gainz-choice-option"><input type="radio" name="output_type" value="workbook"><span><strong>Excel workbook only</strong><small>Transactions, links, reports, evidence inventory, and packet-status sheet.</small></span></label><label class="gainz-choice-option"><input type="radio" name="output_type" value="both"><span><strong>Audit packet and separate workbook</strong><small>Create the complete packet plus a separate workbook in the selected folder.</small></span></label></fieldset>
+    <fieldset class="gainz-choice-list mb-3" id="packet_mode_fieldset">
+      <legend class="h6 mb-2">1. Choose sharing &amp; disclosure policy</legend>
+      <label class="gainz-choice-option">
+        <input id="packet_mode_questions" type="radio" name="packet_mode" value="questions_only" {% if selected_packet_mode == 'questions_only' %}checked{% endif %}>
+        <span><strong>Questions only (recommended default for initial intake)</strong><small>Short summary, scope, and grouped requests only. No workbook, transaction rows, IDs, free-text notes, or original filenames.</small></span>
+      </label>
+      <label class="gainz-choice-option">
+        <input id="packet_mode_shareable" type="radio" name="packet_mode" value="shareable_brief" {% if selected_packet_mode == 'shareable_brief' %}checked{% endif %}>
+        <span><strong>Detailed CPA workpapers (sensitive transaction data)</strong><small>Omits original CSV copies and local profile paths, but includes transaction-level records, dates, IDs, balances, and notes. Review contents before sharing.</small></span>
+      </label>
+      <label class="gainz-choice-option">
+        <input id="packet_mode_full" type="radio" name="packet_mode" value="full_archive" {% if selected_packet_mode == 'full_archive' %}checked{% endif %}>
+        <span><strong>Full local archive (not anonymous)</strong><small>Copies original source CSVs into <code>02_source_files/</code> and retains full provenance for your local archive.</small></span>
+      </label>
+    </fieldset>
+    <fieldset class="gainz-choice-list"><legend class="h6 mb-2">2. Choose output format</legend><label class="gainz-choice-option"><input type="radio" name="output_type" value="packet" {% if selected_export_type == 'packet' %}checked{% endif %}><span><strong>CPA audit packet</strong><small>Uses the disclosure policy selected above.</small></span></label><label class="gainz-choice-option"><input type="radio" name="output_type" value="workbook" {% if selected_export_type == 'workbook' %}checked{% endif %}><span><strong>Excel workbook only</strong><small>Transactions, links, reports, evidence inventory, and packet-status sheet.</small></span></label><label class="gainz-choice-option"><input type="radio" name="output_type" value="both" {% if selected_export_type == 'both' %}checked{% endif %}><span><strong>Audit packet and separate workbook</strong><small>Create the packet plus a separate workbook in the selected folder.</small></span></label></fieldset>
     <div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('export_blueprint.index', guided=1, question='location', draft=(1 if guided_draft_selected else none)) }}">Back</a><button class="btn btn-primary" type="submit">Review contents</button></div>
   </form>
 
   {% elif guided_question == 'contents' %}
-  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Question 4 of 5</p><h1 id="export-question">Review what will be included</h1><p>Check the output folder, privacy handling, unresolved groups, and material assumptions before generating files.</p></header>
+  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Question 4 of 5</p><h1 id="export-question">Review what will be included</h1><p>Check the disclosure policy, output folder, delivery counts, and open items before generating files. Nothing is sent automatically.</p></header>
   <div class="gainz-question-panel">
     <dl class="gainz-export-preview-list">
+      <div><dt>Sharing mode</dt><dd><strong>{{ packet_preview.audience }}</strong></dd></div>
       <div><dt>Output</dt><dd>{% if selected_export_type == 'workbook' %}Excel workbook{% elif selected_export_type == 'both' %}CPA audit packet and separate workbook{% else %}CPA audit packet{% endif %}</dd></div>
       <div><dt>Folder</dt><dd>{{ packet_preview.output_folder }}</dd></div>
       <div><dt>Packet name</dt><dd>{{ packet_preview.packet_name }}</dd></div>
@@ -69,44 +85,68 @@
       <div><dt>Missing original transaction files</dt><dd>{{ packet_preview.missing_transaction_source_count }}</dd></div>
       <div><dt>Unresolved groups</dt><dd>{{ packet_preview.unresolved_blocker_group_count }}</dd></div>
     </dl>
-    {% if packet_preview.open_questions and selected_export_type != 'workbook' %}
+    {% if selected_packet_mode == 'questions_only' %}
+    <div class="gainz-inline-note mb-3"><strong>Minimum disclosure:</strong> Only counts and general grouped requests are written. No workbook, transaction rows, source IDs, free-text notes, or original filenames are included.</div>
+    <details class="gainz-interview-details" open>
+      <summary>Preview exact Questions-only text ({{ packet_preview.open_questions_count }} open item{% if packet_preview.open_questions_count != 1 %}s{% endif %})</summary>
+      <pre id="questions_only_preview" class="border rounded p-3 bg-light mt-2 mb-0">{{ packet_preview.questions_text }}</pre>
+    </details>
+    {% elif selected_packet_mode == 'shareable_brief' %}
+    <div class="gainz-inline-note mb-3" role="note"><strong>Disclosure reminder:</strong> This includes transaction-level records and notes, even though the original CSVs are excluded. Review contents before sharing.</div>
+    {% else %}
+    <div class="gainz-inline-note mb-3" role="note"><strong>Full local archive (not anonymous):</strong> Copies original source CSVs into <code>02_source_files/</code> alongside transaction-level workpapers and full provenance.</div>
+    {% endif %}
+    {% if packet_preview.open_questions and selected_export_type != 'workbook' and selected_packet_mode != 'questions_only' %}
     <details class="gainz-interview-details">
       <summary>Open questions included in the packet ({{ packet_preview.open_questions|length }})</summary>
-      <ol class="gainz-details-body">
-        {% for question in packet_preview.open_questions %}
-        <li><strong>{{ question.asset }} {{ question.blocker_type }}</strong>
-          <p>{{ question.next_action }}</p>
-          {% if question.cpa_question %}<p>{{ question.cpa_question }}</p>{% endif %}
-        </li>
-        {% endfor %}
-      </ol>
+      <div class="gainz-details-body">
+        <div class="mb-2 d-flex flex-wrap align-items-center">
+          <label for="export_open_questions_filter" class="sr-only">Filter open questions</label>
+          <input id="export_open_questions_filter" type="search" class="form-control form-control-sm mr-2" style="max-width:22rem;" placeholder="Filter by asset, type, or keyword...">
+          <span id="export_open_questions_count" class="small text-muted">Showing up to 10 of {{ packet_preview.open_questions|length }} total</span>
+        </div>
+        <ol id="export_open_questions_list" class="mb-2" data-page-size="10">
+          {% for question in packet_preview.open_questions %}
+          <li class="gainz-open-q-item"{% if loop.index > 10 %} hidden{% endif %}><strong>{{ question.asset }} {{ question.blocker_type }}</strong>
+            <p class="mb-1">{{ question.next_action }}</p>
+            {% if question.cpa_question %}<p class="mb-1 text-muted">{{ question.cpa_question }}</p>{% endif %}
+          </li>
+          {% endfor %}
+        </ol>
+        {% if packet_preview.open_questions|length > 10 %}
+        <button type="button" id="export_open_questions_more" class="btn btn-outline-secondary btn-sm">Show 25 more</button>
+        {% endif %}
+      </div>
     </details>
     {% endif %}
+    {% if selected_packet_mode != 'questions_only' %}
     <p class="gainz-distinction-note"><strong>Reference only:</strong> the path or label is listed and the file is not copied. Your CPA may not be able to open a local path on their computer; arrange a separate secure handoff. <strong>Copied:</strong> the selected file is included and hashed in the manifest.</p>
+    {% endif %}
     {% if packet_preview.material_assumptions %}<details class="gainz-interview-details"><summary>Review {{ packet_preview.material_assumptions|length }} material assumption{% if packet_preview.material_assumptions|length != 1 %}s{% endif %}</summary><div class="gainz-details-body gainz-assumption-list">{% for assumption in packet_preview.material_assumptions %}<article><span>{{ assumption.category }} &middot; {{ assumption.status }}</span><strong>{{ assumption.title }}</strong><p>{{ assumption.detail }}</p></article>{% endfor %}</div></details>{% endif %}
   </div>
-  <div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('export_blueprint.index', guided=1, question='type', output_location=selected_output_location, draft=(1 if guided_draft_selected else none)) }}">Back</a><a class="btn btn-primary" href="{{ url_for('export_blueprint.index', guided=1, question='generate', output_location=selected_output_location, output_type=selected_export_type, draft=(1 if guided_draft_selected else none)) }}">Continue to acknowledgment</a></div>
+  <div class="gainz-sticky-actions"><a class="btn btn-link" href="{{ url_for('export_blueprint.index', guided=1, question='type', output_location=selected_output_location, output_type=selected_export_type, packet_mode=selected_packet_mode, draft=(1 if guided_draft_selected else none)) }}">Back</a><a class="btn btn-primary" href="{{ url_for('export_blueprint.index', guided=1, question='generate', output_location=selected_output_location, output_type=selected_export_type, packet_mode=selected_packet_mode, draft=(1 if guided_draft_selected else none)) }}">Continue to acknowledgment</a></div>
 
   {% else %}
-  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Final question</p><h1 id="export-question">Generate the {% if selected_export_type == 'workbook' %}workbook{% elif selected_export_type == 'both' %}audit packet and workbook{% else %}audit packet{% endif %}?</h1><p>BasisTrace will save this output locally and preserve the readiness status shown below.</p></header>
+  <header class="gainz-interview-heading"><p class="gainz-question-count">Stage 6: Export &middot; Final question</p><h1 id="export-question">Generate the {% if selected_export_type == 'workbook' %}workbook{% elif selected_export_type == 'both' %}audit packet and workbook{% else %}{{ packet_preview.audience|lower }}{% endif %}?</h1><p>BasisTrace will save this output locally and preserve the previewed disclosure policy and readiness status. Nothing is sent automatically.</p></header>
   <div class="gainz-question-panel">
     <label for="export_output_location" class="sr-only">Output folder</label><select id="export_output_location" class="form-control gainz-hidden-control" aria-hidden="true" tabindex="-1">{% for location in output_location_choices %}<option value="{{ location.value }}" data-folder="{{ location.path }}" {% if location.value == selected_output_location %}selected{% endif %}>{{ location.label }}</option>{% endfor %}</select>
-    {% if not audit_readiness.is_ready %}
-    <div id="draft_export_ack_panel" class="gainz-draft-acknowledgment" data-ready="0">
-      <fieldset class="mb-3" id="packet_mode_fieldset">
-        <legend class="h6 mb-1">Choose packet sharing mode</legend>
-        <div class="gainz-ack-row">
-          <input id="packet_mode_shareable" name="packet_mode" type="radio" value="shareable_brief" checked>
-          <label for="packet_mode_shareable"><strong>Shareable review brief (recommended default)</strong><span class="d-block small text-muted">Omits raw source CSV copies and scrubs absolute local profile paths.</span></label>
-        </div>
-        <div class="gainz-ack-row">
-          <input id="packet_mode_full" name="packet_mode" type="radio" value="full_archive">
-          <label for="packet_mode_full"><strong>Full local archive (not anonymous)</strong><span class="d-block small text-muted">Copies original source CSVs into <code>02_source_files/</code> and retains full provenance. Review before sharing externally.</span></label>
-        </div>
-      </fieldset>
+    <div class="gainz-inline-note mb-3">
+      <strong>Previewed sharing mode: {{ packet_preview.audience }}</strong>
+      ({{ packet_preview.copied_files_count }} copied file{% if packet_preview.copied_files_count != 1 %}s{% endif %}, {{ packet_preview.reference_only_files_count }} reference-only).
+      {% if selected_packet_mode == 'shareable_brief' %}
+      <span class="d-block mt-1">This includes transaction-level records and notes, even though the original CSVs are excluded. Review contents before sharing.</span>
+      {% elif selected_packet_mode == 'questions_only' %}
+      <span class="d-block mt-1">Only counts and general intake questions will be written. No workbook, transactions, identifiers, notes, or original filenames.</span>
+      {% else %}
+      <span class="d-block mt-1">Full local archive (not anonymous): includes copied original source CSVs and full provenance.</span>
+      {% endif %}
+      <a class="d-inline-block mt-1" href="{{ url_for('export_blueprint.index', guided=1, question='type', output_location=selected_output_location, output_type=selected_export_type, packet_mode=selected_packet_mode, draft=(1 if guided_draft_selected else none)) }}">Change sharing mode</a>
+    </div>
+    {% if not audit_readiness.is_ready or selected_packet_mode == 'questions_only' %}
+    <div id="draft_export_ack_panel" class="gainz-draft-acknowledgment" data-ready="0" data-packet-mode="{{ selected_packet_mode }}" data-preview-key="{{ packet_preview_key }}">
       <div class="gainz-ack-row">
         <input id="include_open_questions_in_draft" class="gainz-native-checkbox" type="checkbox" checked>
-        <label for="include_open_questions_in_draft"><strong>Include open questions and retrieval tasks in this draft packet.</strong><span class="d-block small text-muted">Export choice — separate from recording &ldquo;I don&rsquo;t know&rdquo; on individual rows.</span></label>
+        <label for="include_open_questions_in_draft"><strong>Include open questions and retrieval tasks in this draft output.</strong><span class="d-block small text-muted">Export choice — separate from recording &ldquo;I don&rsquo;t know&rdquo; on individual rows.</span></label>
       </div>
       <div class="gainz-ack-row">
         <input id="draft_export_ack" class="gainz-native-checkbox" type="checkbox">
@@ -114,11 +154,11 @@
       </div>
       <p id="draft_export_ack_message" class="text-danger" role="alert" style="display: none;">Confirm the draft limitation before generating files.</p>
     </div>
-    {% else %}<div id="draft_export_ack_panel" data-ready="1" hidden></div>{% endif %}
+    {% else %}<div id="draft_export_ack_panel" data-ready="1" data-packet-mode="{{ selected_packet_mode }}" data-preview-key="{{ packet_preview_key }}" hidden></div>{% endif %}
     <p id="export_button_text" class="gainz-export-status" role="status"></p>
     <div class="gainz-sticky-actions">
-      <a class="btn btn-link" href="{{ url_for('export_blueprint.index', guided=1, question='contents', output_location=selected_output_location, output_type=selected_export_type, draft=(1 if guided_draft_selected else none)) }}">Back</a>
-      {% if selected_export_type == 'workbook' %}<button type="button" id="export_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready %}workbook{% else %}draft workbook{% endif %}</button>{% elif selected_export_type == 'both' %}<button type="button" id="both_output_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready %}packet and workbook{% else %}draft packet and workbook{% endif %}</button>{% else %}<button type="button" id="audit_packet_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready %}audit packet{% else %}draft audit packet{% endif %}</button>{% endif %}
+      <a class="btn btn-link" href="{{ url_for('export_blueprint.index', guided=1, question='contents', output_location=selected_output_location, output_type=selected_export_type, packet_mode=selected_packet_mode, draft=(1 if guided_draft_selected else none)) }}">Back</a>
+      {% if selected_export_type == 'workbook' %}<button type="button" id="export_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready %}workbook{% else %}draft workbook{% endif %}</button>{% elif selected_export_type == 'both' %}<button type="button" id="both_output_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready %}packet and workbook{% else %}draft packet and workbook{% endif %}</button>{% else %}<button type="button" id="audit_packet_button" class="btn btn-primary">Generate {% if audit_readiness.is_ready and selected_packet_mode != 'questions_only' %}audit packet{% else %}draft {{ packet_preview.audience|lower }}{% endif %}</button>{% endif %}
     </div>
   </div>
   {% endif %}

@@ -5039,17 +5039,55 @@ $(document).ready(function() {
     });
 
     function exportOutputPayload() {
-        var isReady = String($('#draft_export_ack_panel').data('ready')) == '1';
+        var panel = $('#draft_export_ack_panel');
+        var isReady = String(panel.data('ready')) == '1';
         var isGuided = new URLSearchParams(window.location.search || '').get('guided') == '1';
-        var selectedMode = $('input[name="packet_mode"]:checked').val() || (isGuided ? 'shareable_brief' : 'full_archive');
+        var selectedMode = panel.attr('data-packet-mode') || $('input[name="packet_mode"]:checked').val() || (isGuided ? 'questions_only' : 'full_archive');
+        var previewKey = panel.attr('data-preview-key') || '';
         return {
             'output_location': $('#export_output_location').val(),
             'draft_acknowledged': isReady || $('#draft_export_ack').is(':checked'),
             'guided': isGuided ? '1' : '',
             'packet_mode': selectedMode,
-            'include_source_copies': selectedMode === 'full_archive'
+            'include_source_copies': selectedMode === 'full_archive',
+            'preview_key': previewKey
         };
     }
+
+    (function initOpenQuestionsPagination() {
+        var list = document.getElementById('export_open_questions_list');
+        if (!list) {
+            return;
+        }
+        var items = Array.prototype.slice.call(list.querySelectorAll('.gainz-open-q-item'));
+        var filterInput = document.getElementById('export_open_questions_filter');
+        var moreBtn = document.getElementById('export_open_questions_more');
+        var countEl = document.getElementById('export_open_questions_count');
+        var limit = parseInt(list.getAttribute('data-page-size') || '10', 10) || 10;
+
+        function render() {
+            var q = (filterInput && filterInput.value ? filterInput.value : '').trim().toLowerCase();
+            var matched = items.filter(function(el) {
+                return !q || el.textContent.toLowerCase().indexOf(q) !== -1;
+            });
+            items.forEach(function(el) { el.hidden = true; });
+            var visible = matched.slice(0, limit);
+            visible.forEach(function(el) { el.hidden = false; });
+            if (countEl) {
+                countEl.textContent = 'Showing ' + visible.length + ' of ' + matched.length + ' matching (' + items.length + ' total)';
+            }
+            if (moreBtn) {
+                moreBtn.hidden = matched.length <= visible.length;
+            }
+        }
+        if (filterInput) {
+            filterInput.addEventListener('input', function() { limit = 10; render(); });
+        }
+        if (moreBtn) {
+            moreBtn.addEventListener('click', function() { limit += 25; render(); });
+        }
+        render();
+    })();
 
     function exportResponsePath(data) {
         if (typeof data == 'string') {

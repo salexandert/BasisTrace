@@ -10,6 +10,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 from app.services.export_service import ExportService
+from app.services.packet_disclosure import export_view, delivery_inventory, digest_file, questions_text
 from app.services.import_warning_service import import_warning_audit_rows
 from app.services.source_overlap_service import detect_source_overlaps
 from app.services.tax_evidence_service import (
@@ -24,7 +25,6 @@ from app.services.packet_plan_service import (
     reconciliation_work_order_markdown,
     reconciliation_work_order_rows,
     tax_evidence_packet_counts,
-    transaction_source_paths,
     unknown_gap_memos_markdown,
     unresolved_gap_memo_rows,
 )
@@ -80,42 +80,41 @@ class AuditPacketService:
         self.packet_root = Path(packet_root)
         self.export_folder = export_folder
 
-    def create_packet(self, transactions, packet_mode=None, include_source_copies=None):
+    def create_packet(self, transactions, packet_mode=None, include_source_copies=None, expected_inventory=None):
         mode = str(packet_mode or "full_archive").strip().lower()
-        if mode not in {"shareable_brief", "full_archive"}:
-            mode = "full_archive"
-        if include_source_copies is None:
-            copy_sources = (mode == "full_archive")
-        else:
-            copy_sources = bool(include_source_copies)
+        if include_source_copies is not None and bool(include_source_copies) != (mode == "full_archive"):
+            raise ValueError("Source-copy selection conflicts with the chosen audience.")
         self._packet_mode = mode
-        self._include_source_copies = copy_sources
+        transactions = export_view(transactions, mode)
+        self._delivery = delivery_inventory(transactions, mode)
+        if expected_inventory is not None and expected_inventory != self._delivery:
+            raise ValueError("Evidence changed. Review the packet contents again.")
 
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         readiness = get_audit_readiness_summary(transactions)
         packet_prefix = "basistrace_audit_packet" if readiness["is_ready"] else "basistrace_audit_packet_DRAFT"
         if mode == "shareable_brief":
             packet_prefix += "_SHAREABLE"
+        elif mode == "questions_only":
+            packet_prefix = "basistrace_audit_packet_DRAFT_QUESTIONS"
         self.packet_root.mkdir(parents=True, exist_ok=True)
         packet_dir = self._unique_packet_path(self.packet_root / f"{packet_prefix}_{timestamp}")
         staging_dir = self.packet_root / f".{packet_dir.name}.building-{uuid.uuid4().hex[:8]}"
 
         published = False
         try:
-            self._build_packet(
-                transactions,
-                staging_dir,
-                readiness,
-                published_packet_dir=packet_dir,
-            )
-            if mode == "shareable_brief":
-                self._scrub_shareable_local_paths(staging_dir)
-                # Refresh inventory and SHA-256 sums after scrubbing absolute paths.
-                self._write_inventory(staging_dir)
-            self._validate_packet_contract(staging_dir, readiness)
+            if mode == "questions_only":
+                self._write_questions(staging_dir, readiness, transactions)
+            else:
+                self._build_packet(transactions, staging_dir, readiness, published_packet_dir=packet_dir)
+                if mode == "shareable_brief":
+                    self._scrub_shareable_local_paths(staging_dir)
+                    self._write_inventory(staging_dir)
+                self._validate_packet_contract(staging_dir, readiness)
             staging_dir.replace(packet_dir)
             published = True
-            self._validate_published_packet_paths(packet_dir)
+            if mode != "questions_only":
+                self._validate_published_packet_paths(packet_dir)
         except Exception as exc:
             shutil.rmtree(staging_dir, ignore_errors=True)
             if published:
@@ -169,6 +168,44 @@ class AuditPacketService:
                     wb.save(path)
                 wb.close()
 
+    def _write_questions(self, folder, readiness, transactions):
+        # Construct a new minimal packet, never a redacted copy of the ledger.
+        manifests = folder / "03_manifests"
+        manifests.mkdir(parents=True)
+        rows = unresolved_gap_memo_rows(reconciliation_work_order_rows(readiness, transactions))
+        assumptions = material_assumption_rows(transactions)
+        content = questions_text(rows, assumptions)
+        (folder / "README_FIRST.md").write_text(content, encoding="utf-8")
+        with (manifests / "evidence_manifest.csv").open("w", newline="", encoding="utf-8") as file:
+            writer = csv.DictWriter(
+                file,
+                fieldnames=[
+                    "category",
+                    "role",
+                    "status",
+                    "source_path",
+                    "packet_relative_path",
+                    "source_sha256",
+                    "packet_sha256",
+                    "size_bytes",
+                    "last_write_time",
+                ],
+            )
+            writer.writeheader()
+        summary = dict(
+            packet_contract_version=self.PACKET_CONTRACT_VERSION,
+            packet_mode="questions_only",
+            readiness_is_ready=False,
+            readiness_summary="Draft intake questions only. No transactions, notes, identifiers, or attachments.",
+            open_questions_count=len(rows),
+            material_assumptions_count=len(assumptions),
+            readiness_blocker_groups=[],
+            material_assumptions=[],
+            copied_files_count=0,
+        )
+        (manifests / "audit_packet_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        self._write_inventory(folder)
+
     def _build_packet(self, transactions, packet_dir, readiness, published_packet_dir=None):
         packet_dir.mkdir(parents=True, exist_ok=False)
         published_packet_dir = Path(published_packet_dir or packet_dir)
@@ -208,53 +245,18 @@ class AuditPacketService:
             )
         manifest_rows.append(report_manifest_row)
 
-        for source in self._source_paths(transactions):
-            source_path = Path(source)
-            if not getattr(self, "_include_source_copies", True):
-                manifest_rows.append(
-                    {
-                        "category": "source_file",
-                        "role": "Transaction source excluded from shareable review brief (no raw copy included)",
-                        "status": "EXCLUDED_FOR_SHARING",
-                        "source_path": source_path.name,
-                        "packet_relative_path": "",
-                        "source_sha256": "",
-                        "packet_sha256": "",
-                        "size_bytes": "",
-                        "last_write_time": "",
-                    }
-                )
+        for entry in self._delivery:
+            if entry["status"] != "COPIED":
+                manifest_rows.append(entry)
                 continue
-            if not source_path.exists() or not source_path.is_file():
-                manifest_rows.append(
-                    {
-                        "category": "source_file",
-                        "role": "Transaction source referenced by imported data but unavailable on disk",
-                        "status": "MISSING",
-                        "source_path": str(source_path),
-                        "packet_relative_path": "",
-                        "source_sha256": "",
-                        "packet_sha256": "",
-                        "size_bytes": "",
-                        "last_write_time": "",
-                    }
-                )
-                continue
-
-            destination = self._unique_destination(packet_dir / "02_source_files", source_path.name)
-            shutil.copy2(source_path, destination)
-            manifest_rows.append(
-                self._manifest_row(
-                    source_path=source_path,
-                    packet_path=destination,
-                    packet_dir=packet_dir,
-                    category="source_file",
-                    role="Source transaction file referenced by imported data",
-                    status="COPIED",
-                )
-            )
-
-        manifest_rows.extend(self._copy_tax_evidence_files(packet_dir, transactions))
+            source = Path(entry["source_path"])
+            dest = packet_dir / entry["packet_relative_path"]
+            dest.parent.mkdir(exist_ok=True)
+            shutil.copy2(source, dest)
+            copied = self._manifest_row(source, dest, packet_dir, entry["category"], entry["role"], "COPIED")
+            if copied["packet_sha256"] != entry["source_sha256"] or copied["source_sha256"] != entry["source_sha256"]:
+                raise ValueError("Original file changed while copying. Review packet contents again.")
+            manifest_rows.append(copied)
 
         if not readiness["is_ready"]:
             self._write_draft_not_ready_memo(packet_dir, readiness)
@@ -386,6 +388,31 @@ class AuditPacketService:
                     f"Audit packet contract failed; temporary staging path stored in {path.name}."
                 )
 
+        manifest_path = packet_dir / "03_manifests" / "evidence_manifest.csv"
+        copied_rows = []
+        with manifest_path.open(newline="", encoding="utf-8") as file:
+            for row in csv.DictReader(file):
+                if row.get("status") != "COPIED":
+                    continue
+                copied_rows.append(row)
+                rel = str(row.get("packet_relative_path") or "").strip()
+                target = packet_dir / rel if rel else None
+                if not rel or target is None or not target.is_file():
+                    raise ValueError(f"Manifest COPIED file is missing from packet: {rel or row.get('source_path')}")
+                expected_hash = str(row.get("packet_sha256") or row.get("source_sha256") or "").strip().lower()
+                if expected_hash and digest_file(target).lower() != expected_hash:
+                    raise ValueError(f"Manifest COPIED file hash mismatch: {rel}")
+
+        if not copied_rows:
+            for doc_name in ("README_FIRST.md", "CPA_REVIEW_BRIEF.md"):
+                doc_path = packet_dir / doc_name
+                if doc_path.is_file():
+                    doc_text = doc_path.read_text(encoding="utf-8", errors="replace")
+                    if "[COPIED" in doc_text or "delivery: COPIED" in doc_text:
+                        raise ValueError(
+                            f"Contradictory delivery status: {doc_name} claims COPIED while 0 files were copied."
+                        )
+
     def _validate_published_packet_paths(self, packet_dir):
         summary_path = packet_dir / "03_manifests" / "audit_packet_summary.json"
         summary = json.loads(summary_path.read_text(encoding="utf-8"))
@@ -440,8 +467,6 @@ class AuditPacketService:
             encoding="utf-8",
         )
 
-    def _source_paths(self, transactions):
-        return transaction_source_paths(transactions)
 
     def _draft_report_path(self, report_path):
         report_path = Path(report_path)
@@ -570,7 +595,7 @@ class AuditPacketService:
             or ["- None recorded"]
         )
         from app.services.cpa_review_service import cpa_review_brief
-        brief = cpa_review_brief(transactions, readiness)
+        brief = cpa_review_brief(transactions, readiness, manifest_rows=manifest_rows)
         years_label = ", ".join(str(y) for y in brief.get("years_covered") or []) or "None established yet"
         top_questions = brief.get("taxpayer_requests") or []
 
@@ -697,7 +722,11 @@ class AuditPacketService:
             "",
             "- BasisTrace generated this packet locally from imported transaction records, user-entered holdings, review decisions, and tax evidence references stored on this computer.",
             "- The workbook in `01_reports/` was generated from the current BasisTrace save.",
-            "- Transaction source files that still existed on disk were copied into `02_source_files/`.",
+            (
+                "- Transaction source files that still existed on disk were copied into `02_source_files/`."
+                if counts['copied_transaction_sources']
+                else "- Original transaction source CSV copies were excluded from `02_source_files/` for sharing; transaction-level workpapers, identifiers, and notes remain in `01_reports/`."
+            ),
             "- Tax evidence is reference-only by default. Tax evidence files are copied only when the user explicitly marks them for packet copy.",
             "- Open blockers and warning decisions are preserved in `README_FIRST.md`, `PACKET_STATUS.md`, and the reconciliation work order files.",
             "",
@@ -734,7 +763,7 @@ class AuditPacketService:
 
     def _write_for_cpas(self, packet_dir, readiness, manifest_rows, transactions):
         from app.services.cpa_review_service import cpa_review_brief, cpa_review_markdown
-        brief = cpa_review_brief(transactions, readiness)
+        brief = cpa_review_brief(transactions, readiness, manifest_rows=manifest_rows)
         (packet_dir / 'CPA_REVIEW_BRIEF.md').write_text(cpa_review_markdown(brief), encoding='utf-8')
         (packet_dir / '03_manifests' / 'cpa_review_brief.json').write_text(
             json.dumps(brief, indent=2, default=str), encoding='utf-8')
@@ -847,73 +876,6 @@ class AuditPacketService:
         ]
         (packet_dir / "PRIVACY_AND_EVIDENCE_HANDLING.md").write_text("\n".join(lines), encoding="utf-8")
 
-    def _copy_tax_evidence_files(self, packet_dir, transactions):
-        rows = []
-        evidence_dir = packet_dir / "02_source_files" / "tax_evidence"
-        evidence_dir.mkdir(parents=True, exist_ok=True)
-
-        for record in getattr(transactions, "tax_evidence_records", []) or []:
-            evidence_path = str(record.get("evidence_path") or "")
-            evidence_type = tax_evidence_type_label(record.get("evidence_type"))
-            role = f"Tax evidence for {record.get('year') or 'unassigned year'}: {evidence_type}"
-
-            if not evidence_path:
-                rows.append({
-                    "category": "tax_evidence",
-                    "role": role,
-                    "status": "REFERENCE_ONLY",
-                    "source_path": record.get("evidence_label", ""),
-                    "packet_relative_path": "",
-                    "source_sha256": "",
-                    "packet_sha256": "",
-                    "size_bytes": "",
-                    "last_write_time": "",
-                })
-                continue
-
-            source_path = Path(evidence_path)
-            if not source_path.exists() or not source_path.is_file():
-                rows.append({
-                    "category": "tax_evidence",
-                    "role": role,
-                    "status": "MISSING",
-                    "source_path": str(source_path),
-                    "packet_relative_path": "",
-                    "source_sha256": "",
-                    "packet_sha256": "",
-                    "size_bytes": "",
-                    "last_write_time": "",
-                })
-                continue
-
-            if not record.get("copy_to_packet"):
-                rows.append({
-                    "category": "tax_evidence",
-                    "role": role,
-                    "status": "REFERENCE_ONLY",
-                    "source_path": str(source_path),
-                    "packet_relative_path": "",
-                    "source_sha256": "",
-                    "packet_sha256": "",
-                    "size_bytes": "",
-                    "last_write_time": "",
-                })
-                continue
-
-            destination = self._unique_destination(evidence_dir, source_path.name)
-            shutil.copy2(source_path, destination)
-            rows.append(
-                self._manifest_row(
-                    source_path=source_path,
-                    packet_path=destination,
-                    packet_dir=packet_dir,
-                    category="tax_evidence",
-                    role=role,
-                    status="COPIED",
-                )
-            )
-
-        return rows
 
     def _manifest_row(self, source_path, packet_path, packet_dir, category, role, status):
         source_path = Path(source_path)
@@ -1471,17 +1433,8 @@ class AuditPacketService:
                 })
 
     def _manifest_evidence_link(self, row, manifest_rows):
-        source_file = str(row.get("source_file") or "").strip()
-        first_name = os.path.basename(source_file.split(",")[0].strip()) if source_file else ""
-        for entry in manifest_rows or []:
-            if entry.get("category") not in {"source_file", "tax_evidence"}:
-                continue
-            entry_base = os.path.basename(str(entry.get("source_path") or ""))
-            if first_name and entry_base == first_name:
-                return entry.get("status", ""), entry.get("packet_relative_path", "")
-        if row.get("evidence_reference"):
-            return "REFERENCE_ONLY", ""
-        return "NOT_ATTACHED", ""
+        from app.services.cpa_review_service import evidence_link
+        return evidence_link(row, manifest_rows)
 
     def _revision_saves(self, transactions):
         view = str(getattr(transactions, "view", "") or "").strip()
@@ -1731,6 +1684,7 @@ class AuditPacketService:
         evidence_counts = tax_evidence_packet_counts(transactions)
         summary = {
             "packet_contract_version": self.PACKET_CONTRACT_VERSION,
+            "packet_mode": self._packet_mode,
             "created_at": datetime.now().isoformat(timespec="seconds"),
             "packet_path": (
                 Path(published_packet_dir or packet_dir).name
@@ -1778,19 +1732,6 @@ class AuditPacketService:
             encoding="utf-8",
         )
 
-    def _unique_destination(self, directory, filename):
-        candidate = directory / filename
-        if not candidate.exists():
-            return candidate
-
-        stem = candidate.stem
-        suffix = candidate.suffix
-        index = 2
-        while True:
-            candidate = directory / f"{stem}_{index}{suffix}"
-            if not candidate.exists():
-                return candidate
-            index += 1
 
     def _sha256(self, path):
         digest = hashlib.sha256()

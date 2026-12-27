@@ -150,14 +150,19 @@ def material_assumption_rows(transactions):
     return rows
 
 
-def get_packet_preview(transactions, readiness, output_dir):
+def get_packet_preview(transactions, readiness, output_dir, packet_mode="full_archive"):
     from app.services.cpa_review_service import cpa_review_brief
+    from app.services.packet_disclosure import MODES, delivery_inventory, questions_text
+    inventory = delivery_inventory(transactions, packet_mode)
     source_inventory = transaction_source_inventory(transactions)
-    available_sources = [row for row in source_inventory if row['status'] == 'AVAILABLE']
-    missing_sources = [row for row in source_inventory if row['status'] == 'MISSING']
-    evidence_counts = tax_evidence_packet_counts(transactions)
-    is_ready = bool(readiness.get("is_ready"))
+    minimal = packet_mode == "questions_only"
+    available_sources = [row for row in inventory if row['category'] == 'source_file' and row['status'] == 'COPIED']
+    missing_sources = [row for row in source_inventory if row['status'] == 'MISSING' and not minimal]
+    evidence_counts = {key: sum(row['category'] == 'tax_evidence' and row['status'] == key.upper()
+                                for row in inventory) for key in ('copied', 'reference_only', 'missing')}
+    is_ready = bool(readiness.get("is_ready")) and not minimal
     packet_prefix = "basistrace_audit_packet" if is_ready else "basistrace_audit_packet_DRAFT"
+    packet_prefix += {"questions_only": "_QUESTIONS", "shareable_brief": "_SHAREABLE", "full_archive": ""}[packet_mode]
     unresolved_items = list(readiness.get("blockers") or []) + list(readiness.get("warnings") or [])
     unresolved_groups = list(readiness.get("blocker_groups") or [])
 
@@ -165,6 +170,11 @@ def get_packet_preview(transactions, readiness, output_dir):
     questions = unresolved_gap_memo_rows(reconciliation_work_order_rows(readiness, transactions))
 
     return {
+        "delivery_inventory": inventory,
+        "packet_mode": packet_mode,
+        "audience": MODES[packet_mode],
+        "questions_text": questions_text(questions, assumptions) if minimal else "",
+        "open_questions_count": len(questions),
         "status": packet_review_status(is_ready),
         "status_class": readiness.get("status_class", ""),
         "is_draft": not is_ready,
@@ -189,7 +199,7 @@ def get_packet_preview(transactions, readiness, output_dir):
         "material_assumptions": assumptions,
         "output_folder": str(output_dir or ""),
         "packet_name": f"{packet_prefix}_YYYY-MM-DD_HH-MM-SS",
-        "cpa_review_brief": cpa_review_brief(transactions, readiness),
+        "cpa_review_brief": cpa_review_brief(transactions, readiness, manifest_rows=inventory),
     }
 
 
@@ -505,12 +515,17 @@ def _compact_parts(parts):
 
 
 def _investigator_profile(row):
+    from app.services.import_warning_service import is_reward_label
     blocker_type = row.get("blocker_type", "")
     asset = row.get("asset") or "N/A"
     year = row.get("year") or "N/A"
     date = row.get("date") or "N/A"
     source_file = row.get("source_file") or "N/A"
     issue = row.get("suspected_issue") or "Review needed."
+    raw_row_type = str(row.get("raw_row_type") or "").strip()
+    row_type = str(row.get("row_type") or "").strip()
+    is_reward = is_reward_label(raw_row_type)
+    is_clean_movement = (not is_reward) and row_type in {"Send", "Receive"}
 
     known = _compact_parts([
         f"Blocker type: {blocker_type}",
@@ -696,6 +711,66 @@ def _investigator_profile(row):
         ),
     }
 
+    if blocker_type in {"Import warning decision", "Reviewed import warning blocker"}:
+        if is_reward:
+            return {
+                "what_basistrace_knows": known,
+                "why_it_matters": (
+                    "Provider reward/staking labels are clues, not verified tax treatment. "
+                    "Reviewing the provider statement once covers all related reward entries for the period."
+                ),
+                "what_basistrace_does_not_know": [
+                    f"Whether the {asset} provider statement confirms these {raw_row_type or 'reward'} dates, amounts, and tax treatment.",
+                    "Whether these entries were already included on a prior 1099 or tax return.",
+                ],
+                "likely_explanations": [
+                    f"The exchange or wallet labeled these entries as {raw_row_type or 'rewards'}.",
+                    "Supporting provider reward/staking statements for the period have not been verified yet.",
+                ],
+                "evidence_to_look_for": [
+                    f"Provider {raw_row_type or 'reward'} statement or annual income/staking summary covering {asset} for {year}.",
+                ],
+                "plain_language_questions": [
+                    f"Do you have the provider statement confirming these {asset} {raw_row_type or 'reward'} entries?",
+                    "Were these rewards already reported on a prior tax return or 1099?",
+                ],
+                "allowed_outcomes": [choice["label"] for choice in work_order_review_choices()],
+                "suggested_cpa_question": (
+                    f"Review the provider statement for {asset} {raw_row_type or 'reward'} entries in {year} "
+                    "and confirm income/basis treatment."
+                ),
+            }
+        if is_clean_movement:
+            direction_label = "withdrawal" if row_type == "Send" else "deposit"
+            counterpart = "receiving wallet or exchange" if row_type == "Send" else "sending wallet, exchange, or purchase record"
+            return {
+                "what_basistrace_knows": known,
+                "why_it_matters": (
+                    f"A readable {direction_label} does not prove whether the {asset} moved between accounts you own "
+                    "or represents a taxable event."
+                ),
+                "what_basistrace_does_not_know": [
+                    f"Whether another {counterpart} statement explains this {asset} {direction_label}.",
+                    "Whether both accounts belong to the same owner.",
+                ],
+                "likely_explanations": [
+                    f"The {direction_label} may be an own-account transfer whose other side is in another wallet or exchange export.",
+                    "The movement may be a payment, gift, disposal, or receipt whose supporting record is not yet imported.",
+                ],
+                "evidence_to_look_for": [
+                    f"Statement or CSV export from the {counterpart} covering {asset} around {year}.",
+                ],
+                "plain_language_questions": [
+                    f"Which wallet or exchange was on the other side of this {asset} {direction_label}?",
+                    "Do you have a statement showing who owned that account?",
+                ],
+                "allowed_outcomes": [choice["label"] for choice in work_order_review_choices()],
+                "suggested_cpa_question": (
+                    f"Compare this {asset} {direction_label} ({year}) against {counterpart} statements "
+                    "before classifying ownership or tax treatment."
+                ),
+            }
+
     return {
         "what_basistrace_knows": known,
         "why_it_matters": why_by_type.get(blocker_type, "This item should be documented before treating the packet as complete."),
@@ -714,7 +789,7 @@ def _apply_gap_investigator(row):
 
 
 def reconciliation_work_order_rows(readiness, transactions=None):
-    from app.services.import_warning_service import review_category
+    from app.services.import_warning_service import is_reward_label, review_category
     rows = []
 
     def add_row(
@@ -730,6 +805,8 @@ def reconciliation_work_order_rows(readiness, transactions=None):
         suspected_issue="",
         next_action="",
         status="Open",
+        raw_row_type="",
+        row_type="",
     ):
         priority, priority_label = WORK_ORDER_PRIORITIES.get(
             blocker_type,
@@ -750,6 +827,8 @@ def reconciliation_work_order_rows(readiness, transactions=None):
             "suspected_issue": suspected_issue,
             "next_action": next_action,
             "status": status,
+            "raw_row_type": raw_row_type,
+            "row_type": row_type,
         })
 
     for row in readiness.get('missing_records', {}).get('source_files', []) or []:
@@ -801,12 +880,26 @@ def reconciliation_work_order_rows(readiness, transactions=None):
         issue = row.get("issue") or row.get("warning", "")
         if row.get("row") not in (None, "", "N/A"):
             issue = f"Row {row['row']}: {review_category(row)}. {issue}"
+        raw_row_type = str(row.get("raw_row_type") or "").strip()
+        row_type = str(row.get("row_type") or "").strip()
+        is_reward = is_reward_label(raw_row_type)
         follow_up = row.get("decision_follow_up") or row.get("next_action", "")
-        if row.get("decision") == "unknown_needs_research" and row.get("row_type") in ("Send", "Receive"):
-            history = "receiving wallet" if row["row_type"] == "Send" else "sending account or acquisition"
+        if is_reward and (not has_decision or row.get("decision") in {"unknown_needs_research", "sent_to_cpa"}):
+            follow_up = (
+                f"Check the provider statement for these {row.get('asset', '')} {raw_row_type or 'reward'} entries "
+                "(dates, amounts, and verified treatment). Source labels are clues, not verified tax treatment."
+            )
+        elif row.get("decision") == "unknown_needs_research" and row_type in ("Send", "Receive"):
+            history = "receiving wallet" if row_type == "Send" else "sending account or acquisition"
             follow_up = (f"Check {history} history for {row.get('row_date') or 'this event'} "
                          f"({row.get('quantity') or 'quantity unknown'} {row.get('asset', '')}). "
                          "If unavailable, ask your preparer what other record would help.")
+        elif not has_decision and row_type in ("Send", "Receive"):
+            history = "receiving wallet or exchange" if row_type == "Send" else "sending wallet, exchange, or purchase"
+            follow_up = (
+                f"Check {history} records for {row.get('asset', '')} around {row.get('row_date') or 'this date'} "
+                "before classifying ownership or tax treatment."
+            )
         from app.services.tax_evidence_service import _year_from_date_value
         warning_year = _year_from_date_value(row.get("row_date") or row.get("event_day") or row.get("date"))
         add_row(
@@ -821,9 +914,11 @@ def reconciliation_work_order_rows(readiness, transactions=None):
             next_action=(
                 f"{decision_label}. {follow_up}".strip()
                 if has_decision
-                else row.get("next_action", "") or "Choose a review decision or add a note."
+                else follow_up or "Choose a review decision or add a note."
             ),
             status=decision_label if has_decision else "Needs decision",
+            raw_row_type=raw_row_type,
+            row_type=row_type,
         )
 
     for row in readiness.get("missing_records", {}).get("source_overlaps", []) or []:

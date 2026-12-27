@@ -5,7 +5,7 @@
       {% if stage.accessible %}
       <a href="{{ stage.url }}" {% if stage.selected %}aria-current="step"{% endif %}>
       {% else %}
-      <button type="button" class="gainz-locked-stage" data-locked-stage data-message="Complete {{ guided_interview.active_stage.title }} before opening {{ stage.title }}." aria-describedby="gainz-stage-lock-message">
+      <button type="button" class="gainz-locked-stage" data-locked-stage data-message="{% if guided_interview.has_transactions %}{{ stage.title }} is available for research — choose Continue with unanswered questions or finish {{ guided_interview.active_stage.title }}.{% else %}Complete {{ guided_interview.active_stage.title }} before opening {{ stage.title }}.{% endif %}" aria-describedby="gainz-stage-lock-message">
       {% endif %}
         <span class="gainz-guided-step-marker" aria-hidden="true">
           {% if stage.complete %}<i class="fa fa-check"></i>{% else %}{{ stage.number }}{% endif %}
@@ -20,6 +20,10 @@
   </ol>
   {% set locked_stage = guided_interview.stages | selectattr('state', 'equalto', 'locked') | first %}
   {% if locked_stage %}
+  {% if guided_interview.has_transactions %}
+  <p id="gainz-stage-lock-message" class="gainz-stage-lock-message" role="status" aria-live="polite">Later stages are available for research. Choose Continue with unanswered questions or complete {{ guided_interview.active_stage.title }}.</p>
+  {% else %}
   <p id="gainz-stage-lock-message" class="gainz-stage-lock-message" role="status" aria-live="polite">Future stages are locked. Complete {{ guided_interview.active_stage.title }} to continue.</p>
+  {% endif %}
   {% endif %}
 </nav>

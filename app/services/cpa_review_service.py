@@ -1,53 +1,103 @@
 """A professional triage brief derived from existing reconciliation safeguards."""
+import ntpath
 import os
-from collections import defaultdict
+from collections import Counter, defaultdict
+
+from app.services.import_warning_service import is_reward_label
+from app.services.investigation_plan_service import readable_provider_name
 
 from app.services.packet_plan_service import (
     rank_work_order_rows,
     reconciliation_work_order_rows,
-    tax_evidence_packet_counts,
     transaction_source_inventory,
     unresolved_gap_memo_rows,
 )
+from app.services.tax_evidence_service import INTERNAL_SETTING_EVIDENCE_TYPES, tax_evidence_type_label
 
 
-def _source_delivery_lookup(sources):
-    lookup = {}
-    for row in sources or []:
-        path = str(row.get("source_path") or "")
-        basename = os.path.basename(path) if path else ""
-        status = "COPIED" if row.get("status") == "AVAILABLE" else "MISSING"
-        packet_rel = f"02_source_files/{basename}" if status == "COPIED" and basename else ""
-        entry = {"status": status, "packet_relative_path": packet_rel}
-        if path:
-            lookup[path] = entry
-        if basename and basename not in lookup:
-            lookup[basename] = entry
-    return lookup
+_SETTING_ROLES = tuple(': ' + tax_evidence_type_label(key) for key in INTERNAL_SETTING_EVIDENCE_TYPES)
 
 
-def _resolve_question_evidence(row, source_lookup, transactions):
-    source_file = str(row.get("source_file") or "").strip()
-    if source_file:
-        first_source = source_file.split(",")[0].strip()
-        match = source_lookup.get(first_source) or source_lookup.get(os.path.basename(first_source))
-        if match:
-            return match["status"], match["packet_relative_path"]
-    if row.get("blocker_type") == "Tax evidence review":
-        year_str = str(row.get("year") or "")
-        for rec in getattr(transactions, "tax_evidence_records", []) or []:
-            if str(rec.get("tax_year") or "") == year_str:
-                if str(rec.get("include_in_packet") or "").lower() in {"yes", "true", "1"}:
-                    name = os.path.basename(str(rec.get("evidence_path") or ""))
-                    return "COPIED", (f"02_source_files/tax_evidence/{name}" if name else "02_source_files/tax_evidence/")
-                return "REFERENCE_ONLY", ""
-        return "REFERENCE_ONLY", ""
-    if row.get("evidence_reference"):
-        return "REFERENCE_ONLY", ""
-    return "NOT_ATTACHED", ""
+def _is_setting(entry):
+    return (entry.get('evidence_type') in INTERNAL_SETTING_EVIDENCE_TYPES
+            or str(entry.get('role') or '').endswith(_SETTING_ROLES))
 
 
-def cpa_review_brief(transactions, readiness):
+def _delivery(entry):
+    status = entry.get('status') or 'NOT_ATTACHED'
+    if status == 'COPIED':
+        path = str(entry.get('packet_relative_path') or '').strip()
+        if not path or ntpath.isabs(path) or ntpath.splitdrive(path)[0] or '..' in path.replace('\\', '/').split('/'):
+            return 'NOT_ATTACHED', ''
+        return status, path.replace('\\', '/')
+    return ('REFERENCE_ONLY' if status == 'REFERENCE' else status), ''
+
+
+def evidence_link(row, manifest_rows):
+    """Link one question to one delivered file, never just the first matching name."""
+    source = str(row.get('source_file') or '').strip().replace('\\', '/')
+    year = str(row.get('year') or '')
+    tax_review = row.get('blocker_type') == 'Tax evidence review'
+    matches = []
+    for entry in manifest_rows or ():
+        category = entry.get('category')
+        if category not in {'source_file', 'tax_evidence'} or _is_setting(entry):
+            continue
+        if tax_review and category != 'tax_evidence':
+            continue
+        if source:
+            path = str(entry.get('source_path') or '').replace('\\', '/')
+            # Shareable manifests retain only the basename of excluded files.
+            if '/' not in source:
+                path = ntpath.basename(path)
+            elif entry.get('status') == 'EXCLUDED_FOR_SHARING' and path == ntpath.basename(source):
+                return 'EXCLUDED_FOR_SHARING', ''
+            if path == source:
+                matches.append(entry)
+        elif tax_review and year and (str(entry.get('year') or '') == year
+                                     or str(entry.get('role') or '').startswith(f'Tax evidence for {year}:')):
+            matches.append(entry)
+    if len(matches) > 1 or (',' in source and not matches):
+        return 'AMBIGUOUS', ''
+    if matches:
+        return _delivery(matches[0])
+    return ('REFERENCE_ONLY' if row.get('evidence_reference') else 'NOT_ATTACHED'), ''
+
+
+def _preview_manifest(transactions):
+    """Project delivery for the preview only. A supplied manifest supersedes it entirely."""
+    for source in transaction_source_inventory(transactions):
+        yield {
+            'category': 'source_file', 'source_path': source['source_path'],
+            'status': 'COPIED' if source['status'] == 'AVAILABLE' else 'MISSING',
+            'packet_relative_path': os.path.join('02_source_files', source['name']),
+        }
+    for record in getattr(transactions, 'tax_evidence_records', []) or ():
+        path = str(record.get('evidence_path') or '')
+        status = 'REFERENCE_ONLY'
+        if path and not os.path.isfile(path):
+            status = 'MISSING'
+        elif path and record.get('copy_to_packet'):
+            status = 'COPIED'
+        yield {
+            'category': 'tax_evidence', 'year': record.get('year'),
+            'evidence_type': record.get('evidence_type'), 'status': status,
+            'source_path': path or record.get('evidence_label', ''),
+            'packet_relative_path': os.path.join('02_source_files', 'tax_evidence', ntpath.basename(path)),
+        }
+
+
+def _evidence_counts(manifest):
+    documents = [entry for entry in manifest if entry.get('category') == 'tax_evidence' and not _is_setting(entry)]
+    counts = Counter(_delivery(entry)[0] for entry in documents)
+    return {
+        'copied': counts['COPIED'], 'reference_only': counts['REFERENCE_ONLY'],
+        'missing': counts['MISSING'], 'total': len(documents), 'supporting_documents': len(documents),
+        'review_settings_count': sum(_is_setting(entry) for entry in manifest if entry.get('category') == 'tax_evidence'),
+    }
+
+
+def cpa_review_brief(transactions, readiness, manifest_rows=None):
     from app.services.tax_evidence_service import get_tax_evidence_inventory_summary
     from app.services.input_integrity_service import calculation_scope
     from utils import get_tax_filing_alignment_summary
@@ -55,8 +105,14 @@ def cpa_review_brief(transactions, readiness):
     alignment = get_tax_filing_alignment_summary(transactions)
     inventory = get_tax_evidence_inventory_summary(transactions, alignment)
     alignment_by_year = {row['year']: row for row in alignment['rows']}
-    sources = transaction_source_inventory(transactions)
-    source_lookup = _source_delivery_lookup(sources)
+    manifest = list(_preview_manifest(transactions) if manifest_rows is None else manifest_rows)
+    sources = []
+    for entry in manifest:
+        if entry.get('category') == 'source_file':
+            path = str(entry.get('source_path') or '')
+            status, _ = _delivery(entry)
+            sources.append({'source_path': path, 'name': ntpath.basename(path),
+                            'status': 'AVAILABLE' if status == 'COPIED' else status})
     missing_sources = [row for row in sources if row['status'] == 'MISSING']
     years = []
     for row in sorted(inventory['rows'], key=lambda item: item['year']):
@@ -71,6 +127,9 @@ def cpa_review_brief(transactions, readiness):
         elif scope['sales_missing_basis_count']:
             status = 'Acquisition support incomplete'
             action = 'Find acquisition records or record a supported professional-directed treatment for each affected sale.'
+        elif row.get('movements_only'):
+            status = 'Movement review only'
+            action = row['next_action']
         elif row['status'] not in {'Ready', 'Not applicable / zero confirmed', 'Open tax year - filing not due'}:
             status = 'Evidence follow-up required'
             action = row['next_action']
@@ -103,24 +162,35 @@ def cpa_review_brief(transactions, readiness):
         transactions=transactions,
         sort_mode='leverage',
     )
+    is_shareable_manifest = any(
+        entry.get('category') == 'source_file' and entry.get('status') == 'EXCLUDED_FOR_SHARING'
+        for entry in manifest
+    )
+    if is_shareable_manifest:
+        from app.services.audit_packet_service import AuditPacketService
+        scrub = AuditPacketService._sanitize_local_paths_text
+    else:
+        scrub = lambda value: value
+
     requests = []
     gap_summary_buckets = defaultdict(lambda: {'count': 0, 'assets': set(), 'years': set(), 'known_impact_usd': 0.0, 'unknown_impact_count': 0})
     for row in ranked_rows:
-        delivery_status, packet_rel = _resolve_question_evidence(row, source_lookup, transactions)
+        delivery_status, packet_rel = evidence_link(row, manifest)
+        src_display = ntpath.basename(row['source_file']) if (is_shareable_manifest and row.get('source_file')) else row['source_file']
         requests.append({
             'item_id': row['item_id'],
             'category': row['blocker_type'],
             'asset': row['asset'],
             'year': row['year'],
-            'source': row['source_file'],
+            'source': scrub(src_display),
             'source_row': row.get('source_row', ''),
             'evidence_delivery_status': delivery_status,
             'evidence_packet_path': packet_rel,
             'transaction_value_usd': row.get('transaction_value_usd'),
             'estimated_impact_usd': row.get('estimated_impact_usd'),
-            'impact_explanation': row.get('impact_explanation', ''),
-            'question': row['suspected_issue'],
-            'next_action': row['next_action'],
+            'impact_explanation': scrub(row.get('impact_explanation', '')),
+            'question': scrub(row['suspected_issue']),
+            'next_action': scrub(row['next_action']),
             'decision': row.get('review_decision_label') or row['status'],
         })
         bucket = gap_summary_buckets[row['blocker_type']]
@@ -160,7 +230,7 @@ def cpa_review_brief(transactions, readiness):
         'executive_gap_summary': executive_gap_summary,
         'sources': sources,
         'missing_source_count': len(missing_sources),
-        'evidence_counts': tax_evidence_packet_counts(transactions),
+        'evidence_counts': _evidence_counts(manifest),
         'revision_num': getattr(transactions, 'revision_num', 0),
         'limitations': [
             'This brief is a review workpaper, not a filing approval, tax calculation certification, or estimate of tax due.',
@@ -200,7 +270,46 @@ def cpa_review_markdown(brief):
     else:
         lines.extend(['No open gaps recorded.', ''])
 
-    lines.extend(['## Year-By-Year Review', ''])
+    lines.extend([
+        '## Top Grouped Investigations (One-Page Triage)',
+        '',
+        f"Total row-level requests: {brief['request_count']} (open gap memos: {brief.get('open_questions_count', brief['request_count'])}). "
+        "Decision states do not establish that the underlying record exists.",
+        '',
+    ])
+    grouped_leads = defaultdict(lambda: {'count': 0, 'assets': set(), 'years': set(), 'sample': None})
+    for row in brief['taxpayer_requests']:
+        key = (row.get('category', 'Review'), row.get('asset') or 'General')
+        bucket = grouped_leads[key]
+        bucket['count'] += 1
+        if row.get('asset'):
+            bucket['assets'].add(row['asset'])
+        if row.get('year'):
+            bucket['years'].add(str(row['year']))
+        if bucket['sample'] is None:
+            bucket['sample'] = row
+
+    top_groups = sorted(grouped_leads.items(), key=lambda item: (-item[1]['count'], item[0]))[:6]
+    if top_groups:
+        for idx, ((cat, asset), bucket) in enumerate(top_groups, start=1):
+            sample = bucket['sample']
+            yrs = ', '.join(sorted(bucket['years'])) or 'undated'
+            delivery = sample.get('evidence_delivery_status') or 'NOT_ATTACHED'
+            lines.extend([
+                f"{idx}. **{cat} — {asset}** ({bucket['count']} item{'s' if bucket['count'] != 1 else ''}; years: {yrs}; delivery: {delivery})",
+                f"   Example question: {sample['question']}",
+                f"   Recommended next step: {sample['next_action']}",
+            ])
+        if len(grouped_leads) > len(top_groups) or brief['request_count'] > len(top_groups):
+            lines.append('')
+            lines.append(
+                f"Full row-level detail ({brief['request_count']} items) is in `01_reports/reconciliation_work_order.csv`, "
+                "`01_reports/unknown_gap_memos.md`, and `03_manifests/cpa_review_brief.json`."
+            )
+    else:
+        lines.append('- No open requests recorded.')
+
+    lines.extend(['', '## Year-By-Year Review (Reference Appendix)', ''])
     for row in brief['years']:
         facts = row['filing_facts']
         scope_note = row['calculation_scope']
@@ -224,45 +333,6 @@ def cpa_review_markdown(brief):
         ])
     if not brief['years']:
         lines.extend(['No tax years are established by the current records. Import sources or assign reviewed evidence; no filing year is inferred here.', ''])
-
-    lines.extend([
-        '## Top Grouped Investigations (One-Page Triage)',
-        '',
-        f"Total row-level requests: {brief['request_count']} (open gap memos: {brief.get('open_questions_count', brief['request_count'])}). "
-        "Decision states do not establish that the underlying record exists.",
-        '',
-    ])
-    grouped_leads = defaultdict(lambda: {'count': 0, 'assets': set(), 'years': set(), 'sample': None})
-    for row in brief['taxpayer_requests']:
-        key = (row.get('category', 'Review'), row.get('asset') or 'General')
-        bucket = grouped_leads[key]
-        bucket['count'] += 1
-        if row.get('asset'):
-            bucket['assets'].add(row['asset'])
-        if row.get('year'):
-            bucket['years'].add(str(row['year']))
-        if bucket['sample'] is None:
-            bucket['sample'] = row
-
-    top_groups = sorted(grouped_leads.items(), key=lambda item: (-item[1]['count'], item[0]))[:6]
-    if top_groups:
-        for (cat, asset), bucket in top_groups:
-            sample = bucket['sample']
-            yrs = ', '.join(sorted(bucket['years'])) or 'undated'
-            delivery = sample.get('evidence_delivery_status') or 'NOT_ATTACHED'
-            lines.extend([
-                f"- **{cat} — {asset}** ({bucket['count']} item{'s' if bucket['count'] != 1 else ''}; years: {yrs}; delivery: {delivery})",
-                f"  Example question: {sample['question']}",
-                f"  Recommended next step: {sample['next_action']}",
-            ])
-        if len(grouped_leads) > len(top_groups) or brief['request_count'] > len(top_groups):
-            lines.append('')
-            lines.append(
-                f"Full row-level detail ({brief['request_count']} items) is in `01_reports/reconciliation_work_order.csv`, "
-                "`01_reports/unknown_gap_memos.md`, and `03_manifests/cpa_review_brief.json`."
-            )
-    else:
-        lines.append('- No open requests recorded.')
 
     lines.extend(['', '## Missing Original Source Files', ''])
     lines.extend([f"- {os.path.basename(row['source_path']) or row['source_path']}" for row in brief['sources'] if row['status'] == 'MISSING'] or ['- None identified'])

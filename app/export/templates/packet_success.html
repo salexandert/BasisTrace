@@ -32,6 +32,7 @@
       <strong>{% if packet.is_draft %}Draft packet{% else %}Reconciliation-complete packet{% endif %}</strong>
     </div>
     <dl>
+      <div><dt>Sharing mode</dt><dd>{{ packet.audience_label }}</dd></div>
       <div><dt>Packet folder</dt><dd><code>{{ packet.packet_path }}</code></dd></div>
       <div><dt>Files copied</dt><dd>{{ packet.copied_files_count }}</dd></div>
       <div><dt>Evidence referenced only</dt><dd>{{ packet.reference_only_files_count }}</dd></div>

@@ -271,7 +271,7 @@ def _stage_statuses(transactions, facts):
             status = "Current"
             state = "current"
         else:
-            status = "Locked"
+            status = "Available for research" if facts["transaction_count"] else "Locked"
             state = "locked"
         statuses.append({"complete": done, "status": status, "state": state})
 

@@ -14,6 +14,7 @@ from flask_login import current_user, login_required
 from utils import *
 from app.services.export_service import ExportService
 from app.services.audit_packet_service import AuditPacketService
+from app.services.packet_disclosure import MODES as PACKET_DISCLOSURE_MODES, preview_key as build_packet_preview_key
 from app.services.holdings_performance_service import (
     fetch_coinbase_usd_prices,
     get_holdings_performance_summary,
@@ -87,6 +88,19 @@ def _output_dir_for_location(default_folder, create=False):
         output_dir.mkdir(parents=True, exist_ok=True)
 
     return output_dir.resolve()
+
+
+def _selected_packet_mode(default_mode="full_archive"):
+    payload = request.get_json(silent=True) or {}
+    raw = str(
+        payload.get("packet_mode")
+        or request.args.get("packet_mode")
+        or request.form.get("packet_mode")
+        or ""
+    ).strip().lower()
+    if raw in PACKET_DISCLOSURE_MODES:
+        return raw
+    return default_mode
 
 
 def _truthy_payload_value(value):
@@ -1194,18 +1208,46 @@ def _packet_success_context(packet_path):
     generated_at = ""
     if packet_path.exists():
         generated_at = datetime.datetime.fromtimestamp(packet_path.stat().st_mtime).strftime("%Y-%m-%d %I:%M %p")
-    review_first = [
-        "README_FIRST.md for the human packet orientation.",
-        "PACKET_STATUS.md for readiness, blockers, warnings, and evidence counts.",
-        "FOR_CPAS.md for the CPA-facing review order.",
-        "CPA_REVIEW_BRIEF.md for year-specific limits and records to request.",
-        "03_manifests/evidence_manifest.csv for copied, reference-only, and missing evidence.",
-        "01_reports/reconciliation_work_order.csv for unresolved review items.",
-    ]
+    packet_mode = str(summary.get("packet_mode") or "full_archive")
+    audience_label = PACKET_DISCLOSURE_MODES.get(packet_mode, "Full local archive")
+    if packet_mode == "questions_only":
+        review_first = [
+            "README_FIRST.md for the grouped intake questions and counts (no workbook, transaction rows, IDs, or notes).",
+            "03_manifests/audit_packet_summary.json and 03_manifests/SHA256SUMS.txt for verification.",
+        ]
+        cpa_summary = (
+            f"BasisTrace questions-only brief ({packet_review_status(is_ready).lower()}). "
+            f"Summary: {summary.get('readiness_summary', 'Open README_FIRST.md for details.')} "
+            f"Open questions: {summary.get('open_questions_count', 0)}. "
+            "No workbook, transaction rows, identifiers, notes, or source CSV copies are included. "
+            "(Local folder path intentionally omitted — use Copy path separately.)"
+        )
+    else:
+        review_first = [
+            "README_FIRST.md for the human packet orientation.",
+            "PACKET_STATUS.md for readiness, blockers, warnings, and evidence counts.",
+            "FOR_CPAS.md for the CPA-facing review order.",
+            "CPA_REVIEW_BRIEF.md for year-specific limits and records to request.",
+            "03_manifests/evidence_manifest.csv for copied, reference-only, and missing evidence.",
+            "01_reports/reconciliation_work_order.csv for unresolved review items.",
+        ]
+        cpa_summary = (
+            f"BasisTrace audit packet ({audience_label}): {packet_review_status(is_ready).lower()}. "
+            f"Summary: {summary.get('readiness_summary', 'Open PACKET_STATUS.md for details.')}. "
+            f"Copied files: {counts['copied_files']}. "
+            f"Missing original transaction files: {counts['missing_transaction_sources']}. "
+            f"Reference-only tax evidence records: {counts['reference_only_tax_evidence']}. "
+            f"Missing evidence paths: {counts['missing_tax_evidence']}. "
+            "Recommended first files: README_FIRST.md, PACKET_STATUS.md, FOR_CPAS.md, "
+            "CPA_REVIEW_BRIEF.md, 03_manifests/evidence_manifest.csv, and 01_reports/reconciliation_work_order.csv. "
+            "(Local folder path intentionally omitted — use Copy path separately.)"
+        )
 
     return {
         "packet_path": str(packet_path),
         "packet_name": packet_path.name,
+        "packet_mode": packet_mode,
+        "audience_label": audience_label,
         "readme_first_path": str(packet_path / "README_FIRST.md"),
         "packet_exists": packet_path.exists() and packet_path.is_dir(),
         "status": packet_review_status(is_ready),
@@ -1222,17 +1264,7 @@ def _packet_success_context(packet_path):
         "open_blocker_groups": blocker_groups,
         "material_assumptions": summary.get("material_assumptions") or [],
         "review_first": review_first,
-        "cpa_summary": (
-            f"BasisTrace audit packet: {packet_review_status(is_ready).lower()}. "
-            f"Summary: {summary.get('readiness_summary', 'Open PACKET_STATUS.md for details.')}. "
-            f"Copied files: {counts['copied_files']}. "
-            f"Missing original transaction files: {counts['missing_transaction_sources']}. "
-            f"Reference-only tax evidence records: {counts['reference_only_tax_evidence']}. "
-            f"Missing evidence paths: {counts['missing_tax_evidence']}. "
-            "Recommended first files: README_FIRST.md, PACKET_STATUS.md, FOR_CPAS.md, "
-            "CPA_REVIEW_BRIEF.md, 03_manifests/evidence_manifest.csv, and 01_reports/reconciliation_work_order.csv. "
-            "(Local folder path intentionally omitted — use Copy path separately.)"
-        ),
+        "cpa_summary": cpa_summary,
     }
 
 
@@ -1277,6 +1309,29 @@ def index():
         for row in output_location_choices:
             row["selected"] = row["value"] == preferred
 
+    selected_export_type = (
+        (request.args.get("output_type") or "packet").lower()
+        if (request.args.get("output_type") or "packet").lower() in {"packet", "workbook", "both"}
+        else "packet"
+    )
+    selected_packet_mode = _selected_packet_mode(
+        default_mode="questions_only" if guided_mode else "full_archive"
+    )
+    packet_preview = get_packet_preview(
+        transactions,
+        audit_readiness,
+        selected_output_folder,
+        packet_mode=selected_packet_mode,
+    )
+    packet_preview_key = build_packet_preview_key(transactions, packet_preview, selected_export_type)
+    if guided_mode and guided_question in {"contents", "generate"}:
+        session["gainz_packet_preview"] = {
+            "key": packet_preview_key,
+            "mode": selected_packet_mode,
+            "output_type": selected_export_type,
+            "inventory": packet_preview.get("delivery_inventory") or [],
+        }
+
     return render_template(
         'export_guided.html' if guided_mode else 'export.html',
         stats_table_data=stats_table_data,
@@ -1285,7 +1340,9 @@ def index():
         audit_packet_folder=_path_for_display(current_app.config['AUDIT_PACKET_FOLDER']),
         detected_tax_folder=_detected_tax_folder(),
         output_location_choices=output_location_choices,
-        packet_preview=get_packet_preview(transactions, audit_readiness, selected_output_folder),
+        packet_preview=packet_preview,
+        packet_preview_key=packet_preview_key,
+        selected_packet_mode=selected_packet_mode,
         holdings_performance=get_holdings_performance_summary(transactions),
         work_order_rows=work_order_rows,
         work_order_review_choices=work_order_review_choices(),
@@ -1293,11 +1350,7 @@ def index():
         guided_question=guided_question,
         guided_draft_selected=guided_draft_selected,
         selected_output_location=_output_location_key(),
-        selected_export_type=(
-            (request.args.get("output_type") or "packet").lower()
-            if (request.args.get("output_type") or "packet").lower() in {"packet", "workbook", "both"}
-            else "packet"
-        ),
+        selected_export_type=selected_export_type,
     )
 
 
@@ -1768,8 +1821,9 @@ def packet_preview_json():
         return jsonify({"message": "Choose an available local BasisTrace output folder."}), 400
 
     readiness = get_audit_readiness_summary(transactions)
+    packet_mode = _selected_packet_mode(default_mode="full_archive")
     return jsonify({
-        "packet_preview": get_packet_preview(transactions, readiness, output_dir),
+        "packet_preview": get_packet_preview(transactions, readiness, output_dir, packet_mode=packet_mode),
         "readiness": {
             "status": readiness["status"],
             "status_class": readiness["status_class"],
@@ -1825,18 +1879,42 @@ def audit_packet():
         return jsonify({"message": "Choose an available local BasisTrace output folder."}), 400
 
     payload = request.get_json(silent=True) or {}
-    packet_mode = str(payload.get("packet_mode") or request.form.get("packet_mode") or ("shareable_brief" if _guided_requested() else "full_archive")).strip().lower()
+    packet_mode = _selected_packet_mode(
+        default_mode="shareable_brief" if _guided_requested() else "full_archive"
+    )
     raw_include = payload.get("include_source_copies") if "include_source_copies" in payload else request.form.get("include_source_copies")
     include_source_copies = _truthy_payload_value(raw_include) if raw_include is not None else (packet_mode == "full_archive")
+    submitted_key = str(payload.get("preview_key") or request.form.get("preview_key") or "").strip()
+    expected_inventory = None
+    if submitted_key:
+        snapshot = session.get("gainz_packet_preview") or {}
+        if snapshot.get("key") != submitted_key or snapshot.get("mode") != packet_mode:
+            return jsonify({"message": "Packet contents or sharing mode changed. Review contents again before generating."}), 409
+        readiness_now = get_audit_readiness_summary(transactions)
+        preview_now = get_packet_preview(transactions, readiness_now, str(output_dir), packet_mode=packet_mode)
+        current_key = build_packet_preview_key(transactions, preview_now, snapshot.get("output_type") or "packet")
+        if current_key != submitted_key:
+            return jsonify({"message": "Case records or evidence changed since preview. Review contents again before generating."}), 409
+        expected_inventory = snapshot.get("inventory")
 
-    packet_path = AuditPacketService(
-        str(output_dir),
-        str(output_dir),
-    ).create_packet(
-        transactions,
-        packet_mode=packet_mode,
-        include_source_copies=include_source_copies,
-    )
+    try:
+        packet_path = AuditPacketService(
+            str(output_dir),
+            str(output_dir),
+        ).create_packet(
+            transactions,
+            packet_mode=packet_mode,
+            include_source_copies=include_source_copies,
+            expected_inventory=expected_inventory,
+        )
+    except ValueError:
+        return jsonify({
+            "message": (
+                "Packet contents, source files, or sharing mode changed. Review contents again before generating."
+                if submitted_key
+                else "Choose a valid sharing mode and review packet contents before generating."
+            )
+        }), 409 if submitted_key else 400
     session["last_packet_path"] = str(Path(packet_path).resolve())
 
     return jsonify({
@@ -1860,16 +1938,40 @@ def workbook_and_audit_packet():
         return jsonify({"message": "Choose an available local BasisTrace output folder."}), 400
 
     payload = request.get_json(silent=True) or {}
-    packet_mode = str(payload.get("packet_mode") or request.form.get("packet_mode") or ("shareable_brief" if _guided_requested() else "full_archive")).strip().lower()
+    packet_mode = _selected_packet_mode(
+        default_mode="shareable_brief" if _guided_requested() else "full_archive"
+    )
     raw_include = payload.get("include_source_copies") if "include_source_copies" in payload else request.form.get("include_source_copies")
     include_source_copies = _truthy_payload_value(raw_include) if raw_include is not None else (packet_mode == "full_archive")
+    submitted_key = str(payload.get("preview_key") or request.form.get("preview_key") or "").strip()
+    expected_inventory = None
+    if submitted_key:
+        snapshot = session.get("gainz_packet_preview") or {}
+        if snapshot.get("key") != submitted_key or snapshot.get("mode") != packet_mode:
+            return jsonify({"message": "Packet contents or sharing mode changed. Review contents again before generating."}), 409
+        readiness_now = get_audit_readiness_summary(transactions)
+        preview_now = get_packet_preview(transactions, readiness_now, str(output_dir), packet_mode=packet_mode)
+        current_key = build_packet_preview_key(transactions, preview_now, snapshot.get("output_type") or "packet")
+        if current_key != submitted_key:
+            return jsonify({"message": "Case records or evidence changed since preview. Review contents again before generating."}), 409
+        expected_inventory = snapshot.get("inventory")
 
     readiness = get_audit_readiness_summary(transactions)
-    packet_path = AuditPacketService(str(output_dir), str(output_dir)).create_packet(
-        transactions,
-        packet_mode=packet_mode,
-        include_source_copies=include_source_copies,
-    )
+    try:
+        packet_path = AuditPacketService(str(output_dir), str(output_dir)).create_packet(
+            transactions,
+            packet_mode=packet_mode,
+            include_source_copies=include_source_copies,
+            expected_inventory=expected_inventory,
+        )
+    except ValueError:
+        return jsonify({
+            "message": (
+                "Packet contents, source files, or sharing mode changed. Review contents again before generating."
+                if submitted_key
+                else "Choose a valid sharing mode and review packet contents before generating."
+            )
+        }), 409 if submitted_key else 400
     workbook_path = ExportService(str(output_dir)).export_to_excel(transactions, readiness=readiness)
     if not readiness["is_ready"]:
         workbook_path = _draft_workbook_path(workbook_path)
