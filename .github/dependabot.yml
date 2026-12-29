@@ -15,7 +15,19 @@ updates:
           - "patch"
     labels:
       - "dependencies"
-      - "security"
+      - "python"
+    ignore:
+      # Keep requirements.txt compatible with Python 3.10+ (local dev & build preflight minimum).
+      - dependency-name: "numpy"
+        versions: [">= 2.3.0"]
+      - dependency-name: "sqlalchemy"
+        versions: [">= 2.1.0"]
+      - dependency-name: "wtforms"
+        versions: [">= 3.3.0"]
+      - dependency-name: "pandas"
+        versions: [">= 3.0.0"]
+      - dependency-name: "python-dateutil"
+        versions: [">= 4.0.0"]
 
   - package-ecosystem: "bundler"
     directory: "/"
@@ -38,4 +50,4 @@ updates:
           - "*"
     labels:
       - "dependencies"
-      - "ci"
+      # Remove nonexistent "ci" label until created in repository settings.

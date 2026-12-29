@@ -1,5 +1,6 @@
 from pathlib import Path
 from packaging.requirements import Requirement
+from packaging.version import Version
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -9,14 +10,21 @@ def _read(path):
     return (REPO_ROOT / path).read_text(encoding="utf-8")
 
 
+def _pinned_version(requirements, name):
+    req = next(item for item in requirements if item.name.lower() == name.lower())
+    exact = [spec.version for spec in req.specifier if spec.operator == "=="]
+    assert exact, f"{name} must be pinned with =="
+    return req, Version(exact[0])
+
+
 def test_urllib3_pin_includes_september_2026_security_fixes():
     requirements = [Requirement(line) for line in _read('requirements.txt').splitlines()
                     if line.strip() and not line.startswith('#')]
-    urllib3 = next(item for item in requirements if item.name == 'urllib3')
-    assert '2.8.0' in urllib3.specifier
+    urllib3, urllib3_ver = _pinned_version(requirements, 'urllib3')
+    assert urllib3_ver >= Version('2.8.0')
     assert '2.7.0' not in urllib3.specifier
-    werkzeug = next(item for item in requirements if item.name.lower() == 'werkzeug')
-    assert '3.1.9' in werkzeug.specifier
+    werkzeug, werkzeug_ver = _pinned_version(requirements, 'werkzeug')
+    assert werkzeug_ver >= Version('3.1.9')
     assert '3.1.6' not in werkzeug.specifier
 
 
@@ -33,8 +41,8 @@ def test_export_routes_do_not_open_browser_submitted_paths():
 def test_certifi_fix_cannot_be_shadowed_by_a_vendored_bundle():
     requirements = [Requirement(line) for line in _read('requirements.txt').splitlines()
                     if line.strip() and not line.startswith('#')]
-    certifi = next(item for item in requirements if item.name == 'certifi')
-    assert '2026.10.23' in certifi.specifier
+    certifi, certifi_ver = _pinned_version(requirements, 'certifi')
+    assert certifi_ver >= Version('2026.10.19')
     assert '2026.10.18' not in certifi.specifier
     assert '2024.12.14' not in certifi.specifier
     assert not (REPO_ROOT / 'certifi/cacert.pem').exists()

@@ -2,6 +2,7 @@ from pathlib import Path
 import io
 
 from packaging.requirements import Requirement
+from packaging.version import Version
 import pytest
 
 from app.services.tax_evidence_service import infer_tax_evidence_years_from_file
@@ -12,7 +13,10 @@ from scripts.synthetic_evidence_pdf import synthetic_pdf
 def test_pdf_reader_is_a_runtime_dependency():
     pins = [Requirement(line) for line in Path('requirements.txt').read_text(encoding='utf-8').splitlines()
             if line.strip() and not line.startswith('#')]
-    assert any(item.name == 'pypdf' and '7.2.0' in item.specifier for item in pins)
+    pypdf_req = next((item for item in pins if item.name.lower() == 'pypdf'), None)
+    assert pypdf_req is not None
+    pypdf_exact = [spec.version for spec in pypdf_req.specifier if spec.operator == '==']
+    assert pypdf_exact and Version(pypdf_exact[0]) >= Version('7.2.0')
     for name in ('scripts/build_windows_exe.ps1', 'scripts/build_macos_app.sh'):
         script = Path(name).read_text(encoding='utf-8')
         assert '--hidden-import pypdf' in script
